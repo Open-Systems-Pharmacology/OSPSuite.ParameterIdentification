@@ -153,8 +153,9 @@
 #'   several output mappings are one subject. The small-sample factor
 #'   `G / (G - 1)` counts all clusters `G`, the subjects and the single
 #'   observations, while the degrees of freedom count only the subjects. Stops
-#'   when the Hessian is not positive definite, or when the clusters do not
-#'   exceed the fitted parameters, because the covariance is singular then.
+#'   when the Hessian is not positive definite, when fewer than two subjects
+#'   have residuals, or when the clusters do not exceed the fitted parameters,
+#'   because the covariance is singular then.
 #'
 #' @param hessian Hessian of the sum of squared weighted residuals.
 #' @param jacobian Jacobian of the weighted residuals, one row per observation.
@@ -173,6 +174,10 @@
     stop(messages$errorHessianNotPositiveDefinite())
   }
   isSubject <- structures[residualDetails$index] %in% "subjects"
+  nSubjects <- length(unique(residualDetails$dataSet[isSubject]))
+  if (nSubjects < 2) {
+    stop(messages$errorSubjectsWithoutResiduals(nSubjects))
+  }
   cluster <- as.character(seq_along(isSubject))
   cluster[isSubject] <- paste("dataSet", residualDetails$dataSet[isSubject])
   scores <- rowsum(jacobian * residualDetails$weightedResiduals, cluster)
@@ -187,6 +192,6 @@
       bread *
       nClusters /
       (nClusters - 1),
-    dof = length(unique(residualDetails$dataSet[isSubject])) - 1
+    dof = nSubjects - 1
   )
 }

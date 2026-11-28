@@ -120,6 +120,15 @@
       Error in `.clusterRobustCovariance()`:
       ! The "subjects" confidence intervals need more subjects than fitted parameters, where every observation of an output mapping that is not declared as "subjects" counts like a subject. Found 2 for 2 fitted parameters.
 
+# the cluster-robust covariance stops when one subject has residuals
+
+    Code
+      .clusterRobustCovariance(hessian = matrix(2 * nrow(details)), jacobian = matrix(
+        1, nrow(details)), residualDetails = details, structures = c("subjects", NA))
+    Condition
+      Error in `.clusterRobustCovariance()`:
+      ! The "subjects" confidence intervals need at least two subjects with observations that enter the cost. Found 1.
+
 # the cluster-robust covariance stops when the estimate is no minimum
 
     Code

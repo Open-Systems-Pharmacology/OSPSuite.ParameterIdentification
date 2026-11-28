@@ -217,6 +217,20 @@ test_that("the cluster-robust covariance stops with too few subjects", {
   )
 })
 
+test_that("the cluster-robust covariance stops when one subject has residuals", {
+  # rat2 lost all of its observations before the residuals were built
+  details <- mixedResidualDetails()[-(4:6), ]
+  expect_snapshot(
+    .clusterRobustCovariance(
+      hessian = matrix(2 * nrow(details)),
+      jacobian = matrix(1, nrow(details)),
+      residualDetails = details,
+      structures = c("subjects", NA)
+    ),
+    error = TRUE
+  )
+})
+
 test_that("the cluster-robust covariance stops when the estimate is no minimum", {
   details <- mixedResidualDetails()
   expect_snapshot(
