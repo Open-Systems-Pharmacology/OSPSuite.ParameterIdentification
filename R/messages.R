@@ -100,6 +100,12 @@ messages$errorSubjectsTooFew <- function(nSubjects, nPar) {
   )
 }
 
+messages$errorSubjectsWithoutResiduals <- function(nSubjects) {
+  ospsuite.utils::cliFormat(
+    "The {.val subjects} confidence intervals need at least two subjects with observations that enter the cost. Found {.val {nSubjects}}."
+  )
+}
+
 messages$errorReplicateTimePointsTooFew <- function(nTimePoints, nPar) {
   ospsuite.utils::cliFormat(
     "The {.val replicates} confidence intervals need more time points than fitted parameters, where every observation of an output mapping that is not declared as {.val replicates} counts like a time point. Found {.val {nTimePoints}} for {.val {nPar}} fitted parameters."
