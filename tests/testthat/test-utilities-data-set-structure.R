@@ -55,9 +55,9 @@ test_that("a declared structure needs at least two data sets", {
   for (structure in c("replicates", "subjects")) {
     mapping <- structuredMapping(structure, times = list(c(1, 2, 4)))
     expect_snapshot(
-    .validateDataSetStructures(list(mapping), nPar = 1),
-    error = TRUE
-  )
+      .validateDataSetStructures(list(mapping), nPar = 1),
+      error = TRUE
+    )
   }
 })
 
@@ -65,9 +65,9 @@ test_that("a declared structure stops on LLOQ values", {
   for (structure in c("replicates", "subjects")) {
     mapping <- structuredMapping(structure, lloq = 0.5)
     expect_snapshot(
-    .validateDataSetStructures(list(mapping), nPar = 1),
-    error = TRUE
-  )
+      .validateDataSetStructures(list(mapping), nPar = 1),
+      error = TRUE
+    )
   }
 })
 
@@ -223,6 +223,19 @@ test_that("the cluster-robust covariance stops when the estimate is no minimum",
     .clusterRobustCovariance(
       hessian = matrix(-10),
       jacobian = matrix(1, nrow(details)),
+      residualDetails = details,
+      structures = c("subjects", NA)
+    ),
+    error = TRUE
+  )
+})
+
+test_that("the cluster-robust covariance stops with a flat direction", {
+  details <- mixedResidualDetails()
+  expect_snapshot(
+    .clusterRobustCovariance(
+      hessian = diag(c(2, 0)),
+      jacobian = cbind(1, details$x),
       residualDetails = details,
       structures = c("subjects", NA)
     ),

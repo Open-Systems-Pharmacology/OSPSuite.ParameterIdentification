@@ -188,7 +188,7 @@
     Code
       ciResult$error
     Output
-      [1] "Error during CI estimation step 'Covariance matrix calculation': The Hessian is not positive definite, so the estimate is not a minimum of the objective function."
+      [1] "Error during CI estimation step 'Covariance matrix calculation': The Hessian is not positive definite, so the \"subjects\" confidence intervals cannot be calculated. The estimate is not a minimum of the objective function, or a parameter is not identifiable."
 
 # Hessian CI for replicates reports too few time points
 
