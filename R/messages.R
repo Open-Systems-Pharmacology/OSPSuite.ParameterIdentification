@@ -108,7 +108,7 @@ messages$errorReplicateTimePointsTooFew <- function(nTimePoints, nPar) {
 
 messages$errorHessianNotPositiveDefinite <- function() {
   ospsuite.utils::cliFormat(
-    "The Hessian is not positive definite, so the estimate is not a minimum of the objective function."
+    "The Hessian is not positive definite, so the {.val subjects} confidence intervals cannot be calculated. The estimate is not a minimum of the objective function, or a parameter is not identifiable."
   )
 }
 
