@@ -136,7 +136,7 @@
         details)), residualDetails = details, structures = c("subjects", NA))
     Condition
       Error in `.clusterRobustCovariance()`:
-      ! The Hessian is not positive definite, so the "subjects" confidence intervals cannot be calculated. The estimate is not a minimum of the objective function, or a parameter is not identifiable.
+      ! The Hessian is not positive definite, so the "subjects" confidence intervals cannot be calculated. The estimate may not be a minimum of the objective function, or a parameter may not be identifiable.
 
 # the cluster-robust covariance stops with a flat direction
 
@@ -145,5 +145,5 @@
       residualDetails = details, structures = c("subjects", NA))
     Condition
       Error in `.clusterRobustCovariance()`:
-      ! The Hessian is not positive definite, so the "subjects" confidence intervals cannot be calculated. The estimate is not a minimum of the objective function, or a parameter is not identifiable.
+      ! The Hessian is not positive definite, so the "subjects" confidence intervals cannot be calculated. The estimate may not be a minimum of the objective function, or a parameter may not be identifiable.
 
