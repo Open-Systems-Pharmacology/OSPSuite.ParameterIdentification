@@ -182,6 +182,7 @@ test_that(".newModelCost builds the canonical schema with index owned by the con
     names(result$residualDetails),
     c(
       "index",
+      "dataSet",
       "x",
       "yObserved",
       "ySimulated",
@@ -208,6 +209,7 @@ test_that(".newModelCost fills a single NA residual row when per-observation vec
   expect_equal(nrow(result$residualDetails), 1)
   expect_equal(result$residualDetails$x, NA_real_)
   expect_equal(result$residualDetails$index, NA_real_)
+  expect_equal(result$residualDetails$dataSet, NA_character_)
 })
 
 # .createErrorCostStructure

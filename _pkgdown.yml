@@ -47,6 +47,7 @@ reference:
       - residualWeightingOptions
       - robustMethodOptions
       - ScalingOptions
+      - DataSetStructures
       - CIMethods
       - contains("CIOptions")
   - title: Internal functions

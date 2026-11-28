@@ -52,6 +52,72 @@ messages$errorSubjectCountNames <- function(dataSetNames) {
   )
 }
 
+messages$warningDataSetStructureUndeclared <- function(paths, ciMethod) {
+  ospsuite.utils::cliFormat(
+    "Output mappings with several data sets and no declared structure: {.val {paths}}. The {.val {ciMethod}} confidence intervals treat all their observations as independent, which can make the intervals too narrow. Declare the structure with {.field PIOutputMapping$dataSetStructure}, see {.code vignette(\"confidence-intervals\")}."
+  )
+}
+
+messages$warningDataSetStructureIgnored <- function(structures) {
+  ospsuite.utils::cliFormat(
+    "The {.val PL} confidence intervals ignore the declared data set structure {.val {structures}} and treat all observations as independent. Use {.code ciMethod = \"hessian\"} to account for it."
+  )
+}
+
+messages$errorDataSetStructuresMixed <- function() {
+  ospsuite.utils::cliFormat(
+    "The data set structures {.val replicates} and {.val subjects} cannot be combined in one task."
+  )
+}
+
+messages$errorDataSetStructureSingle <- function(structure, path) {
+  ospsuite.utils::cliFormat(
+    "The data set structure {.val {structure}} of output mapping {.val {path}} needs at least two observed data sets."
+  )
+}
+
+messages$errorDataSetStructureLloq <- function(structure, path) {
+  ospsuite.utils::cliFormat(
+    "The data set structure {.val {structure}} of output mapping {.val {path}} does not support data sets with LLOQ values. Remove the declaration to estimate the confidence intervals without it."
+  )
+}
+
+messages$errorReplicateTimePoints <- function(path) {
+  ospsuite.utils::cliFormat(
+    "The data sets of output mapping {.val {path}} are declared as {.val replicates} but do not share their time points. Every data set must have each time point exactly once."
+  )
+}
+
+messages$errorDataSetStructureZeroWeights <- function(structure, path) {
+  ospsuite.utils::cliFormat(
+    "The data set structure {.val {structure}} of output mapping {.val {path}} does not support data weights of 0. Remove the data sets or observations with a weight of 0, or remove the declaration."
+  )
+}
+
+messages$errorSubjectsTooFew <- function(nSubjects, nPar) {
+  ospsuite.utils::cliFormat(
+    "The {.val subjects} confidence intervals need more subjects than fitted parameters, where every observation of an output mapping that is not declared as {.val subjects} counts like a subject. Found {.val {nSubjects}} for {.val {nPar}} fitted parameters."
+  )
+}
+
+messages$errorReplicateTimePointsTooFew <- function(nTimePoints, nPar) {
+  ospsuite.utils::cliFormat(
+    "The {.val replicates} confidence intervals need more time points than fitted parameters, where every observation of an output mapping that is not declared as {.val replicates} counts like a time point. Found {.val {nTimePoints}} for {.val {nPar}} fitted parameters."
+  )
+}
+
+messages$errorHessianNotPositiveDefinite <- function() {
+  ospsuite.utils::cliFormat(
+    "The Hessian is not positive definite, so the estimate is not a minimum of the objective function."
+  )
+}
+
+messages$errorSubjectsCensored <- function() {
+  ospsuite.utils::cliFormat(
+    "The data set structure {.val subjects} does not support censored observations with the {.val m3} objective function. Remove the declaration to estimate the confidence intervals without it."
+  )
+}
+
 messages$errorNoObservedDataSetsForTransformations <- function() {
   ospsuite.utils::cliFormat(
     "Cannot set data transformations: no observed data sets defined. Add the data sets with {.fn PIOutputMapping$addObservedDataSets} first."
