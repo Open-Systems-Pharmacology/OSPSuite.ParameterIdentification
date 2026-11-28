@@ -13,6 +13,8 @@
 ## Major changes
 
 - `PIOutputMapping$setSubjectCount()` sets the number of subjects `n` behind aggregated data, as one number for all data sets of a mapping or a vector named by data set, and bootstrap confidence intervals redraw their means from the reported mean and `SD / sqrt(n)`. See `vignette("confidence-intervals")` (#203).
+- `PIOutputMapping$dataSetStructure` declares how several data sets on one output mapping relate to each other (`"independent"`, `"replicates"` or `"subjects"`), and the `hessian` confidence intervals account for it. See `vignette("confidence-intervals")` (#293).
+- `run()` and `estimateCI()` warn when an output mapping holds several data sets without a declared structure and the `hessian` or `PL` confidence intervals treat all their observations as independent (#293).
 
 ## Minor improvements and bug fixes
 

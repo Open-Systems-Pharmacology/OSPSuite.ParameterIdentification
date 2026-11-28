@@ -10,6 +10,23 @@
         * Data weight labels: NULL
         * Scaling: lin
 
+# PIOutputMapping rejects an unknown data set structure
+
+    Code
+      outputMapping$dataSetStructure <- "pooled"
+    Condition
+      Error in `ospsuite.utils::validateEnumValue()`:
+      ! pooled is not a valid value in `DataSetStructures`.
+      All valid values can be found using `DataSetStructures`
+
+---
+
+    Code
+      outputMapping$dataSetStructure <- c("replicates", "subjects")
+    Condition
+      Error in `ospsuite.utils::validateIsOfLength()`:
+      ! `<caller>()`: Object should be of length 1, but is of length 2 instead.
+
 # setDataTransformations() rejects invalid values and changes nothing
 
     Code

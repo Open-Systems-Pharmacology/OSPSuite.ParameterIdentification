@@ -13,6 +13,22 @@
         ciType = NA_character_, initialValue = -0.097), class = "data.frame", row.names = c(NA, 
     -1L))
 
+# run() warns about several data sets without a declared structure
+
+    Code
+      piResult <- suppressMessages(piTask$run())
+    Condition
+      Warning in `.warnDataSetStructures()`:
+      Output mappings with several data sets and no declared structure: "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)". The "hessian" confidence intervals treat all their observations as independent, which can make the intervals too narrow. Declare the structure with PIOutputMapping$dataSetStructure, see `vignette("confidence-intervals")`.
+
+# run() checks the declared structure before the optimization
+
+    Code
+      piTask$run()
+    Condition
+      Error in `.validateDataSetStructures()`:
+      ! The data sets of output mapping "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)" are declared as "replicates" but do not share their time points. Every data set must have each time point exactly once.
+
 # estimateCI() works with bootstrap and individual data
 
     structure(list(group = "1", name = "Lipophilicity", path = "Vergin 1995 IV|Aciclovir|Lipophilicity", 

@@ -42,6 +42,92 @@ test_that("estimateCI() works as expected using Hessian", {
   )
 })
 
+# A task with the Laskin data and a copy with 20% higher values on one mapping
+replicateDataTask <- function(structure = NULL) {
+  dataSet <- testObservedData()[[1]]
+  replicate <- .copyDataSet(dataSet, yValues = 1.2 * dataSet$yValues)
+  replicate$name <- "replicate"
+  mapping <- PIOutputMapping$new(quantity = testQuantity())
+  mapping$addObservedDataSets(list(dataSet, replicate))
+  mapping$dataSetStructure <- structure
+  ParameterIdentification$new(
+    simulations = testSimulation(),
+    parameters = testParameters(),
+    outputMappings = mapping,
+    configuration = lowIterPiConfiguration()
+  )
+}
+
+test_that("run() warns about several data sets without a declared structure", {
+  piTask <- replicateDataTask()
+  expect_snapshot(piResult <- suppressMessages(piTask$run()))
+})
+
+test_that("run() checks the declared structure before the optimization", {
+  piTask <- replicateDataTask("replicates")
+  piTask$outputMappings[[1]]$addObservedDataSets(
+    testObservedDataMultiple()$dataSet2
+  )
+  expect_snapshot(piTask$run(), error = TRUE)
+  expect_equal(
+    piTask$parameters[[1]]$currValue,
+    piTask$parameters[[1]]$startValue
+  )
+})
+
+test_that("estimateCI() uses the residual variance of the means for replicates", {
+  piTask <- replicateDataTask("independent")
+  mapping <- piTask$outputMappings[[1]]
+  piTask$configuration$autoEstimateCI <- FALSE
+  suppressMessages(piTask$run())
+  suppressMessages(pooled <- piTask$estimateCI()$toList())
+  mapping$dataSetStructure <- "replicates"
+  suppressMessages(replicates <- piTask$estimateCI()$toList())
+
+  details <- pooled$costDetails$residualDetails
+  nPar <- length(pooled$sd)
+  meanResiduals <- tapply(details$weightedResiduals, details$x, mean)
+  pooledVariance <- sum(details$weightedResiduals^2) / (nrow(details) - nPar)
+  meanVariance <- 2 * sum(meanResiduals^2) / (length(meanResiduals) - nPar)
+  expect_null(replicates$ciError)
+  expect_equal(
+    replicates$sd / pooled$sd,
+    rep(sqrt(meanVariance / pooledVariance), nPar),
+    tolerance = 1e-6
+  )
+})
+
+test_that("estimateCI() estimates cluster-robust intervals for subjects", {
+  piTask <- replicateDataTask("independent")
+  piTask$configuration$autoEstimateCI <- FALSE
+  suppressMessages(piTask$run())
+  suppressMessages(pooled <- piTask$estimateCI()$toList())
+  mapping <- piTask$outputMappings[[1]]
+  mapping$dataSetStructure <- "subjects"
+  suppressMessages(subjects <- piTask$estimateCI()$toList())
+
+  expect_null(subjects$ciError)
+  # The sandwich of one parameter and two subjects, from the sums of the
+  # scores per data set
+  details <- subjects$costDetails$residualDetails
+  par <- piTask$parameters[[1]]$currValue
+  objective <- taskObjective(piTask)
+  slope <- numDeriv::jacobian(
+    function(p) objective$evaluate(p)$residualDetails$weightedResiduals,
+    x = par
+  )[, 1]
+  subjectScores <- tapply(
+    slope * details$weightedResiduals,
+    details$dataSet,
+    sum
+  )
+  expect_equal(
+    subjects$sd,
+    sqrt(2 * sum(subjectScores^2)) / (subjects$ciDetails$hessian[1, 1] / 2),
+    tolerance = 1e-6
+  )
+})
+
 test_that("estimateCI() stops when the estimate fails to simulate", {
   piTask <- testPiTask()
   piTask$configuration <- lowIterPiConfiguration()
