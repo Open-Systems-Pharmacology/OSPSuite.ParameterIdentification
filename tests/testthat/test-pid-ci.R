@@ -75,15 +75,20 @@ test_that("run() checks the declared structure before the optimization", {
   )
 })
 
-test_that("estimateCI() uses the residual variance of the means for replicates", {
+test_that("estimateCI() follows the declared data set structure", {
   piTask <- replicateDataTask("independent")
   mapping <- piTask$outputMappings[[1]]
   piTask$configuration$autoEstimateCI <- FALSE
+  # The fewest Richardson iterations, the relations below hold for any
+  piTask$configuration$ciOptions <- list(r = 2L)
   suppressMessages(piTask$run())
   suppressMessages(pooled <- piTask$estimateCI()$toList())
   mapping$dataSetStructure <- "replicates"
   suppressMessages(replicates <- piTask$estimateCI()$toList())
+  mapping$dataSetStructure <- "subjects"
+  suppressMessages(subjects <- piTask$estimateCI()$toList())
 
+  # Replicates use the residual variance of the means
   details <- pooled$costDetails$residualDetails
   nPar <- length(pooled$sd)
   meanResiduals <- tapply(details$weightedResiduals, details$x, mean)
@@ -95,26 +100,16 @@ test_that("estimateCI() uses the residual variance of the means for replicates",
     rep(sqrt(meanVariance / pooledVariance), nPar),
     tolerance = 1e-6
   )
-})
-
-test_that("estimateCI() estimates cluster-robust intervals for subjects", {
-  piTask <- replicateDataTask("independent")
-  piTask$configuration$autoEstimateCI <- FALSE
-  suppressMessages(piTask$run())
-  suppressMessages(pooled <- piTask$estimateCI()$toList())
-  mapping <- piTask$outputMappings[[1]]
-  mapping$dataSetStructure <- "subjects"
-  suppressMessages(subjects <- piTask$estimateCI()$toList())
 
   expect_null(subjects$ciError)
   # The sandwich of one parameter and two subjects, from the sums of the
   # scores per data set
-  details <- subjects$costDetails$residualDetails
   par <- piTask$parameters[[1]]$currValue
   objective <- taskObjective(piTask)
   slope <- numDeriv::jacobian(
     function(p) objective$evaluate(p)$residualDetails$weightedResiduals,
-    x = par
+    x = par,
+    method.args = list(r = 2)
   )[, 1]
   subjectScores <- tapply(
     slope * details$weightedResiduals,
@@ -126,6 +121,11 @@ test_that("estimateCI() estimates cluster-robust intervals for subjects", {
     sqrt(2 * sum(subjectScores^2)) / (subjects$ciDetails$hessian[1, 1] / 2),
     tolerance = 1e-6
   )
+
+  # A structure that has become invalid after the fit stops the next call
+  mapping$dataSetStructure <- "replicates"
+  mapping$addObservedDataSets(testObservedDataMultiple()$dataSet2)
+  expect_snapshot(piTask$estimateCI(), error = TRUE)
 })
 
 test_that("estimateCI() stops when the estimate fails to simulate", {

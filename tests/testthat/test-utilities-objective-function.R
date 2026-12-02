@@ -1340,6 +1340,38 @@ test_that(".combineCostTerms equals the sum of the costs of 2.2.0.9009", {
   )
 })
 
+test_that(".combineCostTerms keeps the data sets next to mappings without them", {
+  kernelTerms <- function(index, observedY) {
+    .costKernel(
+      simulatedX = c(0, 1, 2),
+      simulatedY = c(1, 2, 3),
+      observedX = c(0, 1, 2),
+      observedY = observedY,
+      userWeights = rep(NA_real_, 3),
+      yErrorValues = NULL,
+      yErrorType = NULL,
+      residualWeightingMethod = "none",
+      robustMethod = "none",
+      scaleVar = FALSE,
+      censoredContribution = 0,
+      index = index
+    )
+  }
+  healthy <- kernelTerms(1L, observedY = c(1.4, 2.7, 2.2))
+  healthy$dataSet <- c("rat1", "rat1", "rat2")
+  # The squared residual overflows, so the cost is infinite on all three rows
+  infinite <- kernelTerms(3L, observedY = c(1.4, 2.7, 1e200))
+  expect_identical(infinite$modelCost, Inf)
+
+  combined <- .combineCostTerms(
+    list(healthy, .errorCostTerms(index = 2L), infinite)
+  )
+  expect_identical(
+    combined$residualDetails$dataSet,
+    c("rat1", "rat1", "rat2", rep(NA_character_, 4))
+  )
+})
+
 test_that("calculateCostMetrics equals 2.2.0.9009 in the settings above", {
   # The data frames of the tests of `.calculateCostMetrics()` above
   naDf <- obsVsPredDf

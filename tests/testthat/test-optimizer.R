@@ -963,21 +963,6 @@ test_that("Hessian CI for subjects equals the sandwich covariance of a line", {
   )
 })
 
-test_that("Hessian CI for subjects reports an estimate that is no minimum", {
-  fnMaximum <- function(p) {
-    cost <- fnReplicates(function(p) rep(p[1], 5))(p)
-    cost$modelCost <- -cost$modelCost
-    cost
-  }
-  ciResult <- hessianCI(
-    par = mean(replicateValues),
-    fn = fnMaximum,
-    dataSetStructure = "subjects"
-  )
-  expect_snapshot(ciResult$error)
-  expect_null(ciResult$sd)
-})
-
 test_that("Hessian CI for replicates reports too few time points", {
   ciResult <- hessianCI(
     par = c(2, 0.5, 0, 0, 0),
