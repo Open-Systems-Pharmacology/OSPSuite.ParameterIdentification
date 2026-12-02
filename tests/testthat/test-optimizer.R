@@ -854,3 +854,138 @@ test_that("Hessian CI stops when the objective function value has no cost variab
   )
   expect_equal(evalCount, 1L)
 })
+
+# Hessian CI with a declared data set structure
+
+# Four data sets measured at the same five times, around the line 2 + 0.5 x
+replicateTimes <- c(1, 2, 4, 8, 12)
+replicateValues <- rbind(
+  rat1 = c(2.9, 2.8, 4.5, 5.6, 8.4),
+  rat2 = c(2.1, 3.4, 3.6, 6.5, 7.7),
+  rat3 = c(2.6, 3.1, 4.2, 6.1, 8.3),
+  rat4 = c(2.3, 3.2, 4.4, 5.8, 7.9)
+)
+
+# A `modelCost`-like value of a model for the replicate data
+fnReplicates <- function(predict) {
+  function(p) {
+    residuals <- as.vector(t(
+      matrix(predict(p), nrow(replicateValues), 5, byrow = TRUE) - replicateValues
+    ))
+    list(
+      modelCost = sum(residuals^2),
+      costVariables = data.frame(
+        nObservations = length(residuals),
+        weightedSSR = sum(residuals^2)
+      ),
+      residualDetails = data.frame(
+        index = 1,
+        x = rep(replicateTimes, times = nrow(replicateValues)),
+        dataSet = rep(rownames(replicateValues), each = 5),
+        weightedResiduals = residuals
+      )
+    )
+  }
+}
+
+hessianCI <- function(par, fn, dataSetStructure = NULL) {
+  optimizer <- Optimizer$new(PIConfiguration$new())
+  suppressMessages(optimizer$estimateCI(
+    par = par,
+    fn = fn,
+    lower = par - 10,
+    upper = par + 10,
+    dataSetStructure = dataSetStructure
+  ))
+}
+
+test_that("Hessian CI for replicates equals the CI of a fit to the means", {
+  meanFit <- lm(colMeans(replicateValues) ~ replicateTimes)
+  ciResult <- hessianCI(
+    par = unname(coef(meanFit)),
+    fn = fnReplicates(function(p) p[1] + p[2] * replicateTimes),
+    dataSetStructure = "replicates"
+  )
+  expect_null(ciResult$error)
+  expect_equal(
+    cbind(ciResult$lowerCI, ciResult$upperCI),
+    unname(confint(meanFit)),
+    tolerance = 1e-6
+  )
+})
+
+test_that("Hessian CI for subjects equals the t interval of the subject means", {
+  subjectMeans <- rowMeans(replicateValues)
+  ciResult <- hessianCI(
+    par = mean(replicateValues),
+    fn = fnReplicates(function(p) rep(p[1], 5)),
+    dataSetStructure = "subjects"
+  )
+  expect_null(ciResult$error)
+  expect_equal(
+    c(ciResult$lowerCI, ciResult$upperCI),
+    as.vector(t.test(subjectMeans)$conf.int),
+    tolerance = 1e-6
+  )
+})
+
+test_that("Hessian CI is unchanged for independent and undeclared data sets", {
+  fn <- fnReplicates(function(p) p[1] + p[2] * replicateTimes)
+  par <- unname(coef(lm(colMeans(replicateValues) ~ replicateTimes)))
+  undeclared <- hessianCI(par, fn)
+  for (structure in list("independent", NA_character_)) {
+    declared <- hessianCI(par, fn, dataSetStructure = structure)
+    expect_equal(declared$lowerCI, undeclared$lowerCI)
+    expect_equal(declared$upperCI, undeclared$upperCI)
+  }
+})
+
+test_that("Hessian CI for subjects equals the sandwich covariance of a line", {
+  design <- cbind(1, rep(replicateTimes, times = nrow(replicateValues)))
+  lineFit <- lm.fit(design, as.vector(t(replicateValues)))
+  subjectScores <- rowsum(
+    design * lineFit$residuals,
+    rep(rownames(replicateValues), each = 5)
+  )
+  bread <- solve(crossprod(design))
+  covMat <- bread %*% crossprod(subjectScores) %*% bread * 4 / 3
+  ciResult <- hessianCI(
+    par = unname(lineFit$coefficients),
+    fn = fnReplicates(function(p) p[1] + p[2] * replicateTimes),
+    dataSetStructure = "subjects"
+  )
+  expect_null(ciResult$error)
+  expect_equal(ciResult$details$covMat, covMat, tolerance = 1e-6)
+  expect_equal(
+    ciResult$upperCI - ciResult$lowerCI,
+    2 * qt(0.975, df = 3) * sqrt(diag(covMat)),
+    tolerance = 1e-6
+  )
+})
+
+test_that("Hessian CI for replicates reports too few time points", {
+  ciResult <- hessianCI(
+    par = c(2, 0.5, 0, 0, 0),
+    fn = fnReplicates(function(p) {
+      as.vector(outer(replicateTimes, 0:4, `^`) %*% p)
+    }),
+    dataSetStructure = "replicates"
+  )
+  expect_snapshot(ciResult$error)
+  expect_null(ciResult$sd)
+})
+
+test_that("Hessian CI for subjects reports censored observations", {
+  fnCensored <- function(p) {
+    cost <- fnReplicates(function(p) rep(p[1], 5))(p)
+    cost$costVariables$M3Contribution <- 1.5
+    cost
+  }
+  ciResult <- hessianCI(
+    par = mean(replicateValues),
+    fn = fnCensored,
+    dataSetStructure = "subjects"
+  )
+  expect_snapshot(ciResult$error)
+  expect_null(ciResult$sd)
+})

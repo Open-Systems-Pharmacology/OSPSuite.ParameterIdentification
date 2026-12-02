@@ -129,11 +129,12 @@ Optimizer <- R6::R6Class(
     },
 
     # Estimate confidence intervals using Hessian matrix approximation
-    .estimateHessianCI = function(par, fn, controlCI) {
+    .estimateHessianCI = function(par, fn, controlCI, dataSetStructure = NULL) {
       result <- private$.initializeCIResult()
 
       epsilon <- controlCI$epsilon %||% pmax(1e-8, pmin(1e-4, 0.1 * abs(par)))
-      zScore <- qnorm(1 - (1 - controlCI$confLevel) / 2)
+      upperLevel <- 1 - (1 - controlCI$confLevel) / 2
+      zScore <- qnorm(upperLevel)
 
       methodArgs <- purrr::compact(
         list(
@@ -177,7 +178,39 @@ Optimizer <- R6::R6Class(
         # Invert Hessian to obtain covariance matrix
         covMat <- tryCatch(
           {
-            sigma2 * solve(hess / 2)
+            if ("subjects" %in% dataSetStructure) {
+              # The censored contribution is part of the Hessian but has no
+              # residuals, so it would be missing in the scores
+              if (isTRUE(costVariables[["M3Contribution"]] != 0)) {
+                stop(messages$errorSubjectsCensored())
+              }
+              jacobian <- numDeriv::jacobian(
+                function(p) {
+                  fn(p, modelCostField = NULL)$residualDetails$weightedResiduals
+                },
+                x = par,
+                method.args = methodArgs
+              )
+              clustered <- .clusterRobustCovariance(
+                hess,
+                jacobian,
+                cost$residualDetails,
+                dataSetStructure
+              )
+              zScore <- stats::qt(upperLevel, clustered$dof)
+              clustered$covMat
+            } else {
+              if ("replicates" %in% dataSetStructure) {
+                variance <- .replicateResidualVariance(
+                  cost$residualDetails,
+                  dataSetStructure,
+                  length(par)
+                )
+                sigma2 <- variance$sigma2
+                zScore <- stats::qt(upperLevel, variance$dof)
+              }
+              sigma2 * solve(hess / 2)
+            }
           },
           error = function(e) {
             if (is.null(result$error)) {
@@ -682,6 +715,11 @@ Optimizer <- R6::R6Class(
     #'   Required with `ciMethod = "bootstrap"`, unused otherwise.
     #' @param resetFn Optional function without arguments, called before each
     #'   profile likelihood step. Unused by the other CI methods.
+    #' @param dataSetStructure `NULL` (default), or a character vector with the
+    #'   data set structure of each output mapping (see [`DataSetStructures`]),
+    #'   `NA` where not declared. Used by the Hessian method, which then needs
+    #'   `residualDetails` with `index`, `x`, `dataSet` and `weightedResiduals`
+    #'   in the value of `fn`.
     #' @return List with confidence interval results including lower and upper
     #'   bounds, standard errors, coefficient of variation, and method details.
     estimateCI = function(
@@ -691,7 +729,8 @@ Optimizer <- R6::R6Class(
       upper,
       optimizer = NULL,
       replicate = NULL,
-      resetFn = NULL
+      resetFn = NULL,
+      dataSetStructure = NULL
     ) {
       ospsuite.utils::validateIsNumeric(par)
       ospsuite.utils::validateIsNumeric(lower)
@@ -734,7 +773,8 @@ Optimizer <- R6::R6Class(
         controlCI = ciOptions,
         optimizer = optimizer,
         replicate = replicate,
-        resetFn = resetFn
+        resetFn = resetFn,
+        dataSetStructure = dataSetStructure
       )
       filteredArgs <- argsList[intersect(names(argsList), allowedArgs)]
 

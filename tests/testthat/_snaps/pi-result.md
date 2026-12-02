@@ -100,30 +100,42 @@
       1            11              0 156.2675    156.2675
       
       $residualDetails
-         index          x  yObserved ySimulated scaleFactor errorWeights
-      1      1   16.36364 10.5248388 15.9581718           1            1
-      2      1   29.09091 13.0828911 10.3705034           1            1
-      3      1   45.45455 13.6647399  8.2325211           1            1
-      4      1   69.09090 13.6647399  6.6754460           1            1
-      5      1   96.36366  9.6476182  5.4353247           1            1
-      6      1  118.18182  8.5906572  4.6898885           1            1
-      7      1  180.00000  5.8069446  3.3294468           1            1
-      8      1  301.81818  3.2507177  2.1837821           1            1
-      9      1  420.00000  1.9284467  1.7249435           1            1
-      10     1  658.18201  0.7297269  1.2656922           1            1
-      11     1 1141.81799  0.1173436  0.7997594           1            1
-         robustWeights userWeights totalWeights rawResiduals weightedResiduals
-      1              1           1            1    5.4333331         5.4333331
-      2              1           1            1   -2.7123876        -2.7123876
-      3              1           1            1   -5.4322189        -5.4322189
-      4              1           1            1   -6.9892939        -6.9892939
-      5              1           1            1   -4.2122935        -4.2122935
-      6              1           1            1   -3.9007687        -3.9007687
-      7              1           1            1   -2.4774978        -2.4774978
-      8              1           1            1   -1.0669356        -1.0669356
-      9              1           1            1   -0.2035032        -0.2035032
-      10             1           1            1    0.5359653         0.5359653
-      11             1           1            1    0.6824158         0.6824158
+         index                                 dataSet          x  yObserved
+      1      1 AciclovirLaskinData.Laskin 1982.Group A   16.36364 10.5248388
+      2      1 AciclovirLaskinData.Laskin 1982.Group A   29.09091 13.0828911
+      3      1 AciclovirLaskinData.Laskin 1982.Group A   45.45455 13.6647399
+      4      1 AciclovirLaskinData.Laskin 1982.Group A   69.09090 13.6647399
+      5      1 AciclovirLaskinData.Laskin 1982.Group A   96.36366  9.6476182
+      6      1 AciclovirLaskinData.Laskin 1982.Group A  118.18182  8.5906572
+      7      1 AciclovirLaskinData.Laskin 1982.Group A  180.00000  5.8069446
+      8      1 AciclovirLaskinData.Laskin 1982.Group A  301.81818  3.2507177
+      9      1 AciclovirLaskinData.Laskin 1982.Group A  420.00000  1.9284467
+      10     1 AciclovirLaskinData.Laskin 1982.Group A  658.18201  0.7297269
+      11     1 AciclovirLaskinData.Laskin 1982.Group A 1141.81799  0.1173436
+         ySimulated scaleFactor errorWeights robustWeights userWeights totalWeights
+      1  15.9581718           1            1             1           1            1
+      2  10.3705034           1            1             1           1            1
+      3   8.2325211           1            1             1           1            1
+      4   6.6754460           1            1             1           1            1
+      5   5.4353247           1            1             1           1            1
+      6   4.6898885           1            1             1           1            1
+      7   3.3294468           1            1             1           1            1
+      8   2.1837821           1            1             1           1            1
+      9   1.7249435           1            1             1           1            1
+      10  1.2656922           1            1             1           1            1
+      11  0.7997594           1            1             1           1            1
+         rawResiduals weightedResiduals
+      1     5.4333331         5.4333331
+      2    -2.7123876        -2.7123876
+      3    -5.4322189        -5.4322189
+      4    -6.9892939        -6.9892939
+      5    -4.2122935        -4.2122935
+      6    -3.9007687        -3.9007687
+      7    -2.4774978        -2.4774978
+      8    -1.0669356        -1.0669356
+      9    -0.2035032        -0.2035032
+      10    0.5359653         0.5359653
+      11    0.6824158         0.6824158
       
       attr(,"class")
       [1] "modelCost"

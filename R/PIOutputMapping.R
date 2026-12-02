@@ -115,6 +115,24 @@ PIOutputMapping <- R6::R6Class(
       }
     },
 
+    #' @field dataSetStructure How the observed data sets of the mapping relate
+    #'   to each other, one of [`DataSetStructures`], or `NULL` (default) when
+    #'   not declared. The `hessian` confidence intervals use it, see
+    #'   `vignette("confidence-intervals")`. With `"subjects"`, data sets with
+    #'   the same name on several output mappings count as one subject.
+    dataSetStructure = function(value) {
+      if (missing(value)) {
+        private$.dataSetStructure
+      } else {
+        if (!is.null(value)) {
+          ospsuite.utils::validateIsCharacter(value)
+          ospsuite.utils::validateIsOfLength(value, 1)
+          ospsuite.utils::validateEnumValue(value, DataSetStructures)
+        }
+        private$.dataSetStructure <- value
+      }
+    },
+
     #' @field transformResultsFunction A function to preprocess simulated
     #'   results (time and observation values) before residual calculation. It
     #'   takes numeric vectors `xVals` and `yVals`, and returns a named list
@@ -139,6 +157,7 @@ PIOutputMapping <- R6::R6Class(
     .dataWeights = NULL,
     .subjectCount = NULL,
     .scaling = NULL,
+    .dataSetStructure = NULL,
     # A replaced or removed data set must not keep the count of the old one
     .dropSubjectCount = function(label) {
       private$.subjectCount <- private$.subjectCount[
