@@ -46,6 +46,30 @@
       Error in `.validateDataSetStructures()`:
       ! The data set structures "replicates" and "subjects" cannot be combined in one task.
 
+# a declared structure stops on data weights of 0
+
+    Code
+      .validateDataSetStructures(list(mapping), nPar = 1)
+    Condition
+      Error in `.validateDataSetStructures()`:
+      ! The data set structure "replicates" of output mapping "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)" does not support data weights of 0. Remove the data sets or observations with a weight of 0, or remove the declaration.
+
+---
+
+    Code
+      .validateDataSetStructures(list(mapping), nPar = 1)
+    Condition
+      Error in `.validateDataSetStructures()`:
+      ! The data set structure "subjects" of output mapping "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)" does not support data weights of 0. Remove the data sets or observations with a weight of 0, or remove the declaration.
+
+# a task of subjects needs more subjects than fitted parameters
+
+    Code
+      .validateDataSetStructures(mappings, nPar = 2)
+    Condition
+      Error in `.validateDataSetStructures()`:
+      ! The "subjects" confidence intervals need more subjects than fitted parameters, where every observation of an output mapping that is not declared as "subjects" counts like a subject. Found 2 for 2 fitted parameters.
+
 # several data sets without a declared structure warn for hessian and PL
 
     Code
@@ -77,30 +101,6 @@
     Condition
       Warning in `.warnDataSetStructures()`:
       The "PL" confidence intervals ignore the declared data set structure "subjects" and treat all observations as independent. Use `ciMethod = "hessian"` to account for it.
-
-# a declared structure stops on data weights of 0
-
-    Code
-      .validateDataSetStructures(list(mapping), nPar = 1)
-    Condition
-      Error in `.validateDataSetStructures()`:
-      ! The data set structure "replicates" of output mapping "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)" does not support data weights of 0. Remove the data sets or observations with a weight of 0, or remove the declaration.
-
----
-
-    Code
-      .validateDataSetStructures(list(mapping), nPar = 1)
-    Condition
-      Error in `.validateDataSetStructures()`:
-      ! The data set structure "subjects" of output mapping "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)" does not support data weights of 0. Remove the data sets or observations with a weight of 0, or remove the declaration.
-
-# a task of subjects needs more subjects than fitted parameters
-
-    Code
-      .validateDataSetStructures(mappings, nPar = 2)
-    Condition
-      Error in `.validateDataSetStructures()`:
-      ! The "subjects" confidence intervals need more subjects than fitted parameters, where every observation of an output mapping that is not declared as "subjects" counts like a subject. Found 2 for 2 fitted parameters.
 
 # the replicate variance stops without residual degrees of freedom
 

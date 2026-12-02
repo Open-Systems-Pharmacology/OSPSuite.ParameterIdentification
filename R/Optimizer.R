@@ -159,28 +159,6 @@ Optimizer <- R6::R6Class(
       nObs <- costVariables[["nObservations"]]
       dof <- max(1, nObs - length(par)) # ensure DoF ≥ 1
       sigma2 <- costVariables[["weightedSSR"]] / dof # for MLE use: sigma2 = 1
-      if ("replicates" %in% dataSetStructure) {
-        variance <- tryCatch(
-          .replicateResidualVariance(
-            cost$residualDetails,
-            dataSetStructure,
-            length(par)
-          ),
-          error = function(e) {
-            result$error <<- messages$ciEstimationError(
-              "Residual variance calculation",
-              conditionMessage(e)
-            )
-            NULL
-          }
-        )
-        # A stop would discard the fit that run() has just finished
-        if (is.null(variance)) {
-          return(result)
-        }
-        sigma2 <- variance$sigma2
-        zScore <- stats::qt(upperLevel, variance$dof)
-      }
 
       # Compute the Hessian matrix numerically
       hess <- tryCatch(
@@ -222,6 +200,15 @@ Optimizer <- R6::R6Class(
               zScore <- stats::qt(upperLevel, clustered$dof)
               clustered$covMat
             } else {
+              if ("replicates" %in% dataSetStructure) {
+                variance <- .replicateResidualVariance(
+                  cost$residualDetails,
+                  dataSetStructure,
+                  length(par)
+                )
+                sigma2 <- variance$sigma2
+                zScore <- stats::qt(upperLevel, variance$dof)
+              }
               sigma2 * solve(hess / 2)
             }
           },

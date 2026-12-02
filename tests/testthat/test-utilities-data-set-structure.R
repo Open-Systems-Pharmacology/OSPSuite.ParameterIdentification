@@ -82,6 +82,26 @@ test_that("replicates and subjects cannot be combined in one task", {
   )
 })
 
+test_that("a declared structure stops on data weights of 0", {
+  for (structure in c("replicates", "subjects")) {
+    mapping <- structuredMapping(structure)
+    mapping$setDataWeights(c(rat2 = 0))
+    expect_snapshot(
+      .validateDataSetStructures(list(mapping), nPar = 1),
+      error = TRUE
+    )
+  }
+})
+
+test_that("a task of subjects needs more subjects than fitted parameters", {
+  mappings <- list(structuredMapping("subjects"), structuredMapping("subjects"))
+  expect_silent(.validateDataSetStructures(mappings, nPar = 1))
+  expect_snapshot(
+    .validateDataSetStructures(mappings, nPar = 2),
+    error = TRUE
+  )
+})
+
 # .warnDataSetStructures
 
 test_that("several data sets without a declared structure warn for hessian and PL", {
@@ -105,26 +125,6 @@ test_that("PL warns that it ignores replicates and subjects", {
     mappings <- list(structuredMapping(structure))
     expect_snapshot(.warnDataSetStructures(mappings, "PL"))
   }
-})
-
-test_that("a declared structure stops on data weights of 0", {
-  for (structure in c("replicates", "subjects")) {
-    mapping <- structuredMapping(structure)
-    mapping$setDataWeights(c(rat2 = 0))
-    expect_snapshot(
-      .validateDataSetStructures(list(mapping), nPar = 1),
-      error = TRUE
-    )
-  }
-})
-
-test_that("a task of subjects needs more subjects than fitted parameters", {
-  mappings <- list(structuredMapping("subjects"), structuredMapping("subjects"))
-  expect_silent(.validateDataSetStructures(mappings, nPar = 1))
-  expect_snapshot(
-    .validateDataSetStructures(mappings, nPar = 2),
-    error = TRUE
-  )
 })
 
 # Mapping 1 holds two data sets at the times 1, 2 and 4, mapping 2 holds four

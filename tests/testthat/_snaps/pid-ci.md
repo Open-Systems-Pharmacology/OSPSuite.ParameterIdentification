@@ -29,6 +29,14 @@
       Error in `.validateDataSetStructures()`:
       ! The data sets of output mapping "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)" are declared as "replicates" but do not share their time points. Every data set must have each time point exactly once.
 
+# estimateCI() follows the declared data set structure
+
+    Code
+      piTask$estimateCI()
+    Condition
+      Error in `.validateDataSetStructures()`:
+      ! The data sets of output mapping "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)" are declared as "replicates" but do not share their time points. Every data set must have each time point exactly once.
+
 # estimateCI() works with bootstrap and individual data
 
     structure(list(group = "1", name = "Lipophilicity", path = "Vergin 1995 IV|Aciclovir|Lipophilicity", 

@@ -183,19 +183,12 @@
       Error:
       ! The Hessian method needs weightedSSR and nObservations in costVariables of the objective function value, missing: "weightedSSR" and "nObservations". Return a value with these fields, for example a <modelCost> object as <ParameterIdentification> does, or use `ciMethod = "PL"`.
 
-# Hessian CI for subjects reports an estimate that is no minimum
-
-    Code
-      ciResult$error
-    Output
-      [1] "Error during CI estimation step 'Covariance matrix calculation': The Hessian is not positive definite, so the \"subjects\" confidence intervals cannot be calculated. The estimate may not be a minimum of the objective function, or a parameter may not be identifiable."
-
 # Hessian CI for replicates reports too few time points
 
     Code
       ciResult$error
     Output
-      [1] "Error during CI estimation step 'Residual variance calculation': The \"replicates\" confidence intervals need more time points than fitted parameters, where every observation of an output mapping that is not declared as \"replicates\" counts like a time point. Found 5 for 5 fitted parameters."
+      [1] "Error during CI estimation step 'Covariance matrix calculation': The \"replicates\" confidence intervals need more time points than fitted parameters, where every observation of an output mapping that is not declared as \"replicates\" counts like a time point. Found 5 for 5 fitted parameters."
 
 # Hessian CI for subjects reports censored observations
 

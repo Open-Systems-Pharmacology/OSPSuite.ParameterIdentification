@@ -110,13 +110,9 @@
 
 #' Residual variance when data sets are replicates of one curve
 #'
-#' @description The residual variance of a fit to the mean per time point. The
-#'   residuals of an output mapping declared as `"replicates"` enter as their
-#'   mean per time point, weighted by the number of replicates, and each time
-#'   point counts as one observation. On a shared time grid, the covariance
-#'   `sigma2 * solve(hessian / 2)` of the pooled fit then equals the covariance
-#'   of a fit to the means. Stops when the time points and the observations of
-#'   the other output mappings do not exceed the fitted parameters.
+#' @description The residual variance of a fit to the mean per time point of
+#'   the `"replicates"` output mappings. On a shared time grid, the covariance
+#'   of the pooled fit with this variance equals that of a fit to the means.
 #'
 #' @param residualDetails The `residualDetails` of a `modelCost` object.
 #' @param structures The data set structure of each output mapping, `NA` when
@@ -147,15 +143,9 @@
 
 #' Cluster-robust covariance when data sets are different subjects
 #'
-#' @description The sandwich covariance of the pooled fit. Each data set of an
-#'   output mapping declared as `"subjects"` is one cluster, every other
-#'   observation is a cluster of its own. Data sets with the same name on
-#'   several output mappings are one subject. The small-sample factor
-#'   `G / (G - 1)` counts all clusters `G`, the subjects and the single
-#'   observations, while the degrees of freedom count only the subjects. Stops
-#'   when the Hessian is not positive definite, when fewer than two subjects
-#'   have residuals, or when the clusters do not exceed the fitted parameters,
-#'   because the covariance is singular then.
+#' @description The sandwich covariance of the pooled fit. Each data set name
+#'   of the `"subjects"` output mappings is one cluster, every other observation
+#'   is its own. The small-sample factor `G / (G - 1)` counts all clusters `G`.
 #'
 #' @param hessian Hessian of the sum of squared weighted residuals.
 #' @param jacobian Jacobian of the weighted residuals, one row per observation.
