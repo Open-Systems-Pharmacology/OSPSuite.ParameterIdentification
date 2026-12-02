@@ -94,25 +94,21 @@ piResult <- piTask$estimateCI()
 
 ## Several Data Sets on One Output Mapping
 
-An output mapping can hold several data sets, and all their points enter one fit. The estimates do not depend on how the data sets relate to each other, but the `hessian` intervals do. The package cannot see this relation in the data, so declare it on the output mapping:
+An output mapping can hold several data sets, and all their points enter one fit. The `hessian` method counts every point as an independent observation, which makes the intervals too narrow when the data sets are not independent. The package cannot see this in the data, so declare it on the output mapping:
 
 ```{r}
 outputMapping$dataSetStructure <- "replicates"
 ```
 
-There are three structures.
+-   **`"independent"`**: the data sets differ only by measurement error. More data sets then narrow the intervals.
 
--   **`"independent"`** treats every observation as an independent measurement. This holds when the data sets differ only by measurement error and the model describes their mean within that error. Every added data set then carries new information, and the intervals become narrower with more data sets.
+-   **`"replicates"`**: repeated measurements of one curve at the same time points. Use it when the replicates lie on the same side of the simulated curve, because they then share that deviation. The interval is that of a fit to the mean per time point.
 
--   **`"replicates"`** is for repeated measurements of one curve at the same time points, when the replicates lie on the same side of the simulated curve at a given time point. This is the usual case when the model cannot follow the mean profile exactly, because all replicates share that deviation. Counting them as independent makes the intervals too narrow by about the square root of the number of replicates. With this structure, the interval is that of a fit to the mean per time point. It uses a t quantile, with the number of time points minus the number of parameters as degrees of freedom. More replicates narrow the interval only as far as they bring the mean closer to the simulated curve.
+-   **`"subjects"`**: data sets from different subjects. The interval comes from the spread between the subjects and describes the average subject. It needs more subjects than fitted parameters and is wide when there are only a few more. Give the data sets of one subject the same name on all output mappings.
 
--   **`"subjects"`** is for data sets from different subjects. Each subject has its own true curve, so the observations of one subject deviate together, and counting them as independent makes the intervals too narrow. With this structure, the covariance of the estimates is calculated from the spread between the data sets instead of the spread between single points (a cluster-robust covariance with one cluster per data set). The interval uses a t quantile with the number of subjects minus one as degrees of freedom. It describes the parameters of the average subject and assumes that the subjects are independent of each other. It needs more subjects than fitted parameters, and with only a few more it is wide, because so few subjects say little about the spread between subjects. Data sets of one subject on several output mappings count as one subject only when they have the same name, so give them the same name.
+Without a declaration, a mapping with several data sets is treated as `"independent"`, and `hessian` and `PL` give a warning. Only `hessian` uses `"replicates"` and `"subjects"`. `PL` ignores them with a warning, and `bootstrap` draws whole data sets in any case.
 
-To choose between `"independent"` and `"replicates"`, compare two distances at each time point: how far the data sets scatter around their mean, and how far that mean lies from the simulated curve. When the mean lies further from the curve than the scatter explains, the data sets share a deviation and are not independent.
-
-A mapping with several data sets and no declared structure is treated as `"independent"`, and the `hessian` and `PL` methods give a warning. Declare `"independent"` to confirm that choice. `PL` does not use the other two structures and warns when one is declared. `bootstrap` draws whole data sets and does not use the declaration.
-
-`"replicates"` and `"subjects"` need at least two data sets on the mapping and do not accept data sets with an LLOQ or data weights of 0. `"replicates"` also needs every data set to have each time point exactly once, and more time points than fitted parameters. Its interval equals that of a fit to the means only when the replicates of a time point have the same weights. `"subjects"` needs more subjects than fitted parameters, and it cannot be used with the `m3` objective function when another output mapping of the task holds values below the LLOQ. In both counts, every observation of an output mapping without the structure counts as one time point or one subject. The two structures cannot be combined in one task. Data that have both a shared deviation and differences between subjects fit none of the three structures, and their uncertainty needs a population model.
+`"replicates"` and `"subjects"` need at least two data sets without LLOQ values or data weights of 0, and they cannot be combined in one task. `"replicates"` also needs each time point exactly once in every data set.
 
 ## Bootstrap Resampling
 
