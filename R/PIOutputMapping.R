@@ -180,8 +180,8 @@ PIOutputMapping <- R6::R6Class(
     #'   quantity dimensions.
     #' @param weights `NULL` (default) to set no weights, or weights that are
     #'   passed to `$setDataWeights()` and take the same forms. One unnamed
-    #'   number also replaces the weights of the data sets that the mapping
-    #'   already holds.
+    #'   number applies to the data sets of this call and keeps the weights of
+    #'   the data sets that the mapping already holds.
     #'
     #' @export
     addObservedDataSets = function(data, weights = NULL) {
@@ -259,6 +259,12 @@ PIOutputMapping <- R6::R6Class(
 
       # Handle optional weights
       if (!is.null(weights)) {
+        if (
+          is.numeric(weights) && is.null(names(weights)) && length(weights) == 1
+        ) {
+          labels <- unique(newLabels)
+          weights <- stats::setNames(rep(weights, length(labels)), labels)
+        }
         self$setDataWeights(weights)
       }
 

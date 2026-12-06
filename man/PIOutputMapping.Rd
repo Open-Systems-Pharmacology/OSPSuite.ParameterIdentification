@@ -98,8 +98,8 @@ with keys \code{xVals} and \code{yVals}.}
 quantity dimensions.}
       \item{\code{weights}}{\code{NULL} (default) to set no weights, or weights that are
 passed to \verb{$setDataWeights()} and take the same forms. One unnamed
-number also replaces the weights of the data sets that the mapping
-already holds.}
+number applies to the data sets of this call and keeps the weights of
+the data sets that the mapping already holds.}
     }
     \if{html}{\out{</div>}}
   }

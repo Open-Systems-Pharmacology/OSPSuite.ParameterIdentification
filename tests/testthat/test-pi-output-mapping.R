@@ -283,7 +283,7 @@ test_that("replacing a data set with new weights does not warn", {
   expect_no_warning(mapping$addObservedDataSets(shortStudyB(), weights = 3))
   expect_identical(
     mapping$dataWeights,
-    list(studyA = c(3, 3, 3, 3), studyB = c(3, 3))
+    list(studyB = c(3, 3))
   )
 })
 
@@ -309,7 +309,7 @@ test_that("replacing a data set with invalid weights warns about the dropped wei
   expect_identical(mapping$dataWeights, list(studyA = c(2, 2, 2, 2)))
 })
 
-test_that("one number in addObservedDataSets() replaces the weights of all data sets", {
+test_that("one number in addObservedDataSets() reaches only the data sets of the call", {
   studyC <- DataSet$new(name = "studyC")
   studyC$setValues(xValues = c(1, 2), yValues = c(15, 25))
   mapping <- twoStudyMapping()
@@ -317,11 +317,7 @@ test_that("one number in addObservedDataSets() replaces the weights of all data 
   expect_snapshot(mapping$addObservedDataSets(studyC, weights = 0.5))
   expect_identical(
     mapping$dataWeights,
-    list(
-      studyA = c(0.5, 0.5, 0.5, 0.5),
-      studyB = c(0.5, 0.5, 0.5),
-      studyC = c(0.5, 0.5)
-    )
+    list(studyA = c(1, 1, 0, 2), studyC = c(0.5, 0.5))
   )
 })
 

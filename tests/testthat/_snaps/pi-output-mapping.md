@@ -149,7 +149,7 @@
       Warning in `mapping$addObservedDataSets()`:
       The weights of "studyB" were removed, because its number of y-values changed. Set them again with `PIOutputMapping$setDataWeights()`.
 
-# one number in addObservedDataSets() replaces the weights of all data sets
+# one number in addObservedDataSets() reaches only the data sets of the call
 
     Code
       mapping$addObservedDataSets(studyC, weights = 0.5)
