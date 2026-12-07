@@ -251,6 +251,28 @@ test_that("BLQ substitution under log scaling gives error weights of the linear 
   }
 })
 
+test_that("lloqHalf substitutes the midpoint of the BLQ interval of data with a y offset", {
+  # Transformed values 12 / 7 / 3 with an LLOQ of 4, so the BLQ interval is
+  # [2, 4) and the stored BLQ value 3 is its midpoint
+  observed <- .prepareObservedData(transformedLloqMapping(yOffsets = c(up = 2)))
+  costControl <- PIConfiguration$new()$objectiveFunctionOptions
+  costControl$blqMethod <- "lloqHalf"
+  costControl$cv <- 0.2
+  for (scaling in c("lin", "log")) {
+    costControl$scaling <- scaling
+    terms <- .mappingCostTerms(
+      simulated = list(xValues = observed$xValues, yValues = c(12, 7, 3)),
+      observed = observed,
+      dataWeights = NULL,
+      costControl = costControl,
+      index = 1L
+    )
+    expected <- if (scaling == "log") log(c(12, 7, 3)) else c(12, 7, 3)
+    expect_equal(terms$yObserved, expected, label = scaling)
+    expect_equal(terms$rawResiduals, c(0, 0, 0), label = scaling)
+  }
+})
+
 # .newModelCost
 
 test_that(".newModelCost builds the canonical schema with index owned by the constructor", {
@@ -359,6 +381,8 @@ test_that("a mapping whose cost cannot be computed adds no observations to the c
     scaling = "lin",
     observedYLinear = c(1.4, 2.7, 2.2),
     lloqLinear = rep(NA_real_, 3),
+    lloqHalf = rep(NA_real_, 3),
+    lloqHalfLinear = rep(NA_real_, 3),
     index = 1L
   )
   combined <- .combineCostTerms(
@@ -1596,6 +1620,8 @@ test_that(".combineCostTerms equals the sum of the costs of 2.2.0.9009", {
       scaling = "lin",
       observedYLinear = c(1.4, 2.7, 2.2),
       lloqLinear = rep(NA_real_, 3),
+      lloqHalf = rep(NA_real_, 3),
+      lloqHalfLinear = rep(NA_real_, 3),
       index = index
     )
   }
@@ -1877,6 +1903,8 @@ logScaleErrorTerms <- function(
     lloqMin = NA_real_,
     logYValues = log(yValues),
     logLloq = rep(NA_real_, 3),
+    lloqHalf = rep(NA_real_, 3),
+    logLloqHalf = rep(NA_real_, 3),
     logEpsilon = 1e-20,
     xUnit = ospsuite::ospUnits$Time$min
   )

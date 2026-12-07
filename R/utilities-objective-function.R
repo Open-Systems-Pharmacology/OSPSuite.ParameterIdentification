@@ -129,6 +129,9 @@
     )
   }
 
+  # The data frame carries no data transformations, so the BLQ interval
+  # starts at zero
+  lloq <- observedData$lloq %||% rep(NA_real_, nrow(observedData))
   costTerms <- .costKernel(
     simulatedX = simulatedData[["xValues"]],
     simulatedY = simulatedData[["yValues"]],
@@ -142,11 +145,13 @@
     scaleVar = scaleVar,
     censoredContribution = censoredContribution,
     index = index,
-    lloq = observedData$lloq %||% rep(NA_real_, nrow(observedData)),
+    lloq = lloq,
     blqMethod = blqMethod,
     scaling = scaling,
     observedYLinear = observedData[["yValues"]],
-    lloqLinear = observedData$lloq %||% rep(NA_real_, nrow(observedData))
+    lloqLinear = lloq,
+    lloqHalf = if (scaling == "log") lloq - log(2) else lloq / 2,
+    lloqHalfLinear = lloq / 2
   )
 
   .combineCostTerms(list(costTerms))
@@ -177,6 +182,9 @@
 #' @param observedYLinear,lloqLinear Observed values and LLOQ on the linear
 #'   scale, for the error weights. The same as `observedY` and `lloq` for
 #'   `scaling = "lin"`.
+#' @param lloqHalf,lloqHalfLinear Midpoint of the BLQ interval of the
+#'   observations on the scale of `observedY` and on the linear scale, `NA`
+#'   for none.
 #'
 #' @return A list of the arguments of `.newModelCost()`. When the model cost
 #'   is `NA`, a warning and the terms of `.createErrorCostStructure()`.
@@ -199,7 +207,9 @@
   blqMethod,
   scaling,
   observedYLinear,
-  lloqLinear
+  lloqLinear,
+  lloqHalf,
+  lloqHalfLinear
 ) {
   # Interpolating simulated Y values based on observed X values if applicable
   if (length(unique(simulatedX)) > 1) {
@@ -216,10 +226,10 @@
   observedYLinear <- .applyBlqSubstitution(
     observedYLinear,
     lloqLinear,
-    blqMethod,
-    "lin"
+    lloqHalfLinear,
+    blqMethod
   )
-  observedY <- .applyBlqSubstitution(observedY, lloq, blqMethod, scaling)
+  observedY <- .applyBlqSubstitution(observedY, lloq, lloqHalf, blqMethod)
 
   # Calculate raw residuals
   rawResiduals <- simulatedYApprox - observedY
@@ -334,9 +344,11 @@
     )
     observedY <- observed$logYValues
     lloq <- observed$logLloq
+    lloqHalf <- observed$logLloqHalf
   } else {
     observedY <- observed$yValues
     lloq <- observed$lloq
+    lloqHalf <- observed$lloqHalf
   }
 
   # Data weights by data set, NA where the output mapping has none
@@ -406,7 +418,9 @@
     blqMethod = costControl$blqMethod,
     scaling = costControl$scaling,
     observedYLinear = observed$yValues[keepObserved],
-    lloqLinear = observed$lloq[keepObserved]
+    lloqLinear = observed$lloq[keepObserved],
+    lloqHalf = lloqHalf[keepObserved],
+    lloqHalfLinear = observed$lloqHalf[keepObserved]
   )
 }
 
