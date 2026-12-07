@@ -129,9 +129,10 @@ test_that("objectiveFunctionOptions rejects removed weighting methods std and me
 
 test_that("objectiveFunctionOptions rejects invalid scaleVar", {
   piConfiguration <- PIConfiguration$new()
-  expect_error(
+  expect_snapshot(
     piConfiguration$objectiveFunctionOptions$scaleVar <- "yes",
-    regexp = "scaleVar"
+    error = TRUE,
+    transform = scrubCallerName
   )
 })
 
@@ -174,6 +175,17 @@ test_that("objectiveFunctionOptions warns and ignores unknown keys", {
   )
   expect_false(
     "unknownKey" %in% names(piConfiguration$objectiveFunctionOptions)
+  )
+  # A key that only starts with objectiveFunctionType is unknown as well
+  expect_warning(
+    piConfiguration$objectiveFunctionOptions <- list(
+      objectiveFunctionTypes = "m3"
+    ),
+    messages$warningUnknownOptions(
+      "objectiveFunctionTypes",
+      "objectiveFunctionOptions"
+    ),
+    fixed = TRUE
   )
 })
 

@@ -67,7 +67,7 @@ PIConfiguration <- R6::R6Class(
         ospsuite.utils::validateIsOfType(value, "list")
         .stopOnUnnamedOptions(value, "objectiveFunctionOptions")
         .stopOnRemovedBlqKeys(names(value))
-        if (identical(value$objectiveFunctionType, "m3")) {
+        if (identical(value[["objectiveFunctionType"]], "m3")) {
           stop(messages$errorM3ObjectiveFunctionType(), call. = FALSE)
         }
         unknownKeys <- setdiff(names(value), names(ObjectiveFunctionSpecs))
@@ -154,7 +154,7 @@ PIConfiguration <- R6::R6Class(
           return(invisible(NULL))
         }
         ospsuite.utils::validateIsOption(value, BLQOptionSpecs[names(value)])
-        private$.blqOptions <- modifyList(private$.blqOptions, value)
+        private$.blqOptions <- utils::modifyList(private$.blqOptions, value)
       }
     },
 

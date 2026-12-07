@@ -13,6 +13,16 @@
         * BLQ handling method: lloqHalf
         * Print feedback after each function evaluation: FALSE
 
+# objectiveFunctionOptions rejects invalid scaleVar
+
+    Code
+      piConfiguration$objectiveFunctionOptions$scaleVar <- "yes"
+    Condition
+      Error in `ospsuite.utils::validateIsOption()`:
+      ! Option validation failed:
+      
+      scaleVar : `<caller>()`: argument "x" is of type <character>, but expected <logical>!
+
 # objectiveFunctionType m3 stops with an error naming blqMethod
 
     Code
