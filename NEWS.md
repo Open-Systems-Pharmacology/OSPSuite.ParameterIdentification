@@ -8,6 +8,7 @@
 - The M3 method for data below the limit of quantification (BLQ) is set with `PIConfiguration$blqMethod <- "m3"`, and `objectiveFunctionOptions$objectiveFunctionType = "m3"` stops with an error (#248).
 - `PIConfiguration$blqOptions$cv` replaces `linScaleCV` and `logScaleSD` of `objectiveFunctionOptions`, which now stop with an error. `cv` is at most 1, which limits the M3 standard deviation under log scaling to about 0.83. Under log scaling the M3 standard deviation is derived from `cv` in natural logarithms, so M3 costs with log scaling change at the default (#375, #333).
 - Costs change for data with an LLOQ, because `PIConfiguration$blqMethod` now substitutes BLQ values on the observed side only, and `"none"`, `"lloq"` and `"lloqHalf"` are distinct. Simulated values below the LLOQ are no longer set to half the LLOQ (#250).
+- `ospsuite` 13 or later is required (#242).
 
 ## Major changes
 
@@ -16,6 +17,8 @@
 
 ## Minor improvements and bug fixes
 
+- `PIConfiguration$blqMethod = "lloqHalf"` substitutes the midpoint of the BLQ interval for data with a y offset, instead of half the transformed LLOQ.
+- Log scaling stops with an error when the LLOQ of a data set is not positive after the data transformations.
 - A missing simulated value no longer stops the objective function when the observed data have an LLOQ. It is left out, as without an LLOQ (#376).
 - `ParameterIdentification$run()` and `estimateCI()` now report in `ciError` why the Hessian confidence interval estimation failed when the Hessian calculation or its inversion fails, for example for a singular Hessian. Previously they returned `NA` standard deviations and confidence intervals without an error message (#360).
 - `estimateCI()` reports the cost details of the fit that `run()` produced instead of the best cost seen during the interval estimation, also in `run()` with `autoEstimateCI = TRUE` (#371).
