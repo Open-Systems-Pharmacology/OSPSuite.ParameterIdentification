@@ -110,9 +110,10 @@
 
 #' Residual variance when data sets are replicates of one curve
 #'
-#' @description The residual variance of a fit to the mean per time point of
-#'   the `"replicates"` output mappings. On a shared time grid, the covariance
-#'   of the pooled fit with this variance equals that of a fit to the means.
+#' @description The residual variance of a fit to the weighted mean per time
+#'   point of the `"replicates"` output mappings. On a shared time grid, the
+#'   covariance of the pooled fit with this variance equals that of a fit to
+#'   these means.
 #'
 #' @param residualDetails The `residualDetails` of a `modelCost` object.
 #' @param structures The data set structure of each output mapping, `NA` when
@@ -129,14 +130,19 @@
     residualDetails$x[isReplicate],
     drop = TRUE
   )
-  means <- tapply(residuals[isReplicate], timePoint, mean)
-  sizes <- tapply(residuals[isReplicate], timePoint, length)
-  dof <- sum(!isReplicate) + length(means) - nPar
+  # With weights, the pooled fit equals a fit to the weighted mean per time
+  # point. A time point with only weights of 0 does not take part in the fit.
+  weights <- residualDetails$totalWeights[isReplicate]
+  weightSums <- tapply(weights^2, timePoint, sum)
+  squares <- tapply(weights * residuals[isReplicate], timePoint, sum)^2 /
+    weightSums
+  squares <- squares[weightSums > 0]
+  dof <- sum(!isReplicate) + length(squares) - nPar
   if (dof <= 0) {
     stop(messages$errorReplicateTimePointsTooFew(dof + nPar, nPar))
   }
   list(
-    sigma2 = (sum(residuals[!isReplicate]^2) + sum(sizes * means^2)) / dof,
+    sigma2 = (sum(residuals[!isReplicate]^2) + sum(squares)) / dof,
     dof = dof
   )
 }

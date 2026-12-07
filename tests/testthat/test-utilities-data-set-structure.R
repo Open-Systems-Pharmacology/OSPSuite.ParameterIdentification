@@ -134,6 +134,7 @@ mixedResidualDetails <- function(secondDataSet = rep("pool", 4)) {
     index = rep(c(1, 2), times = c(6, 4)),
     dataSet = c(rep(c("rat1", "rat2"), each = 3), secondDataSet),
     x = c(1, 2, 4, 1, 2, 4, 1, 2, 3, 5),
+    totalWeights = 1,
     weightedResiduals = c(0.4, -0.2, 0.6, 0.2, 0.4, -0.2, 0.5, -0.3, 0.1, -0.5)
   )
 }
@@ -151,6 +152,20 @@ test_that("the replicate variance counts single observations of other mappings",
     )
     expect_equal(variance, list(sigma2 = 0.176, dof = 5))
   }
+})
+
+test_that("the replicate variance leaves out a time point with only weights of 0", {
+  # Both replicates at time 4 have the weight 0, as a robust method can give.
+  # The means 0.3 and 0.1 remain: (2 * 0.1 + 0.6) / (4 + 2 - 2)
+  details <- mixedResidualDetails()
+  details$totalWeights[c(3, 6)] <- 0
+  details$weightedResiduals[c(3, 6)] <- 0
+  variance <- .replicateResidualVariance(
+    details,
+    structures = c("replicates", NA),
+    nPar = 2
+  )
+  expect_equal(variance, list(sigma2 = 0.2, dof = 4))
 })
 
 test_that("the replicate variance stops without residual degrees of freedom", {

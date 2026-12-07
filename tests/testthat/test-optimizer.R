@@ -866,12 +866,16 @@ replicateValues <- rbind(
   rat4 = c(2.3, 3.2, 4.4, 5.8, 7.9)
 )
 
-# A `modelCost`-like value of a model for the replicate data
-fnReplicates <- function(predict) {
+# A `modelCost`-like value of a model for the replicate data, with one weight
+# per data set
+fnReplicates <- function(predict, weights = rep(1, nrow(replicateValues))) {
   function(p) {
-    residuals <- as.vector(t(
-      matrix(predict(p), nrow(replicateValues), 5, byrow = TRUE) - replicateValues
-    ))
+    totalWeights <- rep(weights, each = 5)
+    residuals <- totalWeights *
+      as.vector(t(
+        matrix(predict(p), nrow(replicateValues), 5, byrow = TRUE) -
+          replicateValues
+      ))
     list(
       modelCost = sum(residuals^2),
       costVariables = data.frame(
@@ -882,6 +886,7 @@ fnReplicates <- function(predict) {
         index = 1,
         x = rep(replicateTimes, times = nrow(replicateValues)),
         dataSet = rep(rownames(replicateValues), each = 5),
+        totalWeights = totalWeights,
         weightedResiduals = residuals
       )
     )
@@ -904,6 +909,23 @@ test_that("Hessian CI for replicates equals the CI of a fit to the means", {
   ciResult <- hessianCI(
     par = unname(coef(meanFit)),
     fn = fnReplicates(function(p) p[1] + p[2] * replicateTimes),
+    dataSetStructure = "replicates"
+  )
+  expect_null(ciResult$error)
+  expect_equal(
+    cbind(ciResult$lowerCI, ciResult$upperCI),
+    unname(confint(meanFit)),
+    tolerance = 1e-6
+  )
+})
+
+test_that("Hessian CI for replicates with unequal weights equals the CI of a fit to the weighted means", {
+  weights <- c(1, 0.5, 0.2, 0.5)
+  weightedMeans <- colSums(weights^2 * replicateValues) / sum(weights^2)
+  meanFit <- lm(weightedMeans ~ replicateTimes)
+  ciResult <- hessianCI(
+    par = unname(coef(meanFit)),
+    fn = fnReplicates(function(p) p[1] + p[2] * replicateTimes, weights),
     dataSetStructure = "replicates"
   )
   expect_null(ciResult$error)

@@ -718,8 +718,8 @@ Optimizer <- R6::R6Class(
     #' @param dataSetStructure `NULL` (default), or a character vector with the
     #'   data set structure of each output mapping (see [`DataSetStructures`]),
     #'   `NA` where not declared. Used by the Hessian method, which then needs
-    #'   `residualDetails` with `index`, `x`, `dataSet` and `weightedResiduals`
-    #'   in the value of `fn`.
+    #'   `residualDetails` with `index`, `x`, `dataSet`, `totalWeights` and
+    #'   `weightedResiduals` in the value of `fn`.
     #' @return List with confidence interval results including lower and upper
     #'   bounds, standard errors, coefficient of variation, and method details.
     estimateCI = function(
