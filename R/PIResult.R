@@ -189,7 +189,7 @@ PIResult <- R6::R6Class(
     #'   a `modelCost` object: `modelCost` (the total cost),
     #'   `minLogProbability`, `costVariables` (one row with `nObservations`,
     #'   `M3Contribution`, `rawSSR` and `weightedSSR`) and `residualDetails`
-    #'   (one row per observation with `index`, `x`, `yObserved`,
+    #'   (one row per observation with `index`, `dataSet`, `x`, `yObserved`,
     #'   `ySimulated`, `scaleFactor`, `errorWeights`, `robustWeights`,
     #'   `userWeights`, `totalWeights`, `rawResiduals` and
     #'   `weightedResiduals`).

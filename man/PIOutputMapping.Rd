@@ -39,6 +39,12 @@ quantity.}
     \item{\code{scaling}}{Specifies scaling for output mapping: linear (default) or
 logarithmic.}
 
+    \item{\code{dataSetStructure}}{How the observed data sets of the mapping relate
+to each other, one of \code{\link{DataSetStructures}}, or \code{NULL} (default) when
+not declared. The \code{hessian} confidence intervals use it, see
+\code{vignette("confidence-intervals")}. With \code{"subjects"}, data sets with
+the same name on several output mappings count as one subject.}
+
     \item{\code{transformResultsFunction}}{A function to preprocess simulated
 results (time and observation values) before residual calculation. It
 takes numeric vectors \code{xVals} and \code{yVals}, and returns a named list

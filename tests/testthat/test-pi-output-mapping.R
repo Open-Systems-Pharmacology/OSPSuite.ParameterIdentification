@@ -52,6 +52,28 @@ test_that("PIOutputMapping allows scaling to be changed to predefined values", {
   )
 })
 
+test_that("PIOutputMapping has no data set structure until it is declared", {
+  outputMapping <- PIOutputMapping$new(quantity = testQuantity)
+  expect_null(outputMapping$dataSetStructure)
+  for (structure in c("independent", "replicates", "subjects")) {
+    outputMapping$dataSetStructure <- structure
+    expect_equal(outputMapping$dataSetStructure, structure)
+  }
+  outputMapping$dataSetStructure <- NULL
+  expect_null(outputMapping$dataSetStructure)
+})
+
+test_that("PIOutputMapping rejects an unknown data set structure", {
+  outputMapping <- PIOutputMapping$new(quantity = testQuantity)
+  expect_snapshot(outputMapping$dataSetStructure <- "pooled", error = TRUE)
+  expect_snapshot(
+    outputMapping$dataSetStructure <- c("replicates", "subjects"),
+    error = TRUE,
+    transform = scrubCallerName
+  )
+  expect_null(outputMapping$dataSetStructure)
+})
+
 twoStudyMapping <- function() {
   studyA <- DataSet$new(name = "studyA")
   studyA$setValues(xValues = c(1, 2, 3, 4), yValues = c(10, 20, 30, 40))

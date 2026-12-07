@@ -148,7 +148,11 @@ currStartValues <- function(task) {
 # ospsuite.utils names the test runner's entry point as the caller, which
 # differs between devtools::test() and R CMD check.
 scrubCallerName <- function(lines) {
-  sub("`[[:alnum:]._]+[(][)]`: argument", "`<caller>()`: argument", lines)
+  sub(
+    "`[[:alnum:]._]+[(][)]`: (argument|Object should be)",
+    "`<caller>()`: \\1",
+    lines
+  )
 }
 
 
@@ -658,9 +662,11 @@ pkMapping <- function(simulation = testSimulation()) {
 # it with the frozen objective function (helper-frozen-objective-function.R):
 # that version rounded the weights in `residualDetails` to two decimals and
 # counted one observation for each output mapping whose cost cannot be computed,
-# which has one row of `NA` values in `residualDetails`.
+# which has one row of `NA` values in `residualDetails`. It did not name the
+# data set of a residual.
 asFrozenCost <- function(cost) {
   details <- cost$residualDetails
+  details$dataSet <- NA_character_
   for (field in c("errorWeights", "robustWeights", "totalWeights")) {
     details[[field]] <- round(details[[field]], 2)
   }
