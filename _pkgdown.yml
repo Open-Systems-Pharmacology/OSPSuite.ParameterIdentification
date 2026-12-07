@@ -50,6 +50,7 @@ reference:
       - BLQMethods
       - BLQRemoveModes
       - BLQOptions
+      - DataSetStructures
       - CIMethods
       - contains("CIOptions")
   - title: Internal functions

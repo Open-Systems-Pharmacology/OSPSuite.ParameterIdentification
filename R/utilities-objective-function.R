@@ -389,7 +389,7 @@
     )
   }
 
-  .costKernel(
+  costTerms <- .costKernel(
     simulatedX = simulatedX,
     simulatedY = simulatedY,
     observedX = observedX,
@@ -408,6 +408,11 @@
     observedYLinear = observed$yValues[keepObserved],
     lloqLinear = observed$lloq[keepObserved]
   )
+  # The error cost terms have one row of `NA` values and no data set
+  if (is.finite(costTerms$modelCost)) {
+    costTerms$dataSet <- observed$name[keepObserved]
+  }
+  costTerms
 }
 
 #' Values that enter the cost
@@ -464,6 +469,12 @@
     )
   })
   names(rows) <- rowFields
+  rows$dataSet <- unlist(
+    lapply(costTerms, function(terms) {
+      rep_len(terms$dataSet %||% NA_character_, length(terms$x))
+    }),
+    use.names = FALSE
+  )
 
   do.call(
     .newModelCost,
@@ -608,6 +619,8 @@
 #'   Per-observation vectors forming `residualDetails`. Default to `NA_real_` for
 #'   the failure substitute.
 #' @param index Output-mapping index stored on every `residualDetails` row.
+#' @param dataSet Name of the observed data set of each observation, `NA` when
+#'   unknown.
 #' @return A `modelCost` object: a list with `modelCost`, `minLogProbability`,
 #'   `costVariables`, and `residualDetails`.
 #' @keywords internal
@@ -629,7 +642,8 @@
   totalWeights = NA_real_,
   rawResiduals = NA_real_,
   weightedResiduals = NA_real_,
-  index = NA_real_
+  index = NA_real_,
+  dataSet = NA_character_
 ) {
   costVariables <- data.frame(
     nObservations = nObservations,
@@ -640,6 +654,7 @@
 
   residualDetails <- data.frame(
     index = index,
+    dataSet = dataSet,
     x = x,
     yObserved = yObserved,
     ySimulated = ySimulated,

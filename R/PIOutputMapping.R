@@ -10,19 +10,44 @@ PIOutputMapping <- R6::R6Class(
   cloneable = TRUE,
   active = list(
     #' @field observedDataSets A named list containing `DataSet` objects for
-    #'   comparison with simulation outcomes.
+    #'   comparison with simulation outcomes. Stops if a data set was renamed
+    #'   after it was added, because its weights, transformations and subject
+    #'   count are kept under the name it was added with.
     observedDataSets = function(value) {
       if (missing(value)) {
-        as.list(private$.observedDataSets)
+        dataSets <- private$.observedDataSets
+        currentNames <- vapply(dataSets, function(dataSet) dataSet$name, "")
+        isRenamed <- names(dataSets) != currentNames
+        if (any(isRenamed)) {
+          stop(messages$errorRenamedDataSets(
+            names(dataSets)[isRenamed],
+            unname(currentNames[isRenamed])
+          ))
+        }
+        as.list(dataSets)
       } else {
         stop(messages$errorPropertyReadOnly("observedDataSets"))
       }
     },
 
-    #' @field dataTransformations A named list of factors and offsets.
+    #' @field dataTransformations A list with the numeric vectors `xOffsets`,
+    #'   `yOffsets`, `xFactors` and `yFactors`. Each vector has one value per
+    #'   observed data set, named by the data set and in the order of
+    #'   `observedDataSets`. A data set without transformations has offsets of
+    #'   0 and factors of 1.
     dataTransformations = function(value) {
       if (missing(value)) {
-        private$.dataTransformations
+        dataSetNames <- names(private$.observedDataSets)
+        identity <- c(xOffsets = 0, yOffsets = 0, xFactors = 1, yFactors = 1)
+        transformations <- list()
+        for (key in names(identity)) {
+          values <- rep(identity[[key]], length(dataSetNames))
+          names(values) <- dataSetNames
+          stored <- private$.dataTransformations[[key]]
+          values[names(stored)] <- stored
+          transformations[[key]] <- values
+        }
+        transformations
       } else {
         stop(messages$errorPropertyReadOnly(
           "dataTransformations",
@@ -31,10 +56,11 @@ PIOutputMapping <- R6::R6Class(
       }
     },
 
-    #' @field dataWeights A named list of y-value weights.
+    #' @field dataWeights A named list of y-value weights that holds the data
+    #'   sets with weights, `NULL` when no data set has weights.
     dataWeights = function(value) {
       if (missing(value)) {
-        private$.dataWeights
+        if (length(private$.dataWeights) > 0) private$.dataWeights
       } else {
         stop(messages$errorPropertyReadOnly(
           "dataWeights",
@@ -89,6 +115,24 @@ PIOutputMapping <- R6::R6Class(
       }
     },
 
+    #' @field dataSetStructure How the observed data sets of the mapping relate
+    #'   to each other, one of [`DataSetStructures`], or `NULL` (default) when
+    #'   not declared. The `hessian` confidence intervals use it, see
+    #'   `vignette("confidence-intervals")`. With `"subjects"`, data sets with
+    #'   the same name on several output mappings count as one subject.
+    dataSetStructure = function(value) {
+      if (missing(value)) {
+        private$.dataSetStructure
+      } else {
+        if (!is.null(value)) {
+          ospsuite.utils::validateIsCharacter(value)
+          ospsuite.utils::validateIsOfLength(value, 1)
+          ospsuite.utils::validateEnumValue(value, DataSetStructures)
+        }
+        private$.dataSetStructure <- value
+      }
+    },
+
     #' @field transformResultsFunction A function to preprocess simulated
     #'   results (time and observation values) before residual calculation. It
     #'   takes numeric vectors `xVals` and `yVals`, and returns a named list
@@ -113,11 +157,22 @@ PIOutputMapping <- R6::R6Class(
     .dataWeights = NULL,
     .subjectCount = NULL,
     .scaling = NULL,
+    .dataSetStructure = NULL,
     # A replaced or removed data set must not keep the count of the old one
     .dropSubjectCount = function(label) {
       private$.subjectCount <- private$.subjectCount[
         names(private$.subjectCount) != label
       ]
+    },
+    .validateLabels = function(labels, message) {
+      if (
+        is.null(labels) ||
+          any(!labels %in% names(private$.observedDataSets)) ||
+          anyDuplicated(labels) > 0
+      ) {
+        # The error names the setter the user called, not this helper
+        stop(simpleError(message, call = sys.call(-1)))
+      }
     }
   ),
   public = list(
@@ -129,34 +184,51 @@ PIOutputMapping <- R6::R6Class(
       private$.quantity <- quantity
       private$.simId <- .getSimulationContainer(quantity)$id
       private$.observedDataSets <- list()
-      private$.dataTransformations <- list(
-        xOffsets = 0,
-        yOffsets = 0,
-        xFactors = 1,
-        yFactors = 1
-      )
+      private$.dataTransformations <- list()
       private$.scaling <- "lin"
     },
 
     #' @description Adds or updates observed data using `DataSet` objects.
-    #' @details Replaces any existing dataset with the same label.
+    #' @details Replaces any existing dataset with the same label. A replaced
+    #'   data set keeps its weights and transformations, and loses its subject
+    #'   count. Its weights are removed with a warning when the number of
+    #'   y-values changed and the call passes no new weights for it. Warns when
+    #'   a data set with a new name is added after weights or transformations
+    #'   were set, because the new data set has none.
     #' @param data A `DataSet` object or a list thereof, matching the simulation
     #'   quantity dimensions.
-    #' @param weights A named list of numeric values or numeric vectors. The
-    #'   names must match the names of the observed datasets.
+    #' @param weights `NULL` (default) to set no weights, or weights that are
+    #'   passed to `$setDataWeights()` and take the same forms. One unnamed
+    #'   number applies to the data sets of this call and keeps the weights of
+    #'   the data sets that the mapping already holds.
     #'
     #' @export
     addObservedDataSets = function(data, weights = NULL) {
       ospsuite.utils::validateIsOfType(data, "DataSet")
       data <- ospsuite.utils::toList(data)
 
-      if (!is.null(private$.dataWeights)) {
+      newLabels <- sapply(data, `[[`, "name")
+      if (length(private$.dataWeights) > 0) {
         existingLabels <- names(private$.dataWeights)
-        newLabels <- sapply(data, `[[`, "name")
         if (any(!newLabels %in% existingLabels)) {
           warning(messages$warningDataWeightsPresent())
         }
       }
+      addedLabels <- setdiff(newLabels, names(private$.observedDataSets))
+      if (
+        length(addedLabels) > 0 &&
+          any(lengths(private$.dataTransformations) > 0)
+      ) {
+        warning(messages$warningDataTransformationsPresent(addedLabels))
+      }
+
+      # Warns also when the new weights are rejected at the end of the call
+      droppedLabels <- character()
+      on.exit(
+        for (label in setdiff(droppedLabels, names(private$.dataWeights))) {
+          warning(messages$warningDataWeightsDropped(label))
+        }
+      )
 
       for (idx in seq_along(data)) {
         # Verify if the data's dimension can match the quantity's dimension in
@@ -191,133 +263,168 @@ PIOutputMapping <- R6::R6Class(
           }
         }
 
-        private$.dropSubjectCount(data[[idx]]$name)
-        private$.observedDataSets[[data[[idx]]$name]] <- data[[idx]]
+        label <- data[[idx]]$name
+        if (
+          label %in%
+            names(private$.dataWeights) &&
+            length(private$.dataWeights[[label]]) != length(data[[idx]]$yValues)
+        ) {
+          private$.dataWeights[[label]] <- NULL
+          droppedLabels <- c(droppedLabels, label)
+        }
+        private$.dropSubjectCount(label)
+        private$.observedDataSets[[label]] <- data[[idx]]
       }
 
       # Handle optional weights
       if (!is.null(weights)) {
+        if (
+          is.numeric(weights) && is.null(names(weights)) && length(weights) == 1
+        ) {
+          labels <- unique(newLabels)
+          weights <- stats::setNames(rep(weights, length(labels)), labels)
+        }
         self$setDataWeights(weights)
       }
 
       return(invisible(self))
     },
 
-    #' @description Removes specified observed data series.
+    #' @description Removes specified observed data series, together with its
+    #'   weights, transformations and subject count.
     #' @param label The label of the observed data series to remove.
     removeObservedDataSet = function(label) {
+      if (!is.character(label) || length(label) != 1 || is.na(label)) {
+        stop(messages$errorDataSetLabel())
+      }
       private$.dropSubjectCount(label)
+      private$.dataWeights <- private$.dataWeights[
+        names(private$.dataWeights) != label
+      ]
+      private$.dataTransformations <- lapply(
+        private$.dataTransformations,
+        function(values) values[names(values) != label]
+      )
       private$.observedDataSets[[label]] <- NULL
       invisible(self)
     },
 
-    #' @description Configures transformations for datasets.
-    #' @param labels List of dataset labels for targeted transformations.
-    #'   Absence of labels applies transformations globally.
-    #' @param xOffsets Numeric list/value for X-offset adjustments.
-    #' @param yOffsets Numeric list/value for Y-offset adjustments.
-    #' @param xFactors Numeric list/value for X-scaling factors.
-    #' @param yFactors Numeric list/value for Y-scaling factors.
+    #' @description Sets offsets and factors that transform the observed data
+    #'   before they are compared with the simulation. The x-values become
+    #'   `(x + xOffset) * xFactor` and the y-values `(y + yOffset) * yFactor`,
+    #'   with offsets in the units of the data set.
+    #'
+    #' @param xOffsets,yOffsets,xFactors,yFactors `NULL` (default) to keep the
+    #'   current values, one unnamed number for every observed data set, or a
+    #'   numeric vector named by observed data sets. Named values change only
+    #'   the named data sets and keep the values of the others. One unnamed
+    #'   number reaches the data sets present at the call, not data sets added
+    #'   later. All values must be finite.
     setDataTransformations = function(
-      labels = NULL,
-      xOffsets = 0,
-      yOffsets = 0,
-      xFactors = 1,
-      yFactors = 1
+      xOffsets = NULL,
+      yOffsets = NULL,
+      xFactors = NULL,
+      yFactors = NULL
     ) {
-      ospsuite.utils::validateIsString(labels, nullAllowed = TRUE)
-      ospsuite.utils::validateIsNumeric(xOffsets, nullAllowed = TRUE)
-      ospsuite.utils::validateIsNumeric(xFactors, nullAllowed = TRUE)
-      ospsuite.utils::validateIsNumeric(yFactors, nullAllowed = TRUE)
-      ospsuite.utils::validateIsNumeric(yOffsets, nullAllowed = TRUE)
-
-      if (missing(labels)) {
-        # If no labels are given, reuse parameters across datasets
-        private$.dataTransformations$xFactors <- xFactors
-        private$.dataTransformations$yFactors <- yFactors
-        private$.dataTransformations$xOffsets <- xOffsets
-        private$.dataTransformations$yOffsets <- yOffsets
-        return(invisible(self))
+      dataSetNames <- names(private$.observedDataSets)
+      if (length(dataSetNames) == 0) {
+        stop(messages$errorNoObservedDataSetsForTransformations())
       }
 
-      # Otherwise, apply transformations only to labeled data
-      for (idx in seq_along(labels)) {
-        if (length(xFactors) == 1) {
-          xFactors <- rep(xFactors, length(labels))
+      values <- list(
+        xOffsets = xOffsets,
+        yOffsets = yOffsets,
+        xFactors = xFactors,
+        yFactors = yFactors
+      )
+      transformations <- private$.dataTransformations
+      for (key in names(values)) {
+        value <- values[[key]]
+        if (is.null(value)) {
+          next
         }
-        if (length(xOffsets) == 1) {
-          xOffsets <- rep(xOffsets, length(labels))
+        if (
+          !is.numeric(value) || length(value) == 0 || !all(is.finite(value))
+        ) {
+          stop(messages$errorTransformationValues(key))
         }
-        if (length(yFactors) == 1) {
-          yFactors <- rep(yFactors, length(labels))
+        labels <- names(value)
+        if (is.null(labels) && length(value) == 1) {
+          labels <- dataSetNames
         }
-        if (length(yOffsets) == 1) {
-          yOffsets <- rep(yOffsets, length(labels))
-        }
-        private$.dataTransformations$xFactors[[labels[[idx]]]] <- xFactors[[
-          idx
-        ]]
-        private$.dataTransformations$yFactors[[labels[[idx]]]] <- yFactors[[
-          idx
-        ]]
-        private$.dataTransformations$xOffsets[[labels[[idx]]]] <- xOffsets[[
-          idx
-        ]]
-        private$.dataTransformations$yOffsets[[labels[[idx]]]] <- yOffsets[[
-          idx
-        ]]
+        private$.validateLabels(
+          labels,
+          messages$errorTransformationNames(key, dataSetNames)
+        )
+        transformations[[key]][labels] <- unname(value)
       }
+      private$.dataTransformations <- transformations
       invisible(self)
     },
 
     #' @description Assigns weights to observed data sets for residual weighting
     #'   during parameter identification.
     #'
-    #' @param weights A named list of numeric values or numeric vectors. The
-    #'   names must match the names of the observed datasets.
+    #' @param weights One of the following forms:
+    #'   - one unnamed number, which applies to every y-value of every observed
+    #'   data set present at the call,
+    #'   - a numeric vector named by observed data sets, where each number
+    #'   applies to every y-value of the named data set,
+    #'   - a list named by observed data sets, where each element is one number
+    #'   or a numeric vector with one weight per y-value of the named data set.
     #'
-    #'   Each element in the list can be:
-    #'   - a scalar, which will be broadcast to all y-values of the
-    #'   corresponding dataset,
-    #'   - or a numeric vector matching the number of y-values for that dataset.
+    #'   Named values change only the named data sets and keep the weights of
+    #'   the others. All weights must be finite and not negative.
     #'
     #'   To apply both dataset-level and point-level weights, multiply them
     #'   beforehand and provide the combined result as a single numeric vector
     #'   per dataset.
     setDataWeights = function(weights) {
-      # Return early if no datasets are present
-      if (length(private$.observedDataSets) == 0) {
+      dataSetNames <- names(private$.observedDataSets)
+      if (length(dataSetNames) == 0) {
         stop(messages$errorNoObservedDataSets())
       }
 
-      ospsuite.utils::validateIsOfType(weights, "list")
-      lapply(weights, ospsuite.utils::validateIsNumeric, FALSE)
-
-      labels <- names(weights)
-      if (
-        is.null(labels) || any(!labels %in% names(private$.observedDataSets))
-      ) {
-        stop(messages$errorWeightsNames())
-      }
-
-      for (label in labels) {
-        yLength <- length(private$.observedDataSets[[label]]$yValues)
-        weightsVec <- weights[[label]]
-
-        if (length(weightsVec) == 1) {
-          weightsVec <- rep(weightsVec, yLength)
+      if (is.numeric(weights)) {
+        if (is.null(names(weights)) && length(weights) == 1) {
+          weights <- rep(weights, length(dataSetNames))
+          names(weights) <- dataSetNames
         }
+        weights <- as.list(weights)
+      }
+      if (!is.list(weights) || length(weights) == 0) {
+        stop(messages$errorWeightsValues())
+      }
+      private$.validateLabels(
+        names(weights),
+        messages$errorWeightsNames(dataSetNames)
+      )
 
-        if (length(weightsVec) != yLength) {
+      newWeights <- list()
+      for (label in names(weights)) {
+        value <- weights[[label]]
+        yLength <- length(private$.observedDataSets[[label]]$yValues)
+        if (
+          !is.numeric(value) ||
+            (length(value) == 0 && yLength > 0) ||
+            !all(is.finite(value)) ||
+            any(value < 0)
+        ) {
+          stop(messages$errorWeightsValues())
+        }
+        if (length(value) == 1) {
+          value <- rep(value, yLength)
+        }
+        if (length(value) != yLength) {
           stop(messages$errorWeightsVectorLengthMismatch(
             label,
             yLength,
-            length(weightsVec)
+            length(value)
           ))
         }
-
-        private$.dataWeights[[label]] <- weightsVec
+        newWeights[[label]] <- value
       }
+      private$.dataWeights[names(newWeights)] <- newWeights
 
       invisible(self)
     },
@@ -348,11 +455,10 @@ PIOutputMapping <- R6::R6Class(
       if (is.null(labels) && length(n) == 1) {
         labels <- names(private$.observedDataSets)
       }
-      if (
-        is.null(labels) || any(!labels %in% names(private$.observedDataSets))
-      ) {
-        stop(messages$errorSubjectCountNames(names(private$.observedDataSets)))
-      }
+      private$.validateLabels(
+        labels,
+        messages$errorSubjectCountNames(names(private$.observedDataSets))
+      )
 
       private$.subjectCount[labels] <- as.integer(n)
       invisible(self)
@@ -365,7 +471,7 @@ PIOutputMapping <- R6::R6Class(
         list(
           "Output path" = private$.quantity$path,
           "Observed data labels" = names(private$.observedDataSets),
-          "Data weight labels" = names(private$.dataWeights),
+          "Data weight labels" = names(self$dataWeights),
           "Scaling" = private$.scaling
         ),
         print_empty = TRUE

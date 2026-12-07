@@ -113,7 +113,7 @@ error, for the profile likelihood method
 a \code{modelCost} object: \code{modelCost} (the total cost),
 \code{minLogProbability}, \code{costVariables} (one row with \code{nObservations},
 \code{M3Contribution}, \code{rawSSR} and \code{weightedSSR}) and \code{residualDetails}
-(one row per observation with \code{index}, \code{x}, \code{yObserved},
+(one row per observation with \code{index}, \code{dataSet}, \code{x}, \code{yObserved},
 \code{ySimulated}, \code{scaleFactor}, \code{errorWeights}, \code{robustWeights},
 \code{userWeights}, \code{totalWeights}, \code{rawResiduals} and
 \code{weightedResiduals}).

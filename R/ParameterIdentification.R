@@ -335,6 +335,16 @@ ParameterIdentification <- R6::R6Class(
         .validateSubjectCounts(private$.outputMappings)
         .classifyObservedData(private$.outputMappings)
       }
+      if (private$.configuration$ciMethod == "hessian") {
+        .validateDataSetStructures(
+          private$.outputMappings,
+          nPar = length(private$.piParameters)
+        )
+      }
+      .warnDataSetStructures(
+        private$.outputMappings,
+        private$.configuration$ciMethod
+      )
 
       optimizer <- Optimizer$new(configuration = private$.configuration)
 
@@ -353,7 +363,8 @@ ParameterIdentification <- R6::R6Class(
             objective$withData(private$.data$resample(seed))
           )
         },
-        resetFn = function() private$.fnEvaluations <- 0
+        resetFn = function() private$.fnEvaluations <- 0,
+        dataSetStructure = .dataSetStructures(private$.outputMappings)
       )
       if (private$.configuration$ciMethod == "bootstrap") {
         ciResult$details$subjectCounts <- lapply(
@@ -489,6 +500,17 @@ ParameterIdentification <- R6::R6Class(
           private$.configuration$ciMethod == "bootstrap"
       ) {
         .validateSubjectCounts(private$.outputMappings)
+      }
+      # The same holds for the declared data set structures and the Hessian
+      if (
+        is.null(private$.pkMappings) &&
+          private$.configuration$autoEstimateCI &&
+          private$.configuration$ciMethod == "hessian"
+      ) {
+        .validateDataSetStructures(
+          private$.outputMappings,
+          nPar = length(private$.piParameters)
+        )
       }
       private$.batchInitialization()
       # Clear previous optimization results and diagnostics

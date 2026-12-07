@@ -663,9 +663,11 @@ pkMapping <- function(simulation = testSimulation()) {
 # it with the frozen objective function (helper-frozen-objective-function.R):
 # that version rounded the weights in `residualDetails` to two decimals and
 # counted one observation for each output mapping whose cost cannot be computed,
-# which has one row of `NA` values in `residualDetails`.
+# which has one row of `NA` values in `residualDetails`. It did not name the
+# data set of a residual.
 asFrozenCost <- function(cost) {
   details <- cost$residualDetails
+  details$dataSet <- NA_character_
   for (field in c("errorWeights", "robustWeights", "totalWeights")) {
     details[[field]] <- round(details[[field]], 2)
   }

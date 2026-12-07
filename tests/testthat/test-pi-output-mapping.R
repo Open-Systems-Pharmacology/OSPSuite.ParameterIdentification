@@ -9,7 +9,6 @@ test_that("PIOutputMapping object is correctly created", {
   outputMapping <- PIOutputMapping$new(quantity = testQuantity)
   expect_s3_class(outputMapping, "PIOutputMapping")
   expect_equal(outputMapping$observedDataSets, list())
-  expect_length(outputMapping$dataTransformations, 4)
   expect_equal(outputMapping$quantity, testQuantity)
   expect_equal(outputMapping$scaling, "lin")
   expect_equal(outputMapping$transformResultsFunction, NULL)
@@ -53,50 +52,314 @@ test_that("PIOutputMapping allows scaling to be changed to predefined values", {
   )
 })
 
-test_that("PIOutputMapping applies global x-offsets to datasets", {
+test_that("PIOutputMapping has no data set structure until it is declared", {
   outputMapping <- PIOutputMapping$new(quantity = testQuantity)
-  outputMapping$setDataTransformations(xOffsets = -5)
-  expect_equal(outputMapping$dataTransformations$xOffsets, -5)
+  expect_null(outputMapping$dataSetStructure)
+  for (structure in c("independent", "replicates", "subjects")) {
+    outputMapping$dataSetStructure <- structure
+    expect_equal(outputMapping$dataSetStructure, structure)
+  }
+  outputMapping$dataSetStructure <- NULL
+  expect_null(outputMapping$dataSetStructure)
 })
 
-test_that("PIOutputMapping sets default values for offsets and factors correctly", {
+test_that("PIOutputMapping rejects an unknown data set structure", {
   outputMapping <- PIOutputMapping$new(quantity = testQuantity)
-
-  expect_equal(outputMapping$dataTransformations$xFactors, 1)
-  expect_equal(outputMapping$dataTransformations$yFactors, 1)
-  expect_equal(outputMapping$dataTransformations$xOffsets, 0)
-  expect_equal(outputMapping$dataTransformations$yOffsets, 0)
+  expect_snapshot(outputMapping$dataSetStructure <- "pooled", error = TRUE)
+  expect_snapshot(
+    outputMapping$dataSetStructure <- c("replicates", "subjects"),
+    error = TRUE,
+    transform = scrubCallerName
+  )
+  expect_null(outputMapping$dataSetStructure)
 })
 
-test_that("PIOutputMapping applies global x-factors to datasets", {
-  outputMapping <- PIOutputMapping$new(quantity = testQuantity)
-  outputMapping$setDataTransformations(xFactors = 2)
+twoStudyMapping <- function() {
+  studyA <- DataSet$new(name = "studyA")
+  studyA$setValues(xValues = c(1, 2, 3, 4), yValues = c(10, 20, 30, 40))
+  studyB <- DataSet$new(name = "studyB")
+  studyB$setValues(xValues = c(1, 2, 3), yValues = c(20, 30, 40))
+  mapping <- PIOutputMapping$new(quantity = testQuantity)
+  mapping$addObservedDataSets(list(studyA, studyB))
+  mapping
+}
 
-  expect_equal(outputMapping$dataTransformations$xFactors, 2)
+test_that("dataTransformations gives no transformation to every data set", {
+  expect_identical(
+    twoStudyMapping()$dataTransformations,
+    list(
+      xOffsets = c(studyA = 0, studyB = 0),
+      yOffsets = c(studyA = 0, studyB = 0),
+      xFactors = c(studyA = 1, studyB = 1),
+      yFactors = c(studyA = 1, studyB = 1)
+    )
+  )
 })
 
-test_that("PIOutputMapping sets global x-offsets and x-factors simultaneously", {
-  outputMapping <- PIOutputMapping$new(quantity = testQuantity)
-  outputMapping$setDataTransformations(xFactors = 2, xOffsets = 5)
-  expect_equal(outputMapping$dataTransformations$xFactors, 2)
-  expect_equal(outputMapping$dataTransformations$xOffsets, 5)
+test_that("dataTransformations is empty without observed data sets", {
+  transformations <- PIOutputMapping$new(
+    quantity = testQuantity
+  )$dataTransformations
+  expect_named(
+    transformations,
+    c("xOffsets", "yOffsets", "xFactors", "yFactors")
+  )
+  expect_true(all(lengths(transformations) == 0))
 })
 
-test_that("PIOutputMapping sets x-factors in a dataset-specific manner with labels", {
-  outputMapping <- PIOutputMapping$new(quantity = testQuantity)
-  outputMapping$setDataTransformations(
-    labels = c("data1", "data2"),
-    xFactors = c(2, 3)
+test_that("setDataTransformations() applies one unnamed value to every data set", {
+  mapping <- twoStudyMapping()
+  mapping$setDataTransformations(xOffsets = -5, yFactors = 0.8)
+  expect_identical(
+    mapping$dataTransformations$xOffsets,
+    c(studyA = -5, studyB = -5)
+  )
+  expect_identical(
+    mapping$dataTransformations$yFactors,
+    c(studyA = 0.8, studyB = 0.8)
+  )
+  expect_identical(
+    mapping$dataTransformations$xFactors,
+    c(studyA = 1, studyB = 1)
+  )
+})
+
+test_that("setDataTransformations() sets named data sets and keeps the others", {
+  mapping <- twoStudyMapping()
+  mapping$setDataTransformations(xOffsets = 0.5)
+  mapping$setDataTransformations(
+    xOffsets = c(studyB = 0.2),
+    yFactors = c(studyB = 0.8)
+  )
+  expect_identical(
+    mapping$dataTransformations$xOffsets,
+    c(studyA = 0.5, studyB = 0.2)
+  )
+  expect_identical(
+    mapping$dataTransformations$yFactors,
+    c(studyA = 1, studyB = 0.8)
+  )
+})
+
+test_that("setDataTransformations() orders the values as the data sets", {
+  mapping <- twoStudyMapping()
+  mapping$setDataTransformations(yOffsets = c(studyB = 2, studyA = 1))
+  expect_identical(
+    mapping$dataTransformations$yOffsets,
+    c(studyA = 1, studyB = 2)
+  )
+})
+
+test_that("setDataTransformations() keeps the arguments it is not given", {
+  mapping <- twoStudyMapping()
+  mapping$setDataTransformations(xFactors = 2)
+  mapping$setDataTransformations(yOffsets = 3)
+  expect_identical(
+    mapping$dataTransformations$xFactors,
+    c(studyA = 2, studyB = 2)
+  )
+})
+
+test_that("setDataTransformations() rejects invalid values and changes nothing", {
+  expect_snapshot(
+    PIOutputMapping$new(quantity = testQuantity)$setDataTransformations(
+      xOffsets = 1
+    ),
+    error = TRUE
+  )
+  mapping <- twoStudyMapping()
+  expect_snapshot(
+    mapping$setDataTransformations(xOffsets = c(studyC = 1)),
+    error = TRUE
+  )
+  expect_snapshot(
+    mapping$setDataTransformations(xOffsets = c(1, 2)),
+    error = TRUE
+  )
+  expect_snapshot(
+    mapping$setDataTransformations(yFactors = NA_real_),
+    error = TRUE
+  )
+  expect_snapshot(mapping$setDataTransformations(yFactors = Inf), error = TRUE)
+  expect_snapshot(
+    mapping$setDataTransformations(yFactors = numeric()),
+    error = TRUE
+  )
+  expect_snapshot(
+    mapping$setDataTransformations(xOffsets = 1, yFactors = c(studyC = 1)),
+    error = TRUE
+  )
+  expect_snapshot(
+    mapping$setDataTransformations(xOffsets = list(studyB = 0.2)),
+    error = TRUE
+  )
+  expect_snapshot(
+    mapping$setDataTransformations(xOffsets = c(studyA = 1, studyA = 2)),
+    error = TRUE
+  )
+  expect_identical(
+    mapping$dataTransformations,
+    twoStudyMapping()$dataTransformations
+  )
+})
+
+test_that("replacing a data set keeps its transformations and weights", {
+  mapping <- twoStudyMapping()
+  mapping$setDataTransformations(xOffsets = c(studyB = 0.2))
+  mapping$setDataWeights(list(studyB = 2))
+  mapping$addObservedDataSets(mapping$observedDataSets$studyB)
+  expect_identical(
+    mapping$dataTransformations$xOffsets,
+    c(studyA = 0, studyB = 0.2)
+  )
+  expect_identical(mapping$dataWeights, list(studyB = c(2, 2, 2)))
+})
+
+test_that("adding a data set warns only when transformations were set before", {
+  studyC <- DataSet$new(name = "studyC")
+  studyC$setValues(xValues = c(1, 2), yValues = c(15, 25))
+  mapping <- twoStudyMapping()
+  expect_no_warning(mapping$addObservedDataSets(studyC))
+  mapping$removeObservedDataSet("studyC")
+  mapping$setDataTransformations(xOffsets = 0.5)
+  expect_snapshot(mapping$addObservedDataSets(studyC))
+  expect_identical(
+    mapping$dataTransformations$xOffsets,
+    c(studyA = 0.5, studyB = 0.5, studyC = 0)
+  )
+})
+
+test_that("removeObservedDataSet() rejects anything but one string and changes nothing", {
+  mapping <- twoStudyMapping()
+  mapping$setDataTransformations(xOffsets = 0.5)
+  mapping$setDataWeights(list(studyA = 2))
+  expect_snapshot(mapping$removeObservedDataSet(1), error = TRUE)
+  expect_snapshot(mapping$removeObservedDataSet(character()), error = TRUE)
+  expect_snapshot(mapping$removeObservedDataSet(NA_character_), error = TRUE)
+  expect_named(mapping$observedDataSets, c("studyA", "studyB"))
+  expect_identical(
+    mapping$dataTransformations$xOffsets,
+    c(studyA = 0.5, studyB = 0.5)
+  )
+  expect_named(mapping$dataWeights, "studyA")
+})
+
+test_that("removing a data set drops its transformations and weights", {
+  mapping <- twoStudyMapping()
+  studyB <- mapping$observedDataSets$studyB
+  mapping$setDataTransformations(xOffsets = 0.2)
+  mapping$setDataWeights(list(studyA = 2, studyB = 3))
+  mapping$removeObservedDataSet("studyB")
+  expect_identical(mapping$dataTransformations$xOffsets, c(studyA = 0.2))
+  expect_named(mapping$dataWeights, "studyA")
+  expect_snapshot(mapping$addObservedDataSets(studyB))
+  expect_identical(
+    mapping$dataTransformations$xOffsets,
+    c(studyA = 0.2, studyB = 0)
+  )
+  expect_named(mapping$dataWeights, "studyA")
+})
+
+test_that("dataWeights is NULL after the last weighted data set was removed", {
+  mapping <- twoStudyMapping()
+  studyA <- mapping$observedDataSets$studyA
+  mapping$setDataWeights(c(studyA = 2))
+  mapping$removeObservedDataSet("studyA")
+  expect_null(mapping$dataWeights)
+
+  unweighted <- twoStudyMapping()
+  unweighted$removeObservedDataSet("studyA")
+  expect_identical(
+    capture.output(print(mapping)),
+    capture.output(print(unweighted))
+  )
+  expect_no_warning(mapping$addObservedDataSets(studyA))
+})
+
+shortStudyB <- function() {
+  studyB <- DataSet$new(name = "studyB")
+  studyB$setValues(xValues = c(1, 2), yValues = c(20, 30))
+  studyB
+}
+
+test_that("replacing a data set with another number of y-values drops its weights", {
+  mapping <- twoStudyMapping()
+  mapping$setDataWeights(list(studyA = 2, studyB = c(1, 0, 2)))
+  expect_snapshot(mapping$addObservedDataSets(shortStudyB()))
+  expect_identical(mapping$dataWeights, list(studyA = c(2, 2, 2, 2)))
+})
+
+test_that("replacing a data set with new weights does not warn", {
+  mapping <- twoStudyMapping()
+  mapping$setDataWeights(list(studyA = 2, studyB = c(1, 0, 2)))
+  expect_no_warning(
+    mapping$addObservedDataSets(shortStudyB(), weights = c(studyB = 3))
+  )
+  expect_identical(
+    mapping$dataWeights,
+    list(studyA = c(2, 2, 2, 2), studyB = c(3, 3))
   )
 
-  expect_equal(outputMapping$dataTransformations$xFactors[["data1"]], 2)
-  expect_equal(outputMapping$dataTransformations$xFactors[["data2"]], 3)
-  expect_equal(outputMapping$dataTransformations$yFactors[["data1"]], 1)
-  expect_equal(outputMapping$dataTransformations$yFactors[["data2"]], 1)
-  expect_equal(outputMapping$dataTransformations$xOffsets[["data1"]], 0)
-  expect_equal(outputMapping$dataTransformations$xOffsets[["data2"]], 0)
-  expect_equal(outputMapping$dataTransformations$yOffsets[["data1"]], 0)
-  expect_equal(outputMapping$dataTransformations$yOffsets[["data2"]], 0)
+  mapping <- twoStudyMapping()
+  mapping$setDataWeights(list(studyB = c(1, 0, 2)))
+  expect_no_warning(mapping$addObservedDataSets(shortStudyB(), weights = 3))
+  expect_identical(
+    mapping$dataWeights,
+    list(studyB = c(3, 3))
+  )
+})
+
+test_that("replacing a data set warns when the call passes weights for another data set only", {
+  mapping <- twoStudyMapping()
+  mapping$setDataWeights(list(studyA = 2, studyB = c(1, 0, 2)))
+  expect_snapshot(
+    mapping$addObservedDataSets(shortStudyB(), weights = c(studyA = 3))
+  )
+  expect_identical(mapping$dataWeights, list(studyA = c(3, 3, 3, 3)))
+})
+
+test_that("replacing a data set with invalid weights warns about the dropped weights", {
+  mapping <- twoStudyMapping()
+  mapping$setDataWeights(list(studyA = 2, studyB = c(1, 0, 2)))
+  expect_snapshot(try(
+    mapping$addObservedDataSets(
+      shortStudyB(),
+      weights = list(studyB = c(1, 0, 2))
+    ),
+    silent = TRUE
+  ))
+  expect_identical(mapping$dataWeights, list(studyA = c(2, 2, 2, 2)))
+})
+
+test_that("one number in addObservedDataSets() reaches only the data sets of the call", {
+  studyC <- DataSet$new(name = "studyC")
+  studyC$setValues(xValues = c(1, 2), yValues = c(15, 25))
+  mapping <- twoStudyMapping()
+  mapping$setDataWeights(list(studyA = c(1, 1, 0, 2)))
+  expect_snapshot(mapping$addObservedDataSets(studyC, weights = 0.5))
+  expect_identical(
+    mapping$dataWeights,
+    list(studyA = c(1, 1, 0, 2), studyC = c(0.5, 0.5))
+  )
+})
+
+test_that("a data set without values takes empty weights and loses them when it gets values", {
+  mapping <- twoStudyMapping()
+  mapping$addObservedDataSets(DataSet$new(name = "studyC"))
+  mapping$setDataWeights(list(studyC = numeric()))
+  expect_identical(mapping$dataWeights, list(studyC = numeric()))
+
+  studyC <- DataSet$new(name = "studyC")
+  studyC$setValues(xValues = c(1, 2), yValues = c(15, 25))
+  expect_snapshot(mapping$addObservedDataSets(studyC))
+  expect_null(mapping$dataWeights)
+})
+
+test_that("observedDataSets stops when a data set was renamed after adding it", {
+  mapping <- twoStudyMapping()
+  dataSet <- mapping$observedDataSets$studyB
+  dataSet$name <- "studyB revised"
+  expect_snapshot(mapping$observedDataSets, error = TRUE)
 })
 
 test_that("PIOutputMapping errors when non-function passed to transformResultsFunction", {
@@ -127,11 +390,7 @@ test_that("PIOutputMapping cannot set weights with invalid input", {
   outputMapping$addObservedDataSets(testObservedData())
 
   weights <- c(1, 2, 3)
-  expect_error(
-    outputMapping$setDataWeights(weights),
-    messages$errorWrongType("weights", "numeric", "list"),
-    fixed = TRUE
-  )
+  expect_snapshot(outputMapping$setDataWeights(weights), error = TRUE)
 })
 
 test_that("PIOutputMapping cannot set weights with invalid dataset label", {
@@ -139,17 +398,11 @@ test_that("PIOutputMapping cannot set weights with invalid dataset label", {
   outputMapping$addObservedDataSets(testObservedData())
 
   weights <- list(invalidLabel = c(1, 2))
-  expect_error(
-    outputMapping$setDataWeights(weights),
-    messages$errorWeightsNames()
-  )
+  expect_snapshot(outputMapping$setDataWeights(weights), error = TRUE)
 
   weights <- list(c(1, 2), c(2, 3))
   names(weights) <- c(outputMapping$observedDataSets[[1]]$name, "invalidLabel")
-  expect_error(
-    outputMapping$setDataWeights(weights),
-    messages$errorWeightsNames()
-  )
+  expect_snapshot(outputMapping$setDataWeights(weights), error = TRUE)
 })
 
 test_that("PIOutputMapping cannot set weights when lengths do not match y-values", {
@@ -210,10 +463,7 @@ test_that("PIOutputMapping fails with unknown label in weights for multiple data
     dataSet3 = rep(2, 3) # incorrect label
   )
 
-  expect_error(
-    outputMapping$setDataWeights(weights),
-    messages$errorWeightsNames()
-  )
+  expect_snapshot(outputMapping$setDataWeights(weights), error = TRUE)
 })
 
 test_that("PIOutputMapping fails with wrong weight length for one of multiple datasets", {
@@ -267,6 +517,79 @@ test_that("PIOutputMapping can set weight vectors correctly through `addObserved
     outputMapping$addObservedDataSets(testObservedData(), weights = weights)
   )
   expect_equal(outputMapping$dataWeights[[label]], weights[[1]])
+})
+
+test_that("setDataWeights() gives the same weights for all three forms", {
+  expected <- list(studyA = c(2, 2, 2, 2), studyB = c(2, 2, 2))
+  expect_identical(twoStudyMapping()$setDataWeights(2)$dataWeights, expected)
+  expect_identical(
+    twoStudyMapping()$setDataWeights(c(studyA = 2, studyB = 2))$dataWeights,
+    expected
+  )
+  expect_identical(
+    twoStudyMapping()$setDataWeights(list(studyA = 2, studyB = 2))$dataWeights,
+    expected
+  )
+})
+
+test_that("setDataWeights() changes only the named data sets", {
+  mapping <- twoStudyMapping()
+  mapping$setDataWeights(list(studyA = c(1, 1, 0, 2)))
+  mapping$setDataWeights(c(studyB = 0.5))
+  expect_identical(
+    mapping$dataWeights,
+    list(studyA = c(1, 1, 0, 2), studyB = c(0.5, 0.5, 0.5))
+  )
+  mapping$setDataWeights(c(studyA = 2L))
+  expect_identical(mapping$dataWeights$studyA, c(2L, 2L, 2L, 2L))
+})
+
+test_that("addObservedDataSets() passes one number to the data sets of the call", {
+  dataSets <- twoStudyMapping()$observedDataSets
+  mapping <- PIOutputMapping$new(quantity = testQuantity)
+  mapping$addObservedDataSets(dataSets, weights = 2)
+  expect_identical(
+    mapping$dataWeights,
+    list(studyA = c(2, 2, 2, 2), studyB = c(2, 2, 2))
+  )
+})
+
+test_that("setDataWeights() rejects invalid names and changes nothing", {
+  mapping <- twoStudyMapping()
+  mapping$setDataWeights(list(studyA = 2))
+  expect_snapshot(error = TRUE, {
+    mapping$setDataWeights(list(2))
+    mapping$setDataWeights(list(1, 2))
+    mapping$setDataWeights(c(1, 2))
+    mapping$setDataWeights(c(studyC = 1))
+    mapping$setDataWeights(c(studyA = 1, studyA = 2))
+    mapping$setDataWeights(stats::setNames(c(1, 2), c("studyA", "")))
+    mapping$setDataWeights(list(studyB = 3, studyC = 1))
+  })
+  expect_identical(mapping$dataWeights, list(studyA = c(2, 2, 2, 2)))
+})
+
+test_that("setDataWeights() rejects invalid values and changes nothing", {
+  mapping <- twoStudyMapping()
+  mapping$setDataWeights(list(studyA = 2))
+  expect_snapshot(error = TRUE, {
+    mapping$setDataWeights("2")
+    mapping$setDataWeights(NULL)
+    mapping$setDataWeights(NA)
+    mapping$setDataWeights(NA_real_)
+    mapping$setDataWeights(Inf)
+    mapping$setDataWeights(-1)
+    mapping$setDataWeights(numeric())
+    mapping$setDataWeights(list())
+    mapping$setDataWeights(list(studyA = "2"))
+    mapping$setDataWeights(list(studyA = list(1)))
+    mapping$setDataWeights(list(studyA = numeric()))
+    mapping$setDataWeights(c(studyA = NaN))
+    mapping$setDataWeights(c(studyB = -0.5))
+    mapping$setDataWeights(list(studyB = 3, studyA = c(1, NA, 1, 1)))
+    mapping$setDataWeights(list(studyB = 3, studyA = c(1, 2)))
+  })
+  expect_identical(mapping$dataWeights, list(studyA = c(2, 2, 2, 2)))
 })
 
 test_that("PIOutputMapping adds data without molecular weight and retrieves it", {
@@ -367,6 +690,11 @@ test_that("setSubjectCount() rejects invalid counts and the binding is read-only
   expect_snapshot(mapping$setSubjectCount(numeric()), error = TRUE)
   expect_snapshot(mapping$setSubjectCount(c(3, 4)), error = TRUE)
   expect_snapshot(mapping$setSubjectCount(c(unknownStudy = 12)), error = TRUE)
+  label <- names(mapping$observedDataSets)[[1]]
+  expect_snapshot(
+    mapping$setSubjectCount(setNames(c(12, 13), c(label, label))),
+    error = TRUE
+  )
   expect_snapshot(mapping$setSubjectCount(1e10), error = TRUE)
   expect_snapshot(mapping$subjectCount <- 5, error = TRUE)
 })
