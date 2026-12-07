@@ -354,7 +354,7 @@
 
   # Applying M3 method for censored error calculation
   censoredContribution <- 0
-  if (costControl$blqMethod == "m3") {
+  if (costControl$blqMethod == "m3" && observed$hasLloq) {
     censoredContribution <- .calculateCensoredContribution(
       observed = data.frame(
         xValues = observedX,
