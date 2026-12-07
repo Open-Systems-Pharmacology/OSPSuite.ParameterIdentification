@@ -193,3 +193,51 @@ test_that("withData() gives an objective on the new data and leaves the original
   expect_false(identical(resampled$evaluate(currVals), cost))
   expect_identical(objective$evaluate(currVals), cost)
 })
+
+# LLOQ of transformed data with log scaling
+
+# ospsuite warns about the LLOQs that are not positive
+lloqObjective <- function(mapping, blqMethod, scaling = "log") {
+  task <- testPiTask()
+  priv <- task$.__enclos_env__$private
+  priv$.batchInitialization()
+  mapping$scaling <- scaling
+  suppressWarnings(PIObjective$new(
+    priv$.model,
+    PIObservations$new(list(mapping)),
+    task$configuration$objectiveFunctionOptions,
+    blqMethod,
+    BLQOptions
+  ))
+}
+
+test_that("log scaling stops for an LLOQ that is not positive, for every blqMethod", {
+  # LLOQ 2 with y offsets of -2 and -3 gives LLOQs of 0 and -1
+  mapping <- transformedLloqMapping(c(toZero = -2, below = -3, unchanged = 0))
+  expect_snapshot(lloqObjective(mapping, "none"), error = TRUE)
+  expect_snapshot(lloqObjective(mapping, "lloqHalf"), error = TRUE)
+})
+
+test_that("lloqHalf with log scaling stops for a midpoint that is not positive", {
+  # LLOQ 0.5 and BLQ interval [-1.5, 0.5) with the midpoint -0.5
+  mapping <- transformedLloqMapping(c(shifted = -1.5))
+  expect_snapshot(lloqObjective(mapping, "lloqHalf"), error = TRUE)
+  expect_no_error(lloqObjective(mapping, "lloq"))
+})
+
+test_that("linear scaling accepts an LLOQ that is not positive", {
+  mapping <- transformedLloqMapping(c(below = -3))
+  for (blqMethod in c("none", "lloq", "lloqHalf", "m3")) {
+    expect_no_error(lloqObjective(mapping, blqMethod, scaling = "lin"))
+  }
+})
+
+test_that("log scaling accepts data sets without an LLOQ", {
+  mixed <- transformedLloqMapping(
+    c(withLloq = 0, withoutLloq = 0),
+    lloq = c(2, NA)
+  )
+  expect_no_error(lloqObjective(mixed, "lloqHalf"))
+  none <- transformedLloqMapping(c(withoutLloq = 0), lloq = NA)
+  expect_no_error(lloqObjective(none, "lloqHalf"))
+})

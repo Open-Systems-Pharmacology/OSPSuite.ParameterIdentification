@@ -36,3 +36,27 @@
       robustMethod : "tukey" not allowed.
       Allowed values: "none", "huber", and "bisquare".
 
+# log scaling stops for an LLOQ that is not positive, for every blqMethod
+
+    Code
+      lloqObjective(mapping, "none")
+    Condition
+      Error:
+      ! Log scaling needs a positive LLOQ, but the LLOQ of data sets "toZero" and "below" of the output mapping for "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)" is not positive after the data transformations. Change the y offset or use linear scaling.
+
+---
+
+    Code
+      lloqObjective(mapping, "lloqHalf")
+    Condition
+      Error:
+      ! Log scaling needs a positive LLOQ, but the LLOQ of data sets "toZero" and "below" of the output mapping for "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)" is not positive after the data transformations. Change the y offset or use linear scaling.
+
+# lloqHalf with log scaling stops for a midpoint that is not positive
+
+    Code
+      lloqObjective(mapping, "lloqHalf")
+    Condition
+      Error:
+      ! `blqMethod = "lloqHalf"` with log scaling needs a positive midpoint of the BLQ interval, but it is not positive for data set "shifted" of the output mapping for "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)" after the data transformations. Change the y offset, choose another `blqMethod` or use linear scaling.
+
