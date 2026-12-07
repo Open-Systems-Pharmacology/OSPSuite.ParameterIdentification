@@ -106,11 +106,13 @@ outputMapping$scaling <- "log"
 ## Setting weights
 
 Weights control the relative influence of observed data on the
-optimization.  
-They can be supplied directly when datasets are added to a mapping, or
-they can be set or updated later with `setDataWeights()`. In both cases,
-weights are passed as a named list where the names must match the
-dataset labels.
+optimization. They can be supplied directly when datasets are added to a
+mapping, or they can be set or updated later with `setDataWeights()`. In
+both cases, weights are passed as one number, as a vector named by
+dataset, or as a list named by dataset. One number applies to the
+datasets added in that call, or to all datasets of the mapping in
+`setDataWeights()`. Named weights change only the named datasets and
+keep the weights of the others.
 
 ### Adding weights directly
 
@@ -187,13 +189,15 @@ specified.
 
 #### Dataset-level weights
 
-A scalar weight is broadcast to all points of a dataset:
+A vector named by dataset gives one weight to all points of each named
+dataset. A single unnamed number, such as `setDataWeights(0.5)`, gives
+that weight to all points of every dataset.
 
 ``` r
 
 ## Not run: example only
 outputMapping$setDataWeights(
-  list(
+  c(
     "StudyA" = 1.0,  # full influence
     "StudyB" = 0.5   # down-weight entire dataset
   )
@@ -203,7 +207,8 @@ outputMapping$setDataWeights(
 
 #### Point-level weights
 
-A numeric vector with the same length as the dataset’s y-values:
+One weight per data point needs a list, with a numeric vector of the
+same length as the dataset’s y-values:
 
 ``` r
 
@@ -233,45 +238,50 @@ outputMapping$setDataWeights(list(
 ## Transformations
 
 Observed data can be adjusted through transformations to improve
-comparability with the corresponding simulation output. This is done per
-dataset or globally for all datasets in the mapping. Transformations
-allow offsets and scaling factors to be applied to x- and y-values, for
-example to account for systematic shifts between experiments or to align
-starting points across datasets.
+comparability with the corresponding simulation output, for example to
+account for systematic shifts between experiments or to align starting
+points across datasets. Each dataset has its own offsets and factors for
+the x- and y-values. The x-values become
+$`(x + x_{offset}) \cdot x_{factor}`$ and the y-values
+$`(y + y_{offset}) \cdot y_{factor}`$, with the offsets in the units of
+the dataset. A dataset without transformations has offsets of 0 and
+factors of 1.
+
+Like weights, transformations are set by dataset name with
+`setDataTransformations()`. A named vector changes the named datasets
+and keeps the values of the others. A single unnamed number applies to
+every dataset that the mapping holds at that moment. A dataset added
+later starts without transformations, and `addObservedDataSets()` warns
+about it. Arguments that are not given keep their current values.
 
 ``` r
 
 outputMapping$setDataTransformations(
-  labels   = "Aciclovir_Profiles.Vergin 1995.Iv.250 mg",
-  xOffsets = 0.5, yOffsets = 0,
-  xFactors = 1,   yFactors = 1
+  xOffsets = c("Aciclovir_Profiles.Vergin 1995.Iv.250 mg" = 0.5)
 )
 
 outputMapping$dataTransformations
 #> $xOffsets
-#>                                          
-#>                                      0.0 
 #> Aciclovir_Profiles.Vergin 1995.Iv.250 mg 
 #>                                      0.5 
 #> 
 #> $yOffsets
-#>                                          
-#>                                        0 
 #> Aciclovir_Profiles.Vergin 1995.Iv.250 mg 
 #>                                        0 
 #> 
 #> $xFactors
-#>                                          
-#>                                        1 
 #> Aciclovir_Profiles.Vergin 1995.Iv.250 mg 
 #>                                        1 
 #> 
 #> $yFactors
-#>                                          
-#>                                        1 
 #> Aciclovir_Profiles.Vergin 1995.Iv.250 mg 
 #>                                        1
 ```
+
+The `dataTransformations` field holds one value per dataset for each of
+`xOffsets`, `yOffsets`, `xFactors` and `yFactors`. Removing a dataset
+with `removeObservedDataSet()` also removes its weights and
+transformations.
 
 ## Practical tips
 

@@ -11,7 +11,7 @@ instances to align and compare simulation outputs with empirical data."><meta na
 
     <a class="navbar-brand me-2" href="../index.html">ospsuite.parameteridentification</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">2.3.0.9008</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">2.3.0.9010</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -61,15 +61,22 @@ instances to align and compare simulation outputs with empirical data.</p>
     <h2 id="active-bindings">Active bindings<a class="anchor" aria-label="anchor" href="#active-bindings"></a></h2>
     <p></p><div class="r6-active-bindings"><dl><dt><code>observedDataSets</code></dt>
 <dd><p>A named list containing <code>DataSet</code> objects for
-comparison with simulation outcomes.</p></dd>
+comparison with simulation outcomes. Stops if a data set was renamed
+after it was added, because its weights, transformations and subject
+count are kept under the name it was added with.</p></dd>
 
 
     <dt><code>dataTransformations</code></dt>
-<dd><p>A named list of factors and offsets.</p></dd>
+<dd><p>A list with the numeric vectors <code>xOffsets</code>,
+<code>yOffsets</code>, <code>xFactors</code> and <code>yFactors</code>. Each vector has one value per
+observed data set, named by the data set and in the order of
+<code>observedDataSets</code>. A data set without transformations has offsets of
+0 and factors of 1.</p></dd>
 
 
     <dt><code>dataWeights</code></dt>
-<dd><p>A named list of y-value weights.</p></dd>
+<dd><p>A named list of y-value weights that holds the data
+sets with weights, <code>NULL</code> when no data set has weights.</p></dd>
 
 
     <dt><code>subjectCount</code></dt>
@@ -91,6 +98,14 @@ quantity.</p></dd>
     <dt><code>scaling</code></dt>
 <dd><p>Specifies scaling for output mapping: linear (default) or
 logarithmic.</p></dd>
+
+
+    <dt><code>dataSetStructure</code></dt>
+<dd><p>How the observed data sets of the mapping relate
+to each other, one of <code><a href="DataSetStructures.html">DataSetStructures</a></code>, or <code>NULL</code> (default) when
+not declared. The <code>hessian</code> confidence intervals use it, see
+<code><a href="../articles/confidence-intervals.html">vignette("confidence-intervals")</a></code>. With <code>"subjects"</code>, data sets with
+the same name on several output mappings count as one subject.</p></dd>
 
 
     <dt><code>transformResultsFunction</code></dt>
@@ -146,21 +161,29 @@ with keys <code>xVals</code> and <code>yVals</code>.</p></dd>
 quantity dimensions.</p></dd>
 
       <dt><code>weights</code></dt>
-<dd><p>A named list of numeric values or numeric vectors. The
-names must match the names of the observed datasets.</p></dd>
+<dd><p><code>NULL</code> (default) to set no weights, or weights that are
+passed to <code>$setDataWeights()</code> and take the same forms. One unnamed
+number applies to the data sets of this call and keeps the weights of
+the data sets that the mapping already holds.</p></dd>
 
 
 </dl><p></p></div>
 </div><p></p><div class="section">
 <h4 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h4>
-<p>Replaces any existing dataset with the same label.</p>
+<p>Replaces any existing dataset with the same label. A replaced
+data set keeps its weights and transformations, and loses its subject
+count. Its weights are removed with a warning when the number of
+y-values changed and the call passes no new weights for it. Warns when
+a data set with a new name is added after weights or transformations
+were set, because the new data set has none.</p>
 </div>
 
 </div>
 
 <p></p><hr><a id="method-PIOutputMapping-removeObservedDataSet"></a><div class="section">
 <h3 id="pioutputmapping-removeobserveddataset-"><code>PIOutputMapping$removeObservedDataSet()</code><a class="anchor" aria-label="anchor" href="#pioutputmapping-removeobserveddataset-"></a></h3>
-<p>Removes specified observed data series.</p><div class="section">
+<p>Removes specified observed data series, together with its
+weights, transformations and subject count.</p><div class="section">
 <h4 id="usage-2">Usage<a class="anchor" aria-label="anchor" href="#usage-2"></a></h4>
 <p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">PIOutputMapping</span><span class="op">$</span><span class="fu">removeObservedDataSet</span><span class="op">(</span><span class="va">label</span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div><p></p><div class="section">
@@ -176,32 +199,26 @@ names must match the names of the observed datasets.</p></dd>
 
 <p></p><hr><a id="method-PIOutputMapping-setDataTransformations"></a><div class="section">
 <h3 id="pioutputmapping-setdatatransformations-"><code>PIOutputMapping$setDataTransformations()</code><a class="anchor" aria-label="anchor" href="#pioutputmapping-setdatatransformations-"></a></h3>
-<p>Configures transformations for datasets.</p><div class="section">
+<p>Sets offsets and factors that transform the observed data
+before they are compared with the simulation. The x-values become
+<code>(x + xOffset) * xFactor</code> and the y-values <code>(y + yOffset) * yFactor</code>,
+with offsets in the units of the data set.</p><div class="section">
 <h4 id="usage-3">Usage<a class="anchor" aria-label="anchor" href="#usage-3"></a></h4>
 <p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">PIOutputMapping</span><span class="op">$</span><span class="fu">setDataTransformations</span><span class="op">(</span></span>
-<span>  labels <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  xOffsets <span class="op">=</span> <span class="fl">0</span>,</span>
-<span>  yOffsets <span class="op">=</span> <span class="fl">0</span>,</span>
-<span>  xFactors <span class="op">=</span> <span class="fl">1</span>,</span>
-<span>  yFactors <span class="op">=</span> <span class="fl">1</span></span>
+<span>  xOffsets <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  yOffsets <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  xFactors <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  yFactors <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div><p></p><div class="section">
 <h4 id="arguments-3">Arguments<a class="anchor" aria-label="anchor" href="#arguments-3"></a></h4>
-<p></p><div class="arguments"><dl><dt><code>labels</code></dt>
-<dd><p>List of dataset labels for targeted transformations.
-Absence of labels applies transformations globally.</p></dd>
-
-      <dt><code>xOffsets</code></dt>
-<dd><p>Numeric list/value for X-offset adjustments.</p></dd>
-
-      <dt><code>yOffsets</code></dt>
-<dd><p>Numeric list/value for Y-offset adjustments.</p></dd>
-
-      <dt><code>xFactors</code></dt>
-<dd><p>Numeric list/value for X-scaling factors.</p></dd>
-
-      <dt><code>yFactors</code></dt>
-<dd><p>Numeric list/value for Y-scaling factors.</p></dd>
+<p></p><div class="arguments"><dl><dt><code>xOffsets, yOffsets, xFactors, yFactors</code></dt>
+<dd><p><code>NULL</code> (default) to keep the
+current values, one unnamed number for every observed data set, or a
+numeric vector named by observed data sets. Named values change only
+the named data sets and keep the values of the others. One unnamed
+number reaches the data sets present at the call, not data sets added
+later. All values must be finite.</p></dd>
 
 
 </dl><p></p></div>
@@ -218,12 +235,15 @@ during parameter identification.</p><div class="section">
 </div><p></p><div class="section">
 <h4 id="arguments-4">Arguments<a class="anchor" aria-label="anchor" href="#arguments-4"></a></h4>
 <p></p><div class="arguments"><dl><dt><code>weights</code></dt>
-<dd><p>A named list of numeric values or numeric vectors. The
-names must match the names of the observed datasets.</p>
-<p>Each element in the list can be:</p><ul><li><p>a scalar, which will be broadcast to all y-values of the
-corresponding dataset,</p></li>
-<li><p>or a numeric vector matching the number of y-values for that dataset.</p></li>
-</ul><p>To apply both dataset-level and point-level weights, multiply them
+<dd><p>One of the following forms:</p><ul><li><p>one unnamed number, which applies to every y-value of every observed
+data set present at the call,</p></li>
+<li><p>a numeric vector named by observed data sets, where each number
+applies to every y-value of the named data set,</p></li>
+<li><p>a list named by observed data sets, where each element is one number
+or a numeric vector with one weight per y-value of the named data set.</p></li>
+</ul><p>Named values change only the named data sets and keep the weights of
+the others. All weights must be finite and not negative.</p>
+<p>To apply both dataset-level and point-level weights, multiply them
 beforehand and provide the combined result as a single numeric vector
 per dataset.</p></dd>
 

@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ospsuite.parameteridentification</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">2.3.0.9008</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">2.3.0.9010</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -100,7 +100,9 @@ guide</a>.</p>
 estimates confidence intervals from the curvature of the objective
 function at the optimum. This approach is fast and works well when the
 problem is well-behaved and the objective function is approximately
-quadratic.</p></li>
+quadratic. When an output mapping holds several data sets, it needs to
+know how they relate to each other, see <a href="#several-data-sets-on-one-output-mapping">Several Data Sets on One
+Output Mapping</a>.</p></li>
 <li><p><strong><code>PL</code></strong> (profile likelihood) computes
 confidence intervals by scanning the likelihood along each parameter. It
 is more robust for parameters near bounds or in situations where the
@@ -196,6 +198,42 @@ running the more time-consuming CI calculation.</p>
 </div>
 </div>
 <div class="section level2">
+<h2 id="several-data-sets-on-one-output-mapping">Several Data Sets on One Output Mapping<a class="anchor" aria-label="anchor" href="#several-data-sets-on-one-output-mapping"></a>
+</h2>
+<p>An output mapping can hold several data sets, and all their points
+enter one fit. The <code>hessian</code> method counts every point as an
+independent observation, which makes the intervals too narrow when the
+data sets are not independent. The package cannot see this in the data,
+so declare it on the output mapping:</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">outputMapping</span><span class="op">$</span><span class="va">dataSetStructure</span> <span class="op">&lt;-</span> <span class="st">"replicates"</span></span></code></pre></div>
+<ul>
+<li><p><strong><code>"independent"</code></strong>: the data sets differ
+only by measurement error. More data sets then narrow the
+intervals.</p></li>
+<li><p><strong><code>"replicates"</code></strong>: repeated measurements
+of one curve at the same time points. Use it when the replicates lie on
+the same side of the simulated curve, because they then share that
+deviation. The interval is that of a fit to the weighted mean per time
+point.</p></li>
+<li><p><strong><code>"subjects"</code></strong>: data sets from
+different subjects. The interval comes from the spread between the
+subjects and describes the average subject. It needs more subjects than
+fitted parameters and is wide when there are only a few more. Give the
+data sets of one subject the same name on all output mappings.</p></li>
+</ul>
+<p>Without a declaration, a mapping with several data sets is treated as
+<code>"independent"</code>, and <code>hessian</code> and <code>PL</code>
+give a warning. Only <code>hessian</code> uses <code>"replicates"</code>
+and <code>"subjects"</code>. <code>PL</code> ignores them with a
+warning, and <code>bootstrap</code> draws whole data sets in any
+case.</p>
+<p><code>"replicates"</code> and <code>"subjects"</code> need at least
+two data sets without LLOQ values or data weights of 0, and they cannot
+be combined in one task. <code>"replicates"</code> also needs each time
+point exactly once in every data set.</p>
+</div>
+<div class="section level2">
 <h2 id="bootstrap-resampling">Bootstrap Resampling<a class="anchor" aria-label="anchor" href="#bootstrap-resampling"></a>
 </h2>
 <p>Each bootstrap replicate builds a new version of the observed data
@@ -233,7 +271,7 @@ so it has to be set on the output mapping before the bootstrap runs. One
 number applies to all data sets of the mapping. When the data sets come
 from studies of different size, give one number per data set, named by
 the data set:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">outputMapping</span><span class="op">$</span><span class="fu">setSubjectCount</span><span class="op">(</span><span class="fl">12</span><span class="op">)</span></span>
 <span><span class="va">outputMapping</span><span class="op">$</span><span class="fu">setSubjectCount</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"StudyA"</span> <span class="op">=</span> <span class="fl">8</span>, <span class="st">"StudyB"</span> <span class="op">=</span> <span class="fl">20</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p>Only points with a positive mean and an SD above 0, or a GSD above 1,
@@ -289,7 +327,7 @@ estimate, its uncertainty (<code>sd</code> and <code>cv</code> for
 <code>rse</code> for <code>PL</code>), the confidence bounds and
 <code>ciType</code>, which only <code>bootstrap</code> sets. The list
 holds all details of the run, including the cost.</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">resultTable</span> <span class="op">&lt;-</span> <span class="va">piResult</span><span class="op">$</span><span class="fu">toDataFrame</span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">resultList</span> <span class="op">&lt;-</span> <span class="va">piResult</span><span class="op">$</span><span class="fu">toList</span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <p>The list also contains a <code>ciDetails</code> entry with

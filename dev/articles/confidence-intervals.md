@@ -22,7 +22,10 @@ guide](https://www.open-systems-pharmacology.org/OSPSuite.ParameterIdentificatio
 - **`hessian`** is the default method. It estimates confidence intervals
   from the curvature of the objective function at the optimum. This
   approach is fast and works well when the problem is well-behaved and
-  the objective function is approximately quadratic.
+  the objective function is approximately quadratic. When an output
+  mapping holds several data sets, it needs to know how they relate to
+  each other, see [Several Data Sets on One Output
+  Mapping](#several-data-sets-on-one-output-mapping).
 
 - **`PL`** (profile likelihood) computes confidence intervals by
   scanning the likelihood along each parameter. It is more robust for
@@ -112,6 +115,43 @@ running the more time-consuming CI calculation.
 piResult <- piTask$run()
 piResult <- piTask$estimateCI()
 ```
+
+## Several Data Sets on One Output Mapping
+
+An output mapping can hold several data sets, and all their points enter
+one fit. The `hessian` method counts every point as an independent
+observation, which makes the intervals too narrow when the data sets are
+not independent. The package cannot see this in the data, so declare it
+on the output mapping:
+
+``` r
+
+outputMapping$dataSetStructure <- "replicates"
+```
+
+- **`"independent"`**: the data sets differ only by measurement error.
+  More data sets then narrow the intervals.
+
+- **`"replicates"`**: repeated measurements of one curve at the same
+  time points. Use it when the replicates lie on the same side of the
+  simulated curve, because they then share that deviation. The interval
+  is that of a fit to the weighted mean per time point.
+
+- **`"subjects"`**: data sets from different subjects. The interval
+  comes from the spread between the subjects and describes the average
+  subject. It needs more subjects than fitted parameters and is wide
+  when there are only a few more. Give the data sets of one subject the
+  same name on all output mappings.
+
+Without a declaration, a mapping with several data sets is treated as
+`"independent"`, and `hessian` and `PL` give a warning. Only `hessian`
+uses `"replicates"` and `"subjects"`. `PL` ignores them with a warning,
+and `bootstrap` draws whole data sets in any case.
+
+`"replicates"` and `"subjects"` need at least two data sets without LLOQ
+values or data weights of 0, and they cannot be combined in one task.
+`"replicates"` also needs each time point exactly once in every data
+set.
 
 ## Bootstrap Resampling
 

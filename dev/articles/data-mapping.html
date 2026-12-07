@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ospsuite.parameteridentification</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">2.3.0.9008</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">2.3.0.9010</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -175,11 +175,13 @@ orders of magnitude.</p>
 <h2 id="setting-weights">Setting weights<a class="anchor" aria-label="anchor" href="#setting-weights"></a>
 </h2>
 <p>Weights control the relative influence of observed data on the
-optimization.<br>
-They can be supplied directly when datasets are added to a mapping, or
-they can be set or updated later with <code>setDataWeights()</code>. In
-both cases, weights are passed as a named list where the names must
-match the dataset labels.</p>
+optimization. They can be supplied directly when datasets are added to a
+mapping, or they can be set or updated later with
+<code>setDataWeights()</code>. In both cases, weights are passed as one
+number, as a vector named by dataset, or as a list named by dataset. One
+number applies to the datasets added in that call, or to all datasets of
+the mapping in <code>setDataWeights()</code>. Named weights change only
+the named datasets and keep the weights of the others.</p>
 <div class="section level3">
 <h3 id="adding-weights-directly">Adding weights directly<a class="anchor" aria-label="anchor" href="#adding-weights-directly"></a>
 </h3>
@@ -243,11 +245,14 @@ specified.</p>
 <div class="section level4">
 <h4 id="dataset-level-weights">Dataset-level weights<a class="anchor" aria-label="anchor" href="#dataset-level-weights"></a>
 </h4>
-<p>A scalar weight is broadcast to all points of a dataset:</p>
+<p>A vector named by dataset gives one weight to all points of each
+named dataset. A single unnamed number, such as
+<code>setDataWeights(0.5)</code>, gives that weight to all points of
+every dataset.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co">## Not run: example only</span></span>
 <span><span class="va">outputMapping</span><span class="op">$</span><span class="fu">setDataWeights</span><span class="op">(</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
 <span>    <span class="st">"StudyA"</span> <span class="op">=</span> <span class="fl">1.0</span>,  <span class="co"># full influence</span></span>
 <span>    <span class="st">"StudyB"</span> <span class="op">=</span> <span class="fl">0.5</span>   <span class="co"># down-weight entire dataset</span></span>
 <span>  <span class="op">)</span></span>
@@ -257,7 +262,8 @@ specified.</p>
 <div class="section level4">
 <h4 id="point-level-weights">Point-level weights<a class="anchor" aria-label="anchor" href="#point-level-weights"></a>
 </h4>
-<p>A numeric vector with the same length as the dataset’s y-values:</p>
+<p>One weight per data point needs a list, with a numeric vector of the
+same length as the dataset’s y-values:</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co">## Not run: example only</span></span>
 <span><span class="va">outputMapping</span><span class="op">$</span><span class="fu">setDataWeights</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
@@ -285,42 +291,48 @@ before passing to <code>setDataWeights()</code>:</p>
 <h2 id="transformations">Transformations<a class="anchor" aria-label="anchor" href="#transformations"></a>
 </h2>
 <p>Observed data can be adjusted through transformations to improve
-comparability with the corresponding simulation output. This is done per
-dataset or globally for all datasets in the mapping. Transformations
-allow offsets and scaling factors to be applied to x- and y-values, for
-example to account for systematic shifts between experiments or to align
-starting points across datasets.</p>
+comparability with the corresponding simulation output, for example to
+account for systematic shifts between experiments or to align starting
+points across datasets. Each dataset has its own offsets and factors for
+the x- and y-values. The x-values become
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo>+</mo><msub><mi>x</mi><mrow><mi>o</mi><mi>f</mi><mi>f</mi><mi>s</mi><mi>e</mi><mi>t</mi></mrow></msub><mo stretchy="false" form="postfix">)</mo><mo>⋅</mo><msub><mi>x</mi><mrow><mi>f</mi><mi>a</mi><mi>c</mi><mi>t</mi><mi>o</mi><mi>r</mi></mrow></msub></mrow><annotation encoding="application/x-tex">(x + x_{offset}) \cdot x_{factor}</annotation></semantics></math>
+and the y-values
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>+</mo><msub><mi>y</mi><mrow><mi>o</mi><mi>f</mi><mi>f</mi><mi>s</mi><mi>e</mi><mi>t</mi></mrow></msub><mo stretchy="false" form="postfix">)</mo><mo>⋅</mo><msub><mi>y</mi><mrow><mi>f</mi><mi>a</mi><mi>c</mi><mi>t</mi><mi>o</mi><mi>r</mi></mrow></msub></mrow><annotation encoding="application/x-tex">(y + y_{offset}) \cdot y_{factor}</annotation></semantics></math>,
+with the offsets in the units of the dataset. A dataset without
+transformations has offsets of 0 and factors of 1.</p>
+<p>Like weights, transformations are set by dataset name with
+<code>setDataTransformations()</code>. A named vector changes the named
+datasets and keeps the values of the others. A single unnamed number
+applies to every dataset that the mapping holds at that moment. A
+dataset added later starts without transformations, and
+<code>addObservedDataSets()</code> warns about it. Arguments that are
+not given keep their current values.</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">outputMapping</span><span class="op">$</span><span class="fu">setDataTransformations</span><span class="op">(</span></span>
-<span>  labels   <span class="op">=</span> <span class="st">"Aciclovir_Profiles.Vergin 1995.Iv.250 mg"</span>,</span>
-<span>  xOffsets <span class="op">=</span> <span class="fl">0.5</span>, yOffsets <span class="op">=</span> <span class="fl">0</span>,</span>
-<span>  xFactors <span class="op">=</span> <span class="fl">1</span>,   yFactors <span class="op">=</span> <span class="fl">1</span></span>
+<span>  xOffsets <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Aciclovir_Profiles.Vergin 1995.Iv.250 mg"</span> <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">outputMapping</span><span class="op">$</span><span class="va">dataTransformations</span></span>
 <span><span class="co">#&gt; $xOffsets</span></span>
-<span><span class="co">#&gt;                                          </span></span>
-<span><span class="co">#&gt;                                      0.0 </span></span>
 <span><span class="co">#&gt; Aciclovir_Profiles.Vergin 1995.Iv.250 mg </span></span>
 <span><span class="co">#&gt;                                      0.5 </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; $yOffsets</span></span>
-<span><span class="co">#&gt;                                          </span></span>
-<span><span class="co">#&gt;                                        0 </span></span>
 <span><span class="co">#&gt; Aciclovir_Profiles.Vergin 1995.Iv.250 mg </span></span>
 <span><span class="co">#&gt;                                        0 </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; $xFactors</span></span>
-<span><span class="co">#&gt;                                          </span></span>
-<span><span class="co">#&gt;                                        1 </span></span>
 <span><span class="co">#&gt; Aciclovir_Profiles.Vergin 1995.Iv.250 mg </span></span>
 <span><span class="co">#&gt;                                        1 </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; $yFactors</span></span>
-<span><span class="co">#&gt;                                          </span></span>
-<span><span class="co">#&gt;                                        1 </span></span>
 <span><span class="co">#&gt; Aciclovir_Profiles.Vergin 1995.Iv.250 mg </span></span>
 <span><span class="co">#&gt;                                        1</span></span></code></pre></div>
+<p>The <code>dataTransformations</code> field holds one value per
+dataset for each of <code>xOffsets</code>, <code>yOffsets</code>,
+<code>xFactors</code> and <code>yFactors</code>. Removing a dataset with
+<code>removeObservedDataSet()</code> also removes its weights and
+transformations.</p>
 </div>
 <div class="section level2">
 <h2 id="practical-tips">Practical tips<a class="anchor" aria-label="anchor" href="#practical-tips"></a>

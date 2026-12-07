@@ -108,6 +108,8 @@ Main classes for running parameter identification
   : Robust Weighting Methods for Cost Function
 - [`ScalingOptions`](https://www.open-systems-pharmacology.org/OSPSuite.ParameterIdentification/dev/reference/ScalingOptions.md)
   : Scaling Options for Output Mapping
+- [`DataSetStructures`](https://www.open-systems-pharmacology.org/OSPSuite.ParameterIdentification/dev/reference/DataSetStructures.md)
+  : Structures of the Observed Data Sets of an Output Mapping
 - [`CIMethods`](https://www.open-systems-pharmacology.org/OSPSuite.ParameterIdentification/dev/reference/CIMethods.md)
   : Confidence Interval Estimation Methods
 - [`CIOptions_hessian`](https://www.open-systems-pharmacology.org/OSPSuite.ParameterIdentification/dev/reference/CIOptions.md)

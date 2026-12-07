@@ -9,15 +9,21 @@ to align and compare simulation outputs with empirical data.
 - `observedDataSets`:
 
   A named list containing `DataSet` objects for comparison with
-  simulation outcomes.
+  simulation outcomes. Stops if a data set was renamed after it was
+  added, because its weights, transformations and subject count are kept
+  under the name it was added with.
 
 - `dataTransformations`:
 
-  A named list of factors and offsets.
+  A list with the numeric vectors `xOffsets`, `yOffsets`, `xFactors` and
+  `yFactors`. Each vector has one value per observed data set, named by
+  the data set and in the order of `observedDataSets`. A data set
+  without transformations has offsets of 0 and factors of 1.
 
 - `dataWeights`:
 
-  A named list of y-value weights.
+  A named list of y-value weights that holds the data sets with weights,
+  `NULL` when no data set has weights.
 
 - `subjectCount`:
 
@@ -35,6 +41,16 @@ to align and compare simulation outputs with empirical data.
 - `scaling`:
 
   Specifies scaling for output mapping: linear (default) or logarithmic.
+
+- `dataSetStructure`:
+
+  How the observed data sets of the mapping relate to each other, one of
+  [`DataSetStructures`](https://www.open-systems-pharmacology.org/OSPSuite.ParameterIdentification/dev/reference/DataSetStructures.md),
+  or `NULL` (default) when not declared. The `hessian` confidence
+  intervals use it, see
+  [`vignette("confidence-intervals")`](https://www.open-systems-pharmacology.org/OSPSuite.ParameterIdentification/dev/articles/confidence-intervals.md).
+  With `"subjects"`, data sets with the same name on several output
+  mappings count as one subject.
 
 - `transformResultsFunction`:
 
@@ -101,18 +117,26 @@ Adds or updates observed data using `DataSet` objects.
 
 - `weights`:
 
-  A named list of numeric values or numeric vectors. The names must
-  match the names of the observed datasets.
+  `NULL` (default) to set no weights, or weights that are passed to
+  `$setDataWeights()` and take the same forms. One unnamed number
+  applies to the data sets of this call and keeps the weights of the
+  data sets that the mapping already holds.
 
 #### Details
 
-Replaces any existing dataset with the same label.
+Replaces any existing dataset with the same label. A replaced data set
+keeps its weights and transformations, and loses its subject count. Its
+weights are removed with a warning when the number of y-values changed
+and the call passes no new weights for it. Warns when a data set with a
+new name is added after weights or transformations were set, because the
+new data set has none.
 
 ------------------------------------------------------------------------
 
 ### `PIOutputMapping$removeObservedDataSet()`
 
-Removes specified observed data series.
+Removes specified observed data series, together with its weights,
+transformations and subject count.
 
 #### Usage
 
@@ -128,40 +152,29 @@ Removes specified observed data series.
 
 ### `PIOutputMapping$setDataTransformations()`
 
-Configures transformations for datasets.
+Sets offsets and factors that transform the observed data before they
+are compared with the simulation. The x-values become
+`(x + xOffset) * xFactor` and the y-values `(y + yOffset) * yFactor`,
+with offsets in the units of the data set.
 
 #### Usage
 
     PIOutputMapping$setDataTransformations(
-      labels = NULL,
-      xOffsets = 0,
-      yOffsets = 0,
-      xFactors = 1,
-      yFactors = 1
+      xOffsets = NULL,
+      yOffsets = NULL,
+      xFactors = NULL,
+      yFactors = NULL
     )
 
 #### Arguments
 
-- `labels`:
+- `xOffsets, yOffsets, xFactors, yFactors`:
 
-  List of dataset labels for targeted transformations. Absence of labels
-  applies transformations globally.
-
-- `xOffsets`:
-
-  Numeric list/value for X-offset adjustments.
-
-- `yOffsets`:
-
-  Numeric list/value for Y-offset adjustments.
-
-- `xFactors`:
-
-  Numeric list/value for X-scaling factors.
-
-- `yFactors`:
-
-  Numeric list/value for Y-scaling factors.
+  `NULL` (default) to keep the current values, one unnamed number for
+  every observed data set, or a numeric vector named by observed data
+  sets. Named values change only the named data sets and keep the values
+  of the others. One unnamed number reaches the data sets present at the
+  call, not data sets added later. All values must be finite.
 
 ------------------------------------------------------------------------
 
@@ -178,16 +191,20 @@ parameter identification.
 
 - `weights`:
 
-  A named list of numeric values or numeric vectors. The names must
-  match the names of the observed datasets.
+  One of the following forms:
 
-  Each element in the list can be:
+  - one unnamed number, which applies to every y-value of every observed
+    data set present at the call,
 
-  - a scalar, which will be broadcast to all y-values of the
-    corresponding dataset,
+  - a numeric vector named by observed data sets, where each number
+    applies to every y-value of the named data set,
 
-  - or a numeric vector matching the number of y-values for that
-    dataset.
+  - a list named by observed data sets, where each element is one number
+    or a numeric vector with one weight per y-value of the named data
+    set.
+
+  Named values change only the named data sets and keep the weights of
+  the others. All weights must be finite and not negative.
 
   To apply both dataset-level and point-level weights, multiply them
   beforehand and provide the combined result as a single numeric vector
