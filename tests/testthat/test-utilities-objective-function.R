@@ -993,6 +993,67 @@ test_that("observed data equal the observed rows of a full evaluation", {
   expect_identical(observed$logLloq, logged$lloq[isObserved])
 })
 
+test_that(".prepareObservedData() gives the midpoint of the transformed BLQ interval", {
+  mapping <- transformedLloqMapping(
+    yOffsets = c(
+      none = 0,
+      up = 2,
+      toZero = -2,
+      below = -3,
+      both = 2,
+      flipped = 0
+    ),
+    yFactors = c(
+      none = 1,
+      up = 1,
+      toZero = 1,
+      below = 1,
+      both = 2,
+      flipped = -2
+    )
+  )
+  # ospsuite warns about the LLOQs that are not positive
+  observed <- suppressWarnings(.prepareObservedData(mapping))
+  expected <- list(
+    none = c(lloq = 2, lloqHalf = 1),
+    up = c(lloq = 4, lloqHalf = 3),
+    toZero = c(lloq = 0, lloqHalf = -1),
+    below = c(lloq = -1, lloqHalf = -2),
+    both = c(lloq = 8, lloqHalf = 6),
+    flipped = c(lloq = NA_real_, lloqHalf = NA_real_)
+  )
+  for (dataSet in names(expected)) {
+    rows <- observed$name == dataSet
+    expect_equal(observed$lloq[rows], rep(expected[[dataSet]][["lloq"]], 3))
+    expect_equal(
+      observed$lloqHalf[rows],
+      rep(expected[[dataSet]][["lloqHalf"]], 3),
+      label = dataSet
+    )
+  }
+  positive <- observed$name %in% c("none", "up", "both")
+  expect_equal(observed$logLloqHalf[positive], log(observed$lloqHalf[positive]))
+})
+
+test_that(".prepareObservedData() converts the midpoint to base units", {
+  mapping <- transformedLloqMapping(yOffsets = c(up = 2), yUnit = "mmol/l")
+  observed <- .prepareObservedData(mapping)
+  # LLOQ 4 mmol/l, BLQ interval [2, 4) mmol/l
+  expect_equal(observed$lloqHalf, rep(3000, 3))
+})
+
+test_that("a data set without an LLOQ has no midpoint", {
+  mapping <- transformedLloqMapping(
+    yOffsets = c(withLloq = 2, withoutLloq = 2),
+    lloq = c(2, NA)
+  )
+  observed <- .prepareObservedData(mapping)
+  withLloq <- observed$name == "withLloq"
+  expect_equal(observed$lloqHalf[withLloq], rep(3, 3))
+  expect_identical(observed$lloqHalf[!withLloq], rep(NA_real_, 3))
+  expect_identical(observed$logLloqHalf[!withLloq], rep(NA_real_, 3))
+})
+
 # The objective function against that of 2.2.0.9009, which calculated the
 # cost on data frames (`frozenObjectiveFunction()`, see
 # helper-frozen-objective-function.R). Each test builds one task and applies

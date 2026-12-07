@@ -546,8 +546,10 @@
 #' @return A list with one entry per observation in `name` (the data set),
 #'   `dataSetIndex` (the position of the observation in its data set, for the
 #'   data weights), `xValues`, `xDimension`, `yValues`, `yErrorValues`,
-#'   `yErrorType` and `lloq`, the log-transformed `logYValues` and `logLloq`,
-#'   and `logEpsilon` and `xUnit`, the unit of the x values.
+#'   `yErrorType`, `lloq` and `lloqHalf` (the midpoint of the BLQ interval,
+#'   which is half the LLOQ without a y offset), the log-transformed
+#'   `logYValues`, `logLloq` and `logLloqHalf`, and `logEpsilon` and `xUnit`,
+#'   the unit of the x values.
 #' @keywords internal
 #' @noRd
 .prepareObservedData <- function(outputMapping) {
@@ -556,11 +558,21 @@
   yDimension <- outputMapping$quantity$dimension
   xUnit <- ospsuite::getBaseUnit("Time")
   yUnit <- ospsuite::getBaseUnit(yDimension)
-  rows <- ospsuite:::.unitConverter(
-    dataCombined$toDataFrame(),
+  transformed <- dataCombined$toDataFrame()
+  rows <- ospsuite:::.unitConverter(transformed, xUnit = xUnit, yUnit = yUnit)
+
+  # The BLQ interval starts at the transformed zero, which is in the unit of
+  # the data set, so its midpoint is converted like the LLOQ
+  transformations <- dataCombined$dataTransformations
+  dataSet <- match(transformed$name, transformations$name)
+  transformedZero <- transformations$yOffsets[dataSet] *
+    transformations$yScaleFactors[dataSet]
+  transformed$lloq <- (transformedZero + transformed$lloq) / 2
+  lloqHalf <- ospsuite:::.unitConverter(
+    transformed,
     xUnit = xUnit,
     yUnit = yUnit
-  )
+  )$lloq
 
   lloq <- rows$lloq
   name <- as.character(rows$name)
@@ -582,6 +594,12 @@
     ),
     logLloq = ospsuite.utils::logSafe(
       lloq,
+      epsilon = logEpsilon,
+      base = exp(1)
+    ),
+    lloqHalf = lloqHalf,
+    logLloqHalf = ospsuite.utils::logSafe(
+      lloqHalf,
       epsilon = logEpsilon,
       base = exp(1)
     ),
