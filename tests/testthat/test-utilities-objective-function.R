@@ -198,14 +198,6 @@ test_that(".calculateCensoredContribution throws errors on invalid options", {
       cv = 0.2
     )
   )
-  expect_snapshot(
-    .calculateCensoredContribution(
-      observed = obsDf,
-      simulated = predDf,
-      scaling = "log"
-    ),
-    error = TRUE
-  )
 })
 
 # .newModelCost

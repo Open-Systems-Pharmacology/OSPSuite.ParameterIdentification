@@ -915,10 +915,10 @@ plot.modelCost <- function(x, legpos = "topright", ...) {
   observed,
   simulated,
   scaling,
-  cv = NULL
+  cv
 ) {
   ospsuite.utils::validateIsIncluded(c("lloq", "xValues"), colnames(observed))
-  ospsuite.utils::validateIsNumeric(cv, nullAllowed = TRUE)
+  ospsuite.utils::validateIsNumeric(cv)
   ospsuite.utils::validateEnumValue(scaling, ScalingOptions)
 
   lloq <- unique(stats::na.omit(observed$lloq))
@@ -957,9 +957,6 @@ plot.modelCost <- function(x, legpos = "topright", ...) {
     simulated$yValues[match(observedCensored$xValues, simulated$xValues)]
   }
 
-  if (is.null(cv)) {
-    stop(messages$errorMissingCensoredCV(), call. = FALSE)
-  }
   stDev <- if (scaling == "lin") {
     abs(cv * simulatedCensored$lloq)
   } else {

@@ -141,7 +141,6 @@ PIConfiguration <- R6::R6Class(
       } else {
         ospsuite.utils::validateIsOfType(value, "list")
         .stopOnUnnamedOptions(value, "blqOptions")
-        .stopOnRemovedBlqKeys(names(value))
         unknownKeys <- setdiff(names(value), names(BLQOptionSpecs))
         if (length(unknownKeys) > 0) {
           warning(

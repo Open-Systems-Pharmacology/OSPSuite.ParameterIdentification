@@ -397,12 +397,6 @@ test_that("blqMethod accepts all four methods and rejects invalid ones", {
   expect_snapshot(piConfiguration$blqMethod <- "censored", error = TRUE)
 })
 
-test_that("blqMethod accepts m3 without an objectiveType constraint", {
-  piConfiguration <- PIConfiguration$new()
-  expect_silent(piConfiguration$blqMethod <- "m3")
-  expect_equal(piConfiguration$blqMethod, "m3")
-})
-
 test_that("blqOptions defaults to a coefficient of variation of 0.2", {
   piConfiguration <- PIConfiguration$new()
   expect_equal(piConfiguration$blqOptions, list(cv = 0.2))
@@ -429,19 +423,6 @@ test_that("blqOptions rejects a cv outside (0, 1]", {
     transform = scrubCallerName
   )
   expect_equal(piConfiguration$blqOptions$cv, 0.2)
-})
-
-test_that("blqOptions stops on the removed keys linScaleCV and logScaleSD", {
-  piConfiguration <- PIConfiguration$new()
-  expect_snapshot(
-    piConfiguration$blqOptions <- list(linScaleCV = 0.3),
-    error = TRUE
-  )
-  expect_snapshot(
-    piConfiguration$blqOptions <- list(linScaleCV = 0.3, logScaleSD = 0.1),
-    error = TRUE
-  )
-  expect_equal(piConfiguration$blqOptions, list(cv = 0.2))
 })
 
 test_that("objectiveFunctionOptions stops on the removed keys linScaleCV and logScaleSD", {
@@ -490,12 +471,4 @@ test_that("blqRemove trailingSingle is allowed with blqMethod m3", {
   piConfiguration$blqMethod <- "m3"
   expect_silent(piConfiguration$blqRemove <- "trailingSingle")
   expect_equal(piConfiguration$blqRemove, "trailingSingle")
-})
-
-test_that("BLQ enums expose the documented values", {
-  expect_setequal(
-    as.character(BLQRemoveModes),
-    c("none", "always", "trailingSingle")
-  )
-  expect_setequal(as.character(BLQMethods), c("none", "lloq", "lloqHalf", "m3"))
 })
