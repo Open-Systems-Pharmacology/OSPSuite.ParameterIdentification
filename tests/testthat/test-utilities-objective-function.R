@@ -160,6 +160,34 @@ test_that(".calculateCensoredContribution keeps a positive log-scale SD for a ti
   )
 })
 
+test_that(".calculateCensoredContribution takes the simulated value at a time off the simulated grid", {
+  # The observed time differs from the simulated time in the last bit, as a
+  # time converted from days can, and the two round to different 15 digits
+  simulatedTime <- 1.7363113749306649
+  observed <- data.frame(
+    xValues = simulatedTime + 2^-52,
+    xUnit = "h",
+    xDimension = "Time",
+    yValues = 0.5,
+    lloq = 1
+  )
+  simulated <- data.frame(
+    xValues = c(0, simulatedTime, 3),
+    xUnit = "h",
+    xDimension = "Time",
+    yValues = c(2, 1, 0)
+  )
+  expect_equal(
+    .calculateCensoredContribution(
+      observed = observed,
+      simulated = simulated,
+      scaling = "lin",
+      cv = 0.2
+    ),
+    -2 * log10(0.5)
+  )
+})
+
 test_that(".calculateCensoredContribution throws errors on invalid options", {
   obsDf$lloq <- 2.5
   expect_error(
