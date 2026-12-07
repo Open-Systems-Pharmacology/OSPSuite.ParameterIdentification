@@ -12,8 +12,16 @@ messages$errorNoObservedDataSets <- function() {
   "Cannot assign weights: no observed data sets defined."
 }
 
-messages$errorWeightsNames <- function() {
-  "All weights must be a named list with names matching observed data set names."
+messages$errorWeightsNames <- function(dataSetNames) {
+  ospsuite.utils::cliFormat(
+    "Weights must be one unnamed number, or be named by the observed data sets {.val {dataSetNames}}, each used once."
+  )
+}
+
+messages$errorWeightsValues <- function() {
+  ospsuite.utils::cliFormat(
+    "Weights must be finite numbers that are not negative."
+  )
 }
 
 messages$errorWeightsVectorLengthMismatch <- function(label, expected, actual) {
@@ -40,7 +48,115 @@ messages$errorNoObservedDataSetsForSubjectCount <- function() {
 
 messages$errorSubjectCountNames <- function(dataSetNames) {
   ospsuite.utils::cliFormat(
-    "Subject counts must be one unnamed number for all data sets, or a vector named by the observed data sets {.val {dataSetNames}}."
+    "Subject counts must be one unnamed number for all data sets, or a vector named by the observed data sets {.val {dataSetNames}}, with each name used once."
+  )
+}
+
+messages$warningDataSetStructureUndeclared <- function(paths, ciMethod) {
+  ospsuite.utils::cliFormat(
+    "Output mappings with several data sets and no declared structure: {.val {paths}}. The {.val {ciMethod}} confidence intervals treat all their observations as independent, which can make the intervals too narrow. Declare the structure with {.field PIOutputMapping$dataSetStructure}, see {.code vignette(\"confidence-intervals\")}."
+  )
+}
+
+messages$warningDataSetStructureIgnored <- function(structures) {
+  ospsuite.utils::cliFormat(
+    "The {.val PL} confidence intervals ignore the declared data set structure {.val {structures}} and treat all observations as independent. Use {.code ciMethod = \"hessian\"} to account for it."
+  )
+}
+
+messages$errorDataSetStructuresMixed <- function() {
+  ospsuite.utils::cliFormat(
+    "The data set structures {.val replicates} and {.val subjects} cannot be combined in one task."
+  )
+}
+
+messages$errorDataSetStructureSingle <- function(structure, path) {
+  ospsuite.utils::cliFormat(
+    "The data set structure {.val {structure}} of output mapping {.val {path}} needs at least two observed data sets."
+  )
+}
+
+messages$errorDataSetStructureLloq <- function(structure, path) {
+  ospsuite.utils::cliFormat(
+    "The data set structure {.val {structure}} of output mapping {.val {path}} does not support data sets with LLOQ values. Remove the declaration to estimate the confidence intervals without it."
+  )
+}
+
+messages$errorReplicateTimePoints <- function(path) {
+  ospsuite.utils::cliFormat(
+    "The data sets of output mapping {.val {path}} are declared as {.val replicates} but do not share their time points. Every data set must have each time point exactly once."
+  )
+}
+
+messages$errorDataSetStructureZeroWeights <- function(structure, path) {
+  ospsuite.utils::cliFormat(
+    "The data set structure {.val {structure}} of output mapping {.val {path}} does not support data weights of 0. Remove the data sets or observations with a weight of 0, or remove the declaration."
+  )
+}
+
+messages$errorSubjectsTooFew <- function(nSubjects, nPar) {
+  ospsuite.utils::cliFormat(
+    "The {.val subjects} confidence intervals need more subjects than fitted parameters, where every observation of an output mapping that is not declared as {.val subjects} counts like a subject. Found {.val {nSubjects}} for {.val {nPar}} fitted parameters."
+  )
+}
+
+messages$errorSubjectsWithoutResiduals <- function(nSubjects) {
+  ospsuite.utils::cliFormat(
+    "The {.val subjects} confidence intervals need at least two subjects with observations that enter the cost. Found {.val {nSubjects}}."
+  )
+}
+
+messages$errorReplicateTimePointsTooFew <- function(nTimePoints, nPar) {
+  ospsuite.utils::cliFormat(
+    "The {.val replicates} confidence intervals need more time points than fitted parameters, where every observation of an output mapping that is not declared as {.val replicates} counts like a time point. Found {.val {nTimePoints}} for {.val {nPar}} fitted parameters."
+  )
+}
+
+messages$errorHessianNotPositiveDefinite <- function() {
+  ospsuite.utils::cliFormat(
+    "The Hessian is not positive definite, so the {.val subjects} confidence intervals cannot be calculated. The estimate may not be a minimum of the objective function, or a parameter may not be identifiable."
+  )
+}
+
+messages$errorSubjectsCensored <- function() {
+  ospsuite.utils::cliFormat(
+    "The data set structure {.val subjects} does not support censored observations with the {.val m3} objective function. Remove the declaration to estimate the confidence intervals without it."
+  )
+}
+
+messages$errorNoObservedDataSetsForTransformations <- function() {
+  ospsuite.utils::cliFormat(
+    "Cannot set data transformations: no observed data sets defined. Add the data sets with {.fn PIOutputMapping$addObservedDataSets} first."
+  )
+}
+
+messages$errorTransformationValues <- function(argument) {
+  ospsuite.utils::cliFormat(
+    "{.arg {argument}} must be a numeric vector of finite numbers."
+  )
+}
+
+messages$errorTransformationNames <- function(argument, dataSetNames) {
+  ospsuite.utils::cliFormat(
+    "{.arg {argument}} must be one unnamed number for all data sets, or a vector named by the observed data sets {.val {dataSetNames}}, with each name used once."
+  )
+}
+
+messages$errorRenamedDataSets <- function(oldNames, newNames) {
+  ospsuite.utils::cliFormat(
+    "The observed data set(s) {.val {oldNames}} were renamed to {.val {newNames}} after they were added to the output mapping. Remove them with {.fn PIOutputMapping$removeObservedDataSet} under the old name and add them again, then set their weights, transformations and subject count again."
+  )
+}
+
+messages$errorDataSetLabel <- function() {
+  ospsuite.utils::cliFormat(
+    "{.arg label} must be the name of one observed data set, given as a single string."
+  )
+}
+
+messages$warningDataTransformationsPresent <- function(dataSetNames) {
+  ospsuite.utils::cliFormat(
+    "Data transformations have already been set. The added data set(s) {.val {dataSetNames}} have none, so set them with {.fn PIOutputMapping$setDataTransformations} if they need any."
   )
 }
 
@@ -58,6 +174,12 @@ messages$statusAggregatedWithoutErrors <- function(dataSetName) {
 
 messages$warningDataWeightsPresent <- function() {
   "Data weights have already been set. Check if they are still valid after adding new datasets."
+}
+
+messages$warningDataWeightsDropped <- function(label) {
+  ospsuite.utils::cliFormat(
+    "The weights of {.val {label}} were removed, because its number of y-values changed. Set them again with {.fn PIOutputMapping$setDataWeights}."
+  )
 }
 
 messages$errorNotAFunction <- function() {

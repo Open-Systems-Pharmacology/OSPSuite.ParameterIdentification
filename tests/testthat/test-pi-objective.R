@@ -53,6 +53,21 @@ test_that("the objective of a task uses blqMethod and cv of its configuration", 
   expect_gt(cost$costVariables$M3Contribution, 0)
 })
 
+test_that("evaluate() names the data set of every residual", {
+  task <- testPiTask()
+  mapping <- task$outputMappings[[1]]
+  mapping$addObservedDataSets(testObservedDataMultiple())
+  cost <- taskObjective(task)$evaluate(currStartValues(task))
+  expect_equal(
+    c(table(cost$residualDetails$dataSet)),
+    lengths(lapply(mapping$observedDataSets, function(dataSet) {
+      dataSet$yValues
+    }))[
+      sort(names(mapping$observedDataSets))
+    ]
+  )
+})
+
 test_that("evaluate() is the same on every call and leaves the task alone", {
   task <- testPiTask()
   objective <- taskObjective(task)
