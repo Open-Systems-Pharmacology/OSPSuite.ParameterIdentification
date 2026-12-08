@@ -29,7 +29,7 @@ The examples use `piTask`, a `ParameterIdentification` object, and `outputMappin
 
 ## Choosing a CI Method
 
--   **`hessian`** is the default method. It estimates confidence intervals from the curvature of the objective function at the optimum. This approach is fast and works well when the problem is well-behaved and the objective function is approximately quadratic. When an output mapping holds several data sets, it needs to know how they relate to each other, see [Several Data Sets on One Output Mapping](#several-data-sets-on-one-output-mapping).
+-   **`hessian`** is the default method. It estimates confidence intervals from the curvature of the objective function at the optimum. This approach is fast and works well when the problem is well-behaved and the objective function is approximately quadratic. When an output mapping holds several data sets, it needs to know which of their points share a deviation from the simulated curve, see [Several Data Sets on One Output Mapping](#several-data-sets-on-one-output-mapping).
 
 -   **`PL`** (profile likelihood) computes confidence intervals by scanning the likelihood along each parameter. It is more robust for parameters near bounds or in situations where the likelihood is not well approximated by a quadratic shape, but it is slower.
 

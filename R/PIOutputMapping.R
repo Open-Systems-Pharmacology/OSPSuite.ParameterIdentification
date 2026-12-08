@@ -115,9 +115,10 @@ PIOutputMapping <- R6::R6Class(
       }
     },
 
-    #' @field dataSetStructure How the observed data sets of the mapping relate
-    #'   to each other, one of [`DataSetStructures`], or `NULL` (default) when
-    #'   not declared. The `hessian` confidence intervals use it, see
+    #' @field dataSetStructure Which observed points of the mapping share a
+    #'   deviation from the simulated curve, one of [`DataSetStructures`], or
+    #'   `NULL` (default) when not declared. The `hessian` confidence intervals
+    #'   use it, see
     #'   `vignette("confidence-intervals")`. With `"groups"`, data sets with
     #'   the same name on several output mappings form one group, for example
     #'   the plasma and the urine data of one subject.

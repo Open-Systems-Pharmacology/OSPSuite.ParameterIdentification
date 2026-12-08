@@ -7,9 +7,9 @@
 DataSetStructures
 }
 \description{
-How several observed data sets on one \code{PIOutputMapping} relate to each
-other, set with \code{PIOutputMapping$dataSetStructure}. The \code{hessian} confidence
-intervals depend on it, see \code{vignette("confidence-intervals")}.
+Which observed points of a \code{PIOutputMapping} share a deviation from the
+simulated curve, set with \code{PIOutputMapping$dataSetStructure}. The \code{hessian}
+confidence intervals depend on it, see \code{vignette("confidence-intervals")}.
 }
 \details{
 Available structures:

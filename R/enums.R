@@ -231,9 +231,9 @@ ScalingOptions <- ospsuite.utils::enum(c(
 
 #' Structures of the Observed Data Sets of an Output Mapping
 #'
-#' How several observed data sets on one `PIOutputMapping` relate to each
-#' other, set with `PIOutputMapping$dataSetStructure`. The `hessian` confidence
-#' intervals depend on it, see `vignette("confidence-intervals")`.
+#' Which observed points of a `PIOutputMapping` share a deviation from the
+#' simulated curve, set with `PIOutputMapping$dataSetStructure`. The `hessian`
+#' confidence intervals depend on it, see `vignette("confidence-intervals")`.
 #'
 #' @export
 #' @name DataSetStructures

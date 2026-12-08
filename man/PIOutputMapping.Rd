@@ -39,9 +39,10 @@ quantity.}
     \item{\code{scaling}}{Specifies scaling for output mapping: linear (default) or
 logarithmic.}
 
-    \item{\code{dataSetStructure}}{How the observed data sets of the mapping relate
-to each other, one of \code{\link{DataSetStructures}}, or \code{NULL} (default) when
-not declared. The \code{hessian} confidence intervals use it, see
+    \item{\code{dataSetStructure}}{Which observed points of the mapping share a
+deviation from the simulated curve, one of \code{\link{DataSetStructures}}, or
+\code{NULL} (default) when not declared. The \code{hessian} confidence intervals
+use it, see
 \code{vignette("confidence-intervals")}. With \code{"groups"}, data sets with
 the same name on several output mappings form one group, for example
 the plasma and the urine data of one subject.}
