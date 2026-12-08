@@ -60,6 +60,29 @@ test_that("estimateCI() stops when the estimate fails to simulate", {
   )
 })
 
+test_that("estimateCI() reports an error of the observed data before it simulates", {
+  piTask <- testPiTask()
+  piTask$configuration <- lowIterPiConfiguration()
+  piTask$configuration$autoEstimateCI <- FALSE
+  suppressMessages(piTask$run())
+  mapping <- piTask$outputMappings[[1]]
+  mapping$scaling <- "log"
+  for (dataSet in mapping$observedDataSets) {
+    dataSet$LLOQ <- 0
+  }
+  # Every simulation returns no results
+  local_mocked_bindings(
+    runSimulationBatches = function(simulationBatches, ...) {
+      lapply(simulationBatches, function(batch) list())
+    },
+    .package = "ospsuite"
+  )
+  expect_snapshot(
+    suppressWarnings(suppressMessages(piTask$estimateCI())),
+    error = TRUE
+  )
+})
+
 test_that("run() reads the observed data once when it estimates the CI", {
   piTask <- testPiTask()
   piTask$configuration <- lowIterPiConfiguration()

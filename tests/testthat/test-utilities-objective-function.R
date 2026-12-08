@@ -212,6 +212,14 @@ test_that("blqMethod substitutes only the observed BLQ values", {
   }
 })
 
+test_that("lloqHalf on log values substitutes the log of half the LLOQ", {
+  logDf <- blqDf()
+  logDf$yValues <- log(logDf$yValues)
+  logDf$lloq <- log(logDf$lloq)
+  cost <- .calculateCostMetrics(logDf, blqMethod = "lloqHalf", scaling = "log")
+  expect_equal(cost$residualDetails$yObserved, log(c(5, 0.5, 4)))
+})
+
 test_that("BLQ substitution under log scaling gives error weights of the linear substituted value", {
   dataSet <- ospsuite::DataSet$new(name = "logError")
   dataSet$xUnit <- ospsuite::ospUnits$Time$min
@@ -252,22 +260,25 @@ test_that("BLQ substitution under log scaling gives error weights of the linear 
 })
 
 test_that("lloqHalf substitutes the midpoint of the BLQ interval of data with a y offset", {
-  # Transformed values 12 / 7 / 3 with an LLOQ of 4, so the BLQ interval is
-  # [2, 4) and the stored BLQ value 3 is its midpoint
-  observed <- .prepareObservedData(transformedLloqMapping(yOffsets = c(up = 2)))
+  # Transformed values 12 / 7 / 3 with an LLOQ of 3.5, so the BLQ interval is
+  # [2, 3.5) with the midpoint 2.75, which is neither the stored BLQ value 3
+  # nor half the LLOQ
+  observed <- .prepareObservedData(
+    transformedLloqMapping(yOffsets = c(up = 2), lloq = 1.5)
+  )
   costControl <- PIConfiguration$new()$objectiveFunctionOptions
   costControl$blqMethod <- "lloqHalf"
   costControl$cv <- 0.2
   for (scaling in c("lin", "log")) {
     costControl$scaling <- scaling
     terms <- .mappingCostTerms(
-      simulated = list(xValues = observed$xValues, yValues = c(12, 7, 3)),
+      simulated = list(xValues = observed$xValues, yValues = c(12, 7, 2.75)),
       observed = observed,
       dataWeights = NULL,
       costControl = costControl,
       index = 1L
     )
-    expected <- if (scaling == "log") log(c(12, 7, 3)) else c(12, 7, 3)
+    expected <- if (scaling == "log") log(c(12, 7, 2.75)) else c(12, 7, 2.75)
     expect_equal(terms$yObserved, expected, label = scaling)
     expect_equal(terms$rawResiduals, c(0, 0, 0), label = scaling)
   }

@@ -13,6 +13,14 @@
         ciType = NA_character_, initialValue = -0.097), class = "data.frame", row.names = c(NA, 
     -1L))
 
+# estimateCI() reports an error of the observed data before it simulates
+
+    Code
+      suppressWarnings(suppressMessages(piTask$estimateCI()))
+    Condition
+      Error:
+      ! Log scaling needs a positive LLOQ, but the transformed LLOQ of data set "AciclovirLaskinData.Laskin 1982.Group A" of the output mapping for "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)" is not positive. Change the LLOQ or the y offset, or use linear scaling.
+
 # estimateCI() works with bootstrap and individual data
 
     structure(list(group = "1", name = "Lipophilicity", path = "Vergin 1995 IV|Aciclovir|Lipophilicity", 

@@ -8,7 +8,7 @@
 - The M3 method for data below the limit of quantification (BLQ) is set with `PIConfiguration$blqMethod <- "m3"`, and `objectiveFunctionOptions$objectiveFunctionType = "m3"` stops with an error (#248).
 - `PIConfiguration$blqOptions$cv` replaces `linScaleCV` and `logScaleSD` of `objectiveFunctionOptions`, which now stop with an error. `cv` is at most 1, which limits the M3 standard deviation under log scaling to about 0.83. Under log scaling the M3 standard deviation is derived from `cv` in natural logarithms, so M3 costs with log scaling change at the default (#375, #333).
 - Costs change for data with an LLOQ, because `PIConfiguration$blqMethod` now substitutes BLQ values on the observed side only, and `"none"`, `"lloq"` and `"lloqHalf"` are distinct. Simulated values below the LLOQ are no longer set to half the LLOQ (#250).
-- `ospsuite` 13 or later is required (#242).
+- `ospsuite` 13.0.1.9006 or later is required (#242).
 
 ## Major changes
 
