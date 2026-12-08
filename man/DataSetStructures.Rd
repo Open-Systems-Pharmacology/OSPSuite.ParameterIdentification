@@ -14,9 +14,10 @@ intervals depend on it, see \code{vignette("confidence-intervals")}.
 \details{
 Available structures:
 \itemize{
-\item \strong{\code{independent}} – Every observation is independent of all others.
-\item \strong{\code{replicates}} – The data sets are replicate measurements of one curve
+\item \strong{\code{independent}}: Every observation is independent of all others.
+\item \strong{\code{replicates}}: The data sets are replicate measurements of one curve
 and share their time points.
-\item \strong{\code{subjects}} – Each data set is a different subject.
+\item \strong{\code{groups}}: Each data set is one group, usually one subject or one
+study, and its points share a deviation from the simulated curve.
 }
 }
