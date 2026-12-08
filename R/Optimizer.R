@@ -717,9 +717,13 @@ Optimizer <- R6::R6Class(
     #'   profile likelihood step. Unused by the other CI methods.
     #' @param dataSetStructure `NULL` (default), or a character vector with the
     #'   data set structure of each output mapping (see [`DataSetStructures`]),
-    #'   `NA` where not declared. Used by the Hessian method, which then needs
-    #'   `residualDetails` with `index`, `x`, `dataSet`, `totalWeights` and
-    #'   `weightedResiduals` in the value of `fn`.
+    #'   `NA` where not declared. Used by the Hessian method, which then reads
+    #'   the `residualDetails` table of the `modelCost` object that `fn`
+    #'   returns (see `.calculateCostMetrics()`). The table has one row per
+    #'   observed point, and the method needs its columns `index` (the number
+    #'   of the output mapping), `dataSet` (the data set name), `x` (the time),
+    #'   `totalWeights` and `weightedResiduals` (the weighted differences
+    #'   between simulation and observation, whose sum of squares is the cost).
     #' @return List with confidence interval results including lower and upper
     #'   bounds, standard errors, coefficient of variation, and method details.
     estimateCI = function(
