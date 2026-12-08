@@ -119,7 +119,8 @@ PIOutputMapping <- R6::R6Class(
     #'   to each other, one of [`DataSetStructures`], or `NULL` (default) when
     #'   not declared. The `hessian` confidence intervals use it, see
     #'   `vignette("confidence-intervals")`. With `"groups"`, data sets with
-    #'   the same name on several output mappings count as one group.
+    #'   the same name on several output mappings form one group, for example
+    #'   the plasma and the urine data of one subject.
     dataSetStructure = function(value) {
       if (missing(value)) {
         private$.dataSetStructure
