@@ -939,6 +939,9 @@ plot.modelCost <- function(x, legpos = "topright", ...) {
     !is.na(observed$lloq) &
       (observed$yValues <= observed$lloq),
   ]
+  # Summed in time order, since without extended precision the sum depends on
+  # the order of its terms in the last bit
+  observedCensored <- observedCensored[order(observedCensored$xValues), ]
   # No censored data to process
   if (nrow(observedCensored) == 0) {
     return(0)
