@@ -178,11 +178,11 @@ Optimizer <- R6::R6Class(
         # Invert Hessian to obtain covariance matrix
         covMat <- tryCatch(
           {
-            if ("subjects" %in% dataSetStructure) {
+            if ("groups" %in% dataSetStructure) {
               # The censored contribution is part of the Hessian but has no
               # residuals, so it would be missing in the scores
               if (isTRUE(costVariables[["M3Contribution"]] != 0)) {
-                stop(messages$errorSubjectsCensored())
+                stop(messages$errorGroupsCensored())
               }
               jacobian <- numDeriv::jacobian(
                 function(p) {

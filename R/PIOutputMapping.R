@@ -118,8 +118,8 @@ PIOutputMapping <- R6::R6Class(
     #' @field dataSetStructure How the observed data sets of the mapping relate
     #'   to each other, one of [`DataSetStructures`], or `NULL` (default) when
     #'   not declared. The `hessian` confidence intervals use it, see
-    #'   `vignette("confidence-intervals")`. With `"subjects"`, data sets with
-    #'   the same name on several output mappings count as one subject.
+    #'   `vignette("confidence-intervals")`. With `"groups"`, data sets with
+    #'   the same name on several output mappings count as one group.
     dataSetStructure = function(value) {
       if (missing(value)) {
         private$.dataSetStructure

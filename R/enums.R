@@ -238,14 +238,15 @@ ScalingOptions <- ospsuite.utils::enum(c(
 #' @export
 #' @name DataSetStructures
 #' @details Available structures:
-#' - **`independent`** – Every observation is independent of all others.
-#' - **`replicates`** – The data sets are replicate measurements of one curve
+#' - **`independent`**: Every observation is independent of all others.
+#' - **`replicates`**: The data sets are replicate measurements of one curve
 #'   and share their time points.
-#' - **`subjects`** – Each data set is a different subject.
+#' - **`groups`**: Each data set is one group, usually one subject or one
+#'   study, and its points share a deviation from the simulated curve.
 DataSetStructures <- ospsuite.utils::enum(c(
   "independent",
   "replicates",
-  "subjects"
+  "groups"
 ))
 
 #' Residual Weighting Methods for Cost Function

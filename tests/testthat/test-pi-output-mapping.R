@@ -55,7 +55,7 @@ test_that("PIOutputMapping allows scaling to be changed to predefined values", {
 test_that("PIOutputMapping has no data set structure until it is declared", {
   outputMapping <- PIOutputMapping$new(quantity = testQuantity)
   expect_null(outputMapping$dataSetStructure)
-  for (structure in c("independent", "replicates", "subjects")) {
+  for (structure in c("independent", "replicates", "groups")) {
     outputMapping$dataSetStructure <- structure
     expect_equal(outputMapping$dataSetStructure, structure)
   }
@@ -67,7 +67,7 @@ test_that("PIOutputMapping rejects an unknown data set structure", {
   outputMapping <- PIOutputMapping$new(quantity = testQuantity)
   expect_snapshot(outputMapping$dataSetStructure <- "pooled", error = TRUE)
   expect_snapshot(
-    outputMapping$dataSetStructure <- c("replicates", "subjects"),
+    outputMapping$dataSetStructure <- c("replicates", "groups"),
     error = TRUE,
     transform = scrubCallerName
   )

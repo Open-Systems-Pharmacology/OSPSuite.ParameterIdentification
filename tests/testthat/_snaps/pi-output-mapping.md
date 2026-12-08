@@ -22,7 +22,7 @@
 ---
 
     Code
-      outputMapping$dataSetStructure <- c("replicates", "subjects")
+      outputMapping$dataSetStructure <- c("replicates", "groups")
     Condition
       Error in `ospsuite.utils::validateIsOfLength()`:
       ! `<caller>()`: Object should be of length 1, but is of length 2 instead.

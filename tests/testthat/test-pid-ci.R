@@ -85,8 +85,8 @@ test_that("estimateCI() follows the declared data set structure", {
   suppressMessages(pooled <- piTask$estimateCI()$toList())
   mapping$dataSetStructure <- "replicates"
   suppressMessages(replicates <- piTask$estimateCI()$toList())
-  mapping$dataSetStructure <- "subjects"
-  suppressMessages(subjects <- piTask$estimateCI()$toList())
+  mapping$dataSetStructure <- "groups"
+  suppressMessages(groups <- piTask$estimateCI()$toList())
 
   # Replicates use the residual variance of the means
   details <- pooled$costDetails$residualDetails
@@ -101,8 +101,8 @@ test_that("estimateCI() follows the declared data set structure", {
     tolerance = 1e-6
   )
 
-  expect_null(subjects$ciError)
-  # The sandwich of one parameter and two subjects, from the sums of the
+  expect_null(groups$ciError)
+  # The sandwich of one parameter and two groups, from the sums of the
   # scores per data set
   par <- piTask$parameters[[1]]$currValue
   objective <- taskObjective(piTask)
@@ -111,14 +111,14 @@ test_that("estimateCI() follows the declared data set structure", {
     x = par,
     method.args = list(r = 2)
   )[, 1]
-  subjectScores <- tapply(
+  groupScores <- tapply(
     slope * details$weightedResiduals,
     details$dataSet,
     sum
   )
   expect_equal(
-    subjects$sd,
-    sqrt(2 * sum(subjectScores^2)) / (subjects$ciDetails$hessian[1, 1] / 2),
+    groups$sd,
+    sqrt(2 * sum(groupScores^2)) / (groups$ciDetails$hessian[1, 1] / 2),
     tolerance = 1e-6
   )
 

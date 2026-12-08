@@ -66,7 +66,7 @@ messages$warningDataSetStructureIgnored <- function(structures) {
 
 messages$errorDataSetStructuresMixed <- function() {
   ospsuite.utils::cliFormat(
-    "The data set structures {.val replicates} and {.val subjects} cannot be combined in one task."
+    "The data set structures {.val replicates} and {.val groups} cannot be combined in one task."
   )
 }
 
@@ -94,15 +94,15 @@ messages$errorDataSetStructureZeroWeights <- function(structure, path) {
   )
 }
 
-messages$errorSubjectsTooFew <- function(nSubjects, nPar) {
+messages$errorGroupsTooFew <- function(nGroups, nPar) {
   ospsuite.utils::cliFormat(
-    "The {.val subjects} confidence intervals need more subjects than fitted parameters, where every observation of an output mapping that is not declared as {.val subjects} counts like a subject. Found {.val {nSubjects}} for {.val {nPar}} fitted parameters."
+    "The {.val groups} confidence intervals need more groups than fitted parameters, where every observation of an output mapping that is not declared as {.val groups} counts as a group of its own. Found {.val {nGroups}} for {.val {nPar}} fitted parameters."
   )
 }
 
-messages$errorSubjectsWithoutResiduals <- function(nSubjects) {
+messages$errorGroupsWithoutResiduals <- function(nGroups) {
   ospsuite.utils::cliFormat(
-    "The {.val subjects} confidence intervals need at least two subjects with observations that enter the cost. Found {.val {nSubjects}}."
+    "The {.val groups} confidence intervals need at least two groups with observations that enter the cost. Found {.val {nGroups}}."
   )
 }
 
@@ -114,13 +114,13 @@ messages$errorReplicateTimePointsTooFew <- function(nTimePoints, nPar) {
 
 messages$errorHessianNotPositiveDefinite <- function() {
   ospsuite.utils::cliFormat(
-    "The Hessian is not positive definite, so the {.val subjects} confidence intervals cannot be calculated. The estimate may not be a minimum of the objective function, or a parameter may not be identifiable."
+    "The Hessian is not positive definite, so the {.val groups} confidence intervals cannot be calculated. The estimate may not be a minimum of the objective function, or a parameter may not be identifiable."
   )
 }
 
-messages$errorSubjectsCensored <- function() {
+messages$errorGroupsCensored <- function() {
   ospsuite.utils::cliFormat(
-    "The data set structure {.val subjects} does not support censored observations with the {.val m3} objective function. Remove the declaration to estimate the confidence intervals without it."
+    "The data set structure {.val groups} does not support censored observations with the {.val m3} objective function. Remove the declaration to estimate the confidence intervals without it."
   )
 }
 
