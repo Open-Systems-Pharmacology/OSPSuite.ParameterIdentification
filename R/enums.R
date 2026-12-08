@@ -238,11 +238,15 @@ ScalingOptions <- ospsuite.utils::enum(c(
 #' @export
 #' @name DataSetStructures
 #' @details Available structures:
-#' - **`independent`**: Every observation is independent of all others.
+#' - **`independent`**: Every observation is independent of all others, within
+#'   a data set and between the data sets of the mapping.
 #' - **`replicates`**: The data sets are replicate measurements of one curve
-#'   and share their time points.
+#'   and share their time points. Points at the same time share a deviation
+#'   from the simulated curve.
 #' - **`groups`**: Each data set is one group, usually one subject or one
-#'   study, and its points share a deviation from the simulated curve.
+#'   study. The points of one data set share a deviation from the simulated
+#'   curve, and different data sets are independent. Data sets with the same
+#'   name on several output mappings with `"groups"` structure form one group.
 DataSetStructures <- ospsuite.utils::enum(c(
   "independent",
   "replicates",
