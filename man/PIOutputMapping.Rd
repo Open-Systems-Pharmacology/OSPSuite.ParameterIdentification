@@ -43,9 +43,7 @@ logarithmic.}
 deviation from the simulated curve, one of \code{\link{DataSetStructures}}, or
 \code{NULL} (default) when not declared. The \code{hessian} confidence intervals
 use it, see
-\code{vignette("confidence-intervals")}. With \code{"groups"}, data sets with
-the same name on several output mappings form one group, for example
-the plasma and the urine data of one subject.}
+\code{vignette("confidence-intervals")}.}
 
     \item{\code{transformResultsFunction}}{A function to preprocess simulated
 results (time and observation values) before residual calculation. It

@@ -14,10 +14,14 @@ confidence intervals depend on it, see \code{vignette("confidence-intervals")}.
 \details{
 Available structures:
 \itemize{
-\item \strong{\code{independent}}: Every observation is independent of all others.
+\item \strong{\code{independent}}: Every observation is independent of all others, within
+a data set and between the data sets of the mapping.
 \item \strong{\code{replicates}}: The data sets are replicate measurements of one curve
-and share their time points.
+and share their time points. Points at the same time share a deviation
+from the simulated curve.
 \item \strong{\code{groups}}: Each data set is one group, usually one subject or one
-study, and its points share a deviation from the simulated curve.
+study. The points of one data set share a deviation from the simulated
+curve, and different data sets are independent. Data sets with the same
+name on several output mappings with \code{"groups"} structure form one group.
 }
 }
