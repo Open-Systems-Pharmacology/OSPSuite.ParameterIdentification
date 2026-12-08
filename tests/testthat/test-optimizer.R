@@ -946,17 +946,17 @@ test_that("Hessian CI for replicates with unequal weights equals the CI of a fit
   )
 })
 
-test_that("Hessian CI for subjects equals the t interval of the subject means", {
-  subjectMeans <- rowMeans(replicateValues)
+test_that("Hessian CI for groups equals the t interval of the group means", {
+  groupMeans <- rowMeans(replicateValues)
   ciResult <- hessianCI(
     par = mean(replicateValues),
     fn = fnReplicates(function(p) rep(p[1], 5)),
-    dataSetStructure = "subjects"
+    dataSetStructure = "groups"
   )
   expect_null(ciResult$error)
   expect_equal(
     c(ciResult$lowerCI, ciResult$upperCI),
-    as.vector(t.test(subjectMeans)$conf.int),
+    as.vector(t.test(groupMeans)$conf.int),
     tolerance = 1e-6
   )
 })
@@ -972,19 +972,19 @@ test_that("Hessian CI is unchanged for independent and undeclared data sets", {
   }
 })
 
-test_that("Hessian CI for subjects equals the sandwich covariance of a line", {
+test_that("Hessian CI for groups equals the sandwich covariance of a line", {
   design <- cbind(1, rep(replicateTimes, times = nrow(replicateValues)))
   lineFit <- lm.fit(design, as.vector(t(replicateValues)))
-  subjectScores <- rowsum(
+  groupScores <- rowsum(
     design * lineFit$residuals,
     rep(rownames(replicateValues), each = 5)
   )
   bread <- solve(crossprod(design))
-  covMat <- bread %*% crossprod(subjectScores) %*% bread * 4 / 3
+  covMat <- bread %*% crossprod(groupScores) %*% bread * 4 / 3
   ciResult <- hessianCI(
     par = unname(lineFit$coefficients),
     fn = fnReplicates(function(p) p[1] + p[2] * replicateTimes),
-    dataSetStructure = "subjects"
+    dataSetStructure = "groups"
   )
   expect_null(ciResult$error)
   expect_equal(ciResult$details$covMat, covMat, tolerance = 1e-6)
@@ -1007,7 +1007,7 @@ test_that("Hessian CI for replicates reports too few time points", {
   expect_null(ciResult$sd)
 })
 
-test_that("Hessian CI for subjects reports censored observations", {
+test_that("Hessian CI for groups reports censored observations", {
   fnCensored <- function(p) {
     cost <- fnReplicates(function(p) rep(p[1], 5))(p)
     cost$costVariables$M3Contribution <- 1.5
@@ -1016,7 +1016,7 @@ test_that("Hessian CI for subjects reports censored observations", {
   ciResult <- hessianCI(
     par = mean(replicateValues),
     fn = fnCensored,
-    dataSetStructure = "subjects"
+    dataSetStructure = "groups"
   )
   expect_snapshot(ciResult$error)
   expect_null(ciResult$sd)

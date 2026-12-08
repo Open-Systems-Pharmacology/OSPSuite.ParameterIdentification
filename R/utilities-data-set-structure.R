@@ -15,11 +15,11 @@
 
 #' Validate the declared data set structures
 #'
-#' @description Stops when the task combines `"replicates"` and `"subjects"`,
+#' @description Stops when the task combines `"replicates"` and `"groups"`,
 #'   when an output mapping declared as one of them has fewer than two data
 #'   sets, LLOQ values, data weights of 0, or replicates that do not share
-#'   their time points, or when a task of only `"subjects"` mappings has no
-#'   more subjects than fitted parameters.
+#'   their time points, or when a task of only `"groups"` mappings has no
+#'   more groups than fitted parameters.
 #'
 #' @inheritParams .dataSetStructures
 #' @param nPar Number of fitted parameters.
@@ -28,10 +28,10 @@
 #' @noRd
 .validateDataSetStructures <- function(outputMappings, nPar) {
   structures <- .dataSetStructures(outputMappings)
-  if (all(c("replicates", "subjects") %in% structures)) {
+  if (all(c("replicates", "groups") %in% structures)) {
     stop(messages$errorDataSetStructuresMixed())
   }
-  for (mapping in outputMappings[structures %in% c("replicates", "subjects")]) {
+  for (mapping in outputMappings[structures %in% c("replicates", "groups")]) {
     structure <- mapping$dataSetStructure
     path <- mapping$quantity$path
     if (length(mapping$observedDataSets) < 2) {
@@ -39,13 +39,13 @@
     }
     observed <- .prepareObservedData(mapping)
     # TODO: allow LLOQ values once the handling of values below the LLOQ is
-    # final. The mean of replicates and the residual of a subject are not
+    # final. The mean of replicates and the residual of a group are not
     # defined for censored values.
     if (observed$hasLloq) {
       stop(messages$errorDataSetStructureLloq(structure, path))
     }
     # A weight of 0 removes the residual but not the data set, which would
-    # still count as a replicate or as a subject
+    # still count as a replicate or as a group
     if (any(unlist(mapping$dataWeights) == 0)) {
       stop(messages$errorDataSetStructureZeroWeights(structure, path))
     }
@@ -57,13 +57,13 @@
       stop(messages$errorReplicateTimePoints(path))
     }
   }
-  if (length(structures) > 0 && all(structures %in% "subjects")) {
-    nSubjects <- length(unique(unlist(lapply(
+  if (length(structures) > 0 && all(structures %in% "groups")) {
+    nGroups <- length(unique(unlist(lapply(
       outputMappings,
       function(mapping) names(mapping$observedDataSets)
     ))))
-    if (nSubjects <= nPar) {
-      stop(messages$errorSubjectsTooFew(nSubjects, nPar))
+    if (nGroups <= nPar) {
+      stop(messages$errorGroupsTooFew(nGroups, nPar))
     }
   }
   invisible(outputMappings)
@@ -73,7 +73,7 @@
 #'
 #' @description For the `hessian` and `PL` methods, warns about output
 #'   mappings with several data sets and no declared structure. For `PL`, also
-#'   warns that `"replicates"` and `"subjects"` are ignored.
+#'   warns that `"replicates"` and `"groups"` are ignored.
 #'
 #' @inheritParams .dataSetStructures
 #' @param ciMethod The confidence interval method.
@@ -99,7 +99,7 @@
     )
     warning(messages$warningDataSetStructureUndeclared(paths, ciMethod))
   }
-  isIgnored <- structures %in% c("replicates", "subjects")
+  isIgnored <- structures %in% c("replicates", "groups")
   if (ciMethod == "PL" && any(isIgnored)) {
     warning(messages$warningDataSetStructureIgnored(unique(structures[
       isIgnored
@@ -147,17 +147,17 @@
   )
 }
 
-#' Cluster-robust covariance when data sets are different subjects
+#' Cluster-robust covariance when data sets are groups
 #'
 #' @description The sandwich covariance of the pooled fit. Each data set name
-#'   of the `"subjects"` output mappings is one cluster, every other observation
+#'   of the `"groups"` output mappings is one cluster, every other observation
 #'   is its own. The small-sample factor `G / (G - 1)` counts all clusters `G`.
 #'
 #' @param hessian Hessian of the sum of squared weighted residuals.
 #' @param jacobian Jacobian of the weighted residuals, one row per observation.
 #' @inheritParams .replicateResidualVariance
 #' @return A list with `covMat` and the degrees of freedom `dof`, the number of
-#'   subjects minus one.
+#'   groups minus one.
 #' @keywords internal
 #' @noRd
 .clusterRobustCovariance <- function(
@@ -169,18 +169,18 @@
   if (any(eigen(hessian, symmetric = TRUE, only.values = TRUE)$values <= 0)) {
     stop(messages$errorHessianNotPositiveDefinite())
   }
-  isSubject <- structures[residualDetails$index] %in% "subjects"
-  nSubjects <- length(unique(residualDetails$dataSet[isSubject]))
-  if (nSubjects < 2) {
-    stop(messages$errorSubjectsWithoutResiduals(nSubjects))
+  isGroup <- structures[residualDetails$index] %in% "groups"
+  nGroups <- length(unique(residualDetails$dataSet[isGroup]))
+  if (nGroups < 2) {
+    stop(messages$errorGroupsWithoutResiduals(nGroups))
   }
-  cluster <- as.character(seq_along(isSubject))
-  cluster[isSubject] <- paste("dataSet", residualDetails$dataSet[isSubject])
+  cluster <- as.character(seq_along(isGroup))
+  cluster[isGroup] <- paste("dataSet", residualDetails$dataSet[isGroup])
   scores <- rowsum(jacobian * residualDetails$weightedResiduals, cluster)
   bread <- solve(hessian / 2)
   nClusters <- nrow(scores)
   if (nClusters <= ncol(jacobian)) {
-    stop(messages$errorSubjectsTooFew(nClusters, ncol(jacobian)))
+    stop(messages$errorGroupsTooFew(nClusters, ncol(jacobian)))
   }
   list(
     covMat = bread %*%
@@ -188,6 +188,6 @@
       bread *
       nClusters /
       (nClusters - 1),
-    dof = nSubjects - 1
+    dof = nGroups - 1
   )
 }

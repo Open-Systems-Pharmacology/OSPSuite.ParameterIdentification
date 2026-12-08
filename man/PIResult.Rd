@@ -112,11 +112,29 @@ error, for the profile likelihood method
     A named list containing all result values and \code{costDetails},
 a \code{modelCost} object: \code{modelCost} (the total cost),
 \code{minLogProbability}, \code{costVariables} (one row with \code{nObservations},
-\code{M3Contribution}, \code{rawSSR} and \code{weightedSSR}) and \code{residualDetails}
-(one row per observation with \code{index}, \code{dataSet}, \code{x}, \code{yObserved},
-\code{ySimulated}, \code{scaleFactor}, \code{errorWeights}, \code{robustWeights},
-\code{userWeights}, \code{totalWeights}, \code{rawResiduals} and
-\code{weightedResiduals}).
+\code{M3Contribution}, \code{rawSSR} and \code{weightedSSR}) and \code{residualDetails},
+a data frame with one row per observed point and these columns:
+\itemize{
+\item \code{index}: number of the output mapping, in the order of the output
+mappings of the task.
+\item \code{dataSet}: name of the observed data set.
+\item \code{x}: time of the observation.
+\item \code{yObserved}, \code{ySimulated}: observed value and simulated value at
+that time, on the scale of the output mapping (\code{lin} or \code{log}).
+\item \code{rawResiduals}: \code{ySimulated - yObserved}.
+\item \code{scaleFactor}: 1, or 1 divided by the number of observations of the
+output mapping when \code{scaleVar} in \code{objectiveFunctionOptions} is
+\code{TRUE}.
+\item \code{errorWeights}: 1 divided by the error of the observed value with
+\code{residualWeightingMethod = "error"}, otherwise 1.
+\item \code{userWeights}: the data weights of the output mapping (see
+\code{PIOutputMapping$setDataWeights()}), otherwise 1.
+\item \code{robustWeights}: the weights of the \code{robustMethod} (\code{"huber"} or
+\code{"bisquare"}), otherwise 1.
+\item \code{totalWeights}: \code{errorWeights * userWeights * robustWeights}.
+\item \code{weightedResiduals}: \code{rawResiduals * scaleFactor * totalWeights}.
+The sum of their squares is \code{weightedSSR}.
+}
   }
 }
 

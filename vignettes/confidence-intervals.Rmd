@@ -29,7 +29,7 @@ The examples use `piTask`, a `ParameterIdentification` object, and `outputMappin
 
 ## Choosing a CI Method
 
--   **`hessian`** is the default method. It estimates confidence intervals from the curvature of the objective function at the optimum. This approach is fast and works well when the problem is well-behaved and the objective function is approximately quadratic. When an output mapping holds several data sets, it needs to know how they relate to each other, see [Several Data Sets on One Output Mapping](#several-data-sets-on-one-output-mapping).
+-   **`hessian`** is the default method. It estimates confidence intervals from the curvature of the objective function at the optimum. This approach is fast and works well when the problem is well-behaved and the objective function is approximately quadratic. When an output mapping holds several data sets, it needs to know which of their points share a deviation from the simulated curve, see [Several Data Sets on One Output Mapping](#several-data-sets-on-one-output-mapping).
 
 -   **`PL`** (profile likelihood) computes confidence intervals by scanning the likelihood along each parameter. It is more robust for parameters near bounds or in situations where the likelihood is not well approximated by a quadratic shape, but it is slower.
 
@@ -100,15 +100,15 @@ An output mapping can hold several data sets, and all their points enter one fit
 outputMapping$dataSetStructure <- "replicates"
 ```
 
--   **`"independent"`**: the data sets differ only by measurement error. More data sets then narrow the intervals.
+-   **`"independent"`**: every point deviates from the simulated curve by its own random error, unrelated to the other points - within the same `DataSet`, or between data sets of a `PIOutputMapping`. More data sets then narrow the intervals. This holds when nothing groups the points, for example in a rat study with terminal sampling: three rats per time point, each killed at its one sampling time. No rat gives more than one value, so no points share a deviation.
 
--   **`"replicates"`**: repeated measurements of one curve at the same time points. Use it when the replicates lie on the same side of the simulated curve, because they then share that deviation. The interval is that of a fit to the weighted mean per time point.
+-   **`"replicates"`**: repeated measurements of one curve at the same time points. Use it for technical replicates, several measurements of the same sample at each time point, for example one plasma sample per time point assayed three times. These measurements share the deviation of that sample from the simulated curve. The interval is that of a fit to the weighted mean per time point.
 
--   **`"subjects"`**: data sets from different subjects. The interval comes from the spread between the subjects and describes the average subject. It needs more subjects than fitted parameters and is wide when there are only a few more. Give the data sets of one subject the same name on all output mappings.
+-   **`"groups"`**: each data set is one group, usually one subject or one study, and its points share a deviation from the simulated curve. The interval comes from the spread between the groups and describes the average subject or study. It needs more groups than fitted parameters and is wide when there are only a few more. This matters most for studies, because a few studies say little about the spread between them. Unlike `"replicates"`, the data sets may have different time points. Give the data sets of one group the same name on all output mappings, for example the plasma and the urine data of one subject.
 
-Without a declaration, a mapping with several data sets is treated as `"independent"`, and `hessian` and `PL` give a warning. Only `hessian` uses `"replicates"` and `"subjects"`. `PL` ignores them with a warning, and `bootstrap` draws whole data sets in any case.
+Without a declaration, a mapping with several data sets is treated as `"independent"`, and `hessian` and `PL` give a warning. Only `hessian` uses `"replicates"` and `"groups"`. `PL` ignores them with a warning. `bootstrap` does not use the declaration: it draws data sets with individual values as whole data sets, but never draws aggregated data sets whole and only redraws their means at each time point (see [Bootstrap Resampling](#bootstrap-resampling)). For aggregated data sets from different studies, the bootstrap therefore does not capture the spread between studies.
 
-`"replicates"` and `"subjects"` need at least two data sets without LLOQ values or data weights of 0, and they cannot be combined in one task. `"replicates"` also needs each time point exactly once in every data set.
+`"replicates"` and `"groups"` need at least two data sets without LLOQ values or data weights of 0, and they cannot be combined in one task. `"replicates"` also needs each time point exactly once in every data set.
 
 ## Bootstrap Resampling
 
