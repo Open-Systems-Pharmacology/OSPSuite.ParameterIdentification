@@ -60,13 +60,13 @@ messages$warningDataSetStructureUndeclared <- function(paths, ciMethod) {
 
 messages$warningDataSetStructureIgnored <- function(structures) {
   ospsuite.utils::cliFormat(
-    "The {.val PL} confidence intervals ignore the declared data set structure {.val {structures}} and treat all observations as independent. Use {.code ciMethod = \"hessian\"} to account for it."
+    "The {.val PL} confidence intervals ignore the data set structure {.val {structures}} declared with {.field PIOutputMapping$dataSetStructure} and treat all observations as independent. Use {.code ciMethod = \"hessian\"} to account for it."
   )
 }
 
 messages$errorDataSetStructuresMixed <- function() {
   ospsuite.utils::cliFormat(
-    "The data set structures {.val replicates} and {.val groups} cannot be combined in one task."
+    "The output mappings of one task cannot combine the data set structures {.val replicates} and {.val groups} in {.field PIOutputMapping$dataSetStructure}."
   )
 }
 

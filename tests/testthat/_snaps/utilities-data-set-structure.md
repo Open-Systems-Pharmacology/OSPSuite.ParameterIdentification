@@ -44,7 +44,7 @@
       .validateDataSetStructures(mappings, nPar = 1)
     Condition
       Error in `.validateDataSetStructures()`:
-      ! The data set structures "replicates" and "groups" cannot be combined in one task.
+      ! The output mappings of one task cannot combine the data set structures "replicates" and "groups" in PIOutputMapping$dataSetStructure.
 
 # a declared structure stops on data weights of 0
 
@@ -92,7 +92,7 @@
       .warnDataSetStructures(mappings, "PL")
     Condition
       Warning in `.warnDataSetStructures()`:
-      The "PL" confidence intervals ignore the declared data set structure "replicates" and treat all observations as independent. Use `ciMethod = "hessian"` to account for it.
+      The "PL" confidence intervals ignore the data set structure "replicates" declared with PIOutputMapping$dataSetStructure and treat all observations as independent. Use `ciMethod = "hessian"` to account for it.
 
 ---
 
@@ -100,7 +100,7 @@
       .warnDataSetStructures(mappings, "PL")
     Condition
       Warning in `.warnDataSetStructures()`:
-      The "PL" confidence intervals ignore the declared data set structure "groups" and treat all observations as independent. Use `ciMethod = "hessian"` to account for it.
+      The "PL" confidence intervals ignore the data set structure "groups" declared with PIOutputMapping$dataSetStructure and treat all observations as independent. Use `ciMethod = "hessian"` to account for it.
 
 # the replicate variance stops without residual degrees of freedom
 
