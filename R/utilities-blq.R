@@ -1,7 +1,9 @@
 #' Test observed values against their LLOQ
 #'
 #' The single definition of "below the limit of quantification" (BLQ) in the
-#' package, used for removal, substitution and censoring. A value at the LLOQ
+#' package. `.prepareObservedData()` reads it once for the censored flag of
+#' each observation, which removal and substitution use, and
+#' `.calculateCostMetrics()` for its data frame. A value at the LLOQ
 #' counts as BLQ, because aggregated data commonly record a BLQ time point at
 #' the LLOQ itself.
 #'
@@ -17,8 +19,10 @@
 
 #' Observations kept by `blqRemove`
 #'
-#' @param name,xValues,yValues,lloq Data set name, time, value and LLOQ of
-#'   each observation.
+#' @param name,xValues,yValues Data set name, time and value of each
+#'   observation.
+#' @param censored Logical vector, `TRUE` for a BLQ observation (see
+#'   `.prepareObservedData()`).
 #' @param blqRemove A `BLQRemoveModes` value. `trailingSingle` keeps, per data
 #'   set, the earliest of the BLQ observations after its last quantified
 #'   observation, and removes the others of that run. Missing values are
@@ -27,8 +31,8 @@
 #'   objective, in the order of the input.
 #' @keywords internal
 #' @noRd
-.blqKeepMask <- function(name, xValues, yValues, lloq, blqRemove) {
-  isBlq <- .isBlqValues(yValues, lloq)
+.blqKeepMask <- function(name, xValues, yValues, censored, blqRemove) {
+  isBlq <- censored
   switch(
     blqRemove,
     none = rep(TRUE, length(yValues)),
@@ -63,11 +67,19 @@
 #' @param lloqHalf Numeric vector of the midpoint of the BLQ interval of each
 #'   value on the same scale. It is half the LLOQ unless the data set has a y
 #'   offset (see `.prepareObservedData()`).
+#' @param censored Logical vector, `TRUE` for a BLQ observation (see
+#'   `.prepareObservedData()`).
 #' @param blqMethod A `BLQMethods` value.
 #' @return `observedValues` with the BLQ values substituted.
 #' @keywords internal
 #' @noRd
-.applyBlqSubstitution <- function(observedValues, lloq, lloqHalf, blqMethod) {
+.applyBlqSubstitution <- function(
+  observedValues,
+  lloq,
+  lloqHalf,
+  censored,
+  blqMethod
+) {
   target <- switch(
     blqMethod,
     none = return(observedValues),
@@ -76,8 +88,7 @@
     lloqHalf = lloqHalf,
     ospsuite.utils::validateEnumValue(blqMethod, BLQMethods)
   )
-  ospsuite.utils::validateIsSameLength(observedValues, lloq, lloqHalf)
-  obsBelow <- .isBlqValues(observedValues, lloq)
-  observedValues[obsBelow] <- target[obsBelow]
+  ospsuite.utils::validateIsSameLength(observedValues, lloq, lloqHalf, censored)
+  observedValues[censored] <- target[censored]
   observedValues
 }

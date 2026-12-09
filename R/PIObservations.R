@@ -29,7 +29,7 @@ PIObservations <- R6::R6Class(
         observed$name,
         observed$xValues,
         observed$yValues,
-        observed$lloq,
+        observed$censored,
         private$.blqRemove
       )
       if (length(keep) > 0 && !any(keep)) {

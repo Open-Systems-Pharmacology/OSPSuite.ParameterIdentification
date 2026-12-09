@@ -394,6 +394,7 @@ test_that("a mapping whose cost cannot be computed adds no observations to the c
     scaling = "lin",
     observedYLinear = c(1.4, 2.7, 2.2),
     lloqLinear = rep(NA_real_, 3),
+    censored = rep(FALSE, 3),
     lloqHalf = rep(NA_real_, 3),
     lloqHalfLinear = rep(NA_real_, 3),
     index = 1L
@@ -1670,6 +1671,7 @@ test_that(".combineCostTerms equals the sum of the costs of 2.2.0.9009", {
       scaling = "lin",
       observedYLinear = c(1.4, 2.7, 2.2),
       lloqLinear = rep(NA_real_, 3),
+      censored = rep(FALSE, 3),
       lloqHalf = rep(NA_real_, 3),
       lloqHalfLinear = rep(NA_real_, 3),
       index = index
@@ -1709,7 +1711,8 @@ test_that(".combineCostTerms keeps the data sets next to mappings without them",
       blqMethod = "none",
       scaling = "lin",
       observedYLinear = observedY,
-      lloqLinear = rep(NA_real_, 3)
+      lloqLinear = rep(NA_real_, 3),
+      censored = rep(FALSE, 3)
     )
   }
   healthy <- kernelTerms(1L, observedY = c(1.4, 2.7, 2.2))
@@ -1986,6 +1989,7 @@ logScaleErrorTerms <- function(
     yErrorValues = yErrorValues,
     yErrorType = rep(yErrorType, 3),
     lloq = rep(NA_real_, 3),
+    censored = rep(FALSE, 3),
     logYValues = log(yValues),
     logLloq = rep(NA_real_, 3),
     lloqHalf = rep(NA_real_, 3),

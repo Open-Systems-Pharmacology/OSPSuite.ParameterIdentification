@@ -12,8 +12,23 @@ blqVectors <- function() {
 }
 
 keepMask <- function(v, blqRemove) {
-  .blqKeepMask(v$name, v$xValues, v$yValues, v$lloq, blqRemove)
+  .blqKeepMask(
+    v$name,
+    v$xValues,
+    v$yValues,
+    .isBlqValues(v$yValues, v$lloq),
+    blqRemove
+  )
 }
+
+test_that("always drops the flagged observations whatever their values", {
+  v <- blqVectors()
+  censored <- c(TRUE, FALSE, FALSE, FALSE)
+  expect_identical(
+    .blqKeepMask(v$name, v$xValues, v$yValues, censored, "always"),
+    c(FALSE, TRUE, TRUE, TRUE)
+  )
+})
 
 test_that("none keeps every observation even when some are BLQ", {
   expect_identical(keepMask(blqVectors(), "none"), rep(TRUE, 4))
@@ -136,8 +151,27 @@ substituted <- function(
   blqMethod,
   lloqHalf = lloq - 0.1
 ) {
-  .applyBlqSubstitution(observedValues, lloq, lloqHalf, blqMethod)
+  .applyBlqSubstitution(
+    observedValues,
+    lloq,
+    lloqHalf,
+    .isBlqValues(observedValues, lloq),
+    blqMethod
+  )
 }
+
+test_that("lloq substitutes the flagged observations whatever their values", {
+  expect_equal(
+    .applyBlqSubstitution(
+      c(0.3, 10),
+      lloq = c(0.5, 0.5),
+      lloqHalf = c(0.25, 0.25),
+      censored = c(FALSE, TRUE),
+      "lloq"
+    ),
+    c(0.3, 0.5)
+  )
+})
 
 test_that("none returns the observed values unchanged even with below-LLOQ values", {
   obs <- c(10, 0.3)
@@ -196,7 +230,7 @@ test_that("a value exactly at the LLOQ is substituted", {
 })
 
 test_that("removal and substitution agree on a value exactly at the LLOQ", {
-  expect_false(.blqKeepMask("d1", 1, 2.5, 2.5, "always"))
+  expect_false(.blqKeepMask("d1", 1, 2.5, .isBlqValues(2.5, 2.5), "always"))
   expect_equal(substituted(2.5, 2.5, "lloqHalf", lloqHalf = 1.25), 1.25)
 })
 
@@ -207,7 +241,13 @@ test_that("m3 returns the observed values unchanged (passthrough)", {
 
 test_that("an unrecognized method errors at the default switch arm", {
   expect_snapshot(
-    .applyBlqSubstitution(1, lloq = 0.5, lloqHalf = 0.25, "sometimes"),
+    .applyBlqSubstitution(
+      1,
+      lloq = 0.5,
+      lloqHalf = 0.25,
+      censored = TRUE,
+      "sometimes"
+    ),
     error = TRUE
   )
 })
@@ -218,6 +258,7 @@ test_that("a length-mismatched lloq errors instead of silently corrupting observ
       c(0.3, 0.2),
       lloq = 0.5,
       lloqHalf = c(0.2, 0.2),
+      censored = c(TRUE, TRUE),
       "lloqHalf"
     ),
     error = TRUE
@@ -230,6 +271,7 @@ test_that("a length-mismatched half value errors", {
       c(0.3, 0.2),
       lloq = c(0.5, 0.5),
       lloqHalf = 0.25,
+      censored = c(TRUE, TRUE),
       "lloqHalf"
     ),
     error = TRUE
