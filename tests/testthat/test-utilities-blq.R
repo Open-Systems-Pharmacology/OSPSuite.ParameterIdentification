@@ -21,15 +21,6 @@ keepMask <- function(v, blqRemove) {
   )
 }
 
-test_that("always drops the flagged observations whatever their values", {
-  v <- blqVectors()
-  censored <- c(TRUE, FALSE, FALSE, FALSE)
-  expect_identical(
-    .blqKeepMask(v$name, v$xValues, v$yValues, censored, "always"),
-    c(FALSE, TRUE, TRUE, TRUE)
-  )
-})
-
 test_that("none keeps every observation even when some are BLQ", {
   expect_identical(keepMask(blqVectors(), "none"), rep(TRUE, 4))
 })
@@ -38,6 +29,15 @@ test_that("always drops exactly the BLQ observations", {
   expect_identical(
     keepMask(blqVectors(), "always"),
     c(TRUE, TRUE, FALSE, FALSE)
+  )
+})
+
+test_that("always drops the flagged observations whatever their values", {
+  v <- blqVectors()
+  censored <- c(TRUE, FALSE, FALSE, FALSE)
+  expect_identical(
+    .blqKeepMask(v$name, v$xValues, v$yValues, censored, "always"),
+    c(FALSE, TRUE, TRUE, TRUE)
   )
 })
 
@@ -160,6 +160,15 @@ substituted <- function(
   )
 }
 
+test_that("none returns the observed values unchanged even with below-LLOQ values", {
+  obs <- c(10, 0.3)
+  expect_equal(substituted(obs, lloq = c(0.5, 0.5), "none"), obs)
+})
+
+test_that("lloq substitutes a BLQ observation with the per-point LLOQ", {
+  expect_equal(substituted(c(10, 0.3), lloq = c(0.5, 0.5), "lloq"), c(10, 0.5))
+})
+
 test_that("lloq substitutes the flagged observations whatever their values", {
   expect_equal(
     .applyBlqSubstitution(
@@ -171,15 +180,6 @@ test_that("lloq substitutes the flagged observations whatever their values", {
     ),
     c(0.3, 0.5)
   )
-})
-
-test_that("none returns the observed values unchanged even with below-LLOQ values", {
-  obs <- c(10, 0.3)
-  expect_equal(substituted(obs, lloq = c(0.5, 0.5), "none"), obs)
-})
-
-test_that("lloq substitutes a BLQ observation with the per-point LLOQ", {
-  expect_equal(substituted(c(10, 0.3), lloq = c(0.5, 0.5), "lloq"), c(10, 0.5))
 })
 
 test_that("lloq never modifies a quantifiable observation", {

@@ -178,7 +178,7 @@
 #' @param lloq LLOQ of the observations on the scale of `observedY`, `NA` for
 #'   none.
 #' @param blqMethod A `BLQMethods` value. `lloq` and `lloqHalf` substitute the
-#'   observed values at or below the LLOQ, `none` and `m3` keep them.
+#'   observed values flagged in `censored`, `none` and `m3` keep them.
 #' @param scaling Scale of `simulatedY` and `observedY`, `"lin"` or `"log"`.
 #' @param observedYLinear,lloqLinear Observed values and LLOQ on the linear
 #'   scale, for the error weights. The same as `observedY` and `lloq` for

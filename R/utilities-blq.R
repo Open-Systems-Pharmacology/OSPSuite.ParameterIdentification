@@ -1,9 +1,10 @@
 #' Test observed values against their LLOQ
 #'
-#' The single definition of "below the limit of quantification" (BLQ) in the
-#' package. `.prepareObservedData()` reads it once for the censored flag of
-#' each observation, which removal and substitution use, and
-#' `.calculateCostMetrics()` for its data frame. A value at the LLOQ
+#' The definition of "below the limit of quantification" (BLQ) for removal and
+#' substitution. `.prepareObservedData()` reads it once for the censored flag
+#' of each observation, and `.calculateCostMetrics()` for its data frame. The
+#' M3 contribution (`.calculateCensoredContribution()`) still applies its own
+#' rule. A value at the LLOQ
 #' counts as BLQ, because aggregated data commonly record a BLQ time point at
 #' the LLOQ itself.
 #'
@@ -32,19 +33,18 @@
 #' @keywords internal
 #' @noRd
 .blqKeepMask <- function(name, xValues, yValues, censored, blqRemove) {
-  isBlq <- censored
   switch(
     blqRemove,
     none = rep(TRUE, length(yValues)),
-    always = !isBlq,
+    always = !censored,
     trailingSingle = {
       keep <- rep(TRUE, length(yValues))
       groups <- split(seq_along(yValues), addNA(factor(name), ifany = TRUE))
       for (rows in groups) {
         rows <- rows[order(xValues[rows])]
-        quantified <- !isBlq[rows] & !is.na(yValues[rows])
+        quantified <- !censored[rows] & !is.na(yValues[rows])
         lastQuantified <- max(c(0L, which(quantified)))
-        trailing <- rows[seq_along(rows) > lastQuantified & isBlq[rows]]
+        trailing <- rows[seq_along(rows) > lastQuantified & censored[rows]]
         keep[trailing[-1]] <- FALSE
       }
       keep
