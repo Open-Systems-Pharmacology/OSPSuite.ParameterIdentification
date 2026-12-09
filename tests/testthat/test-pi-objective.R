@@ -7,6 +7,67 @@ test_that("evaluate() returns the modelCost of the frozen objective function", {
   expect_identical(asFrozenCost(cost), frozenObjectiveFunction(task, currVals))
 })
 
+# The task with an LLOQ of 2.5 on its first observed data set
+lloqTask <- function(blqMethod = "lloqHalf") {
+  task <- testPiTask()
+  dataSet <- task$outputMappings[[1]]$observedDataSets[[1]]
+  dataSet$LLOQ <- 2.5
+  task$configuration$blqMethod <- blqMethod
+  task
+}
+
+test_that("evaluate() with an LLOQ equals the costs recorded before the BLQ options moved", {
+  # none and lloq substitute as lloqHalf does until they get their own rules
+  for (blqMethod in c("none", "lloq", "lloqHalf")) {
+    task <- lloqTask(blqMethod)
+    expect_equal(
+      taskObjective(task)$evaluate(currStartValues(task))$modelCost,
+      870.98815201914113
+    )
+  }
+  task <- lloqTask("m3")
+  expect_equal(
+    taskObjective(task)$evaluate(currStartValues(task))$modelCost,
+    843.05727080080896
+  )
+})
+
+test_that("withData() keeps blqMethod and cv", {
+  task <- lloqTask("m3")
+  task$configuration$blqOptions$cv <- 0.5
+  objective <- taskObjective(task)
+  priv <- task$.__enclos_env__$private
+  replicate <- objective$withData(PIObservations$new(priv$.outputMappings))
+  values <- currStartValues(task)
+  expect_identical(replicate$evaluate(values), objective$evaluate(values))
+  expect_gt(objective$evaluate(values)$costVariables$M3Contribution, 0)
+})
+
+test_that("the objective of a task uses blqMethod and cv of its configuration", {
+  task <- lloqTask("m3")
+  task$configuration$blqOptions$cv <- 0.5
+  values <- currStartValues(task)
+  expected <- taskObjective(task)$evaluate(values)
+  cost <- objectiveClosure(task)(values)
+  expect_identical(cost, expected)
+  expect_gt(cost$costVariables$M3Contribution, 0)
+})
+
+test_that("evaluate() with m3 gives a mapping without an LLOQ no censored term", {
+  # Both mappings have the same model and data, so each one costs half of
+  # the total when they are alike
+  m3Cost <- function(withLloq) {
+    task <- testTwoSimulationsTask()
+    for (idx in withLloq) {
+      dataSet <- task$outputMappings[[idx]]$observedDataSets[[1]]
+      dataSet$LLOQ <- 2.5
+    }
+    task$configuration$blqMethod <- "m3"
+    taskObjective(task)$evaluate(currStartValues(task))$modelCost
+  }
+  expect_equal(m3Cost(1), (m3Cost(1:2) + m3Cost(integer())) / 2)
+})
+
 test_that("evaluate() names the data set of every residual", {
   task <- testPiTask()
   mapping <- task$outputMappings[[1]]
@@ -38,7 +99,9 @@ test_that("evaluate() logs a failed simulation and returns the error cost struct
   objective <- PIObjective$new(
     model = priv$.model,
     data = PIObservations$new(priv$.outputMappings),
-    objectiveFunctionOptions = task$configuration$objectiveFunctionOptions
+    objectiveFunctionOptions = task$configuration$objectiveFunctionOptions,
+    blqMethod = task$configuration$blqMethod,
+    blqOptions = task$configuration$blqOptions
   )
   suppressMessages(
     expect_message(
@@ -78,7 +141,13 @@ test_that("observedData of PIObjective is read-only", {
   priv$.batchInitialization()
   options <- task$configuration$objectiveFunctionOptions
   data <- PIObservations$new(priv$.outputMappings)
-  objective <- PIObjective$new(priv$.model, data, options)
+  objective <- PIObjective$new(
+    priv$.model,
+    data,
+    options,
+    "lloqHalf",
+    BLQOptions
+  )
   expect_snapshot(objective$observedData <- NULL, error = TRUE)
 })
 
@@ -97,6 +166,30 @@ test_that("PIObjective validates the model and the data", {
     PIObjective$new(priv$.model, list(1), options),
     messages$errorWrongType("data", "list", "PIObservations"),
     fixed = TRUE
+  )
+})
+
+test_that("PIObjective validates its options", {
+  task <- testPiTask()
+  priv <- task$.__enclos_env__$private
+  priv$.batchInitialization()
+  options <- task$configuration$objectiveFunctionOptions
+  data <- PIObservations$new(priv$.outputMappings)
+  expect_snapshot(
+    PIObjective$new(priv$.model, data, options, "censored", BLQOptions),
+    error = TRUE,
+    transform = scrubCallerName
+  )
+  expect_snapshot(
+    PIObjective$new(priv$.model, data, options, "m3", list(cv = 0)),
+    error = TRUE,
+    transform = scrubCallerName
+  )
+  options$robustMethod <- "tukey"
+  expect_snapshot(
+    PIObjective$new(priv$.model, data, options, "m3", BLQOptions),
+    error = TRUE,
+    transform = scrubCallerName
   )
 })
 

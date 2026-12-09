@@ -47,6 +47,9 @@ reference:
       - residualWeightingOptions
       - robustMethodOptions
       - ScalingOptions
+      - BLQMethods
+      - BLQRemoveModes
+      - BLQOptions
       - DataSetStructures
       - CIMethods
       - contains("CIOptions")
