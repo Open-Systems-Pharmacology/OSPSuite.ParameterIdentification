@@ -1020,17 +1020,20 @@ applyCostSetting <- function(
   task$.__enclos_env__$private$.batchInitialization()
 }
 
-# Expects identical results and warnings from the objective function and from
-# the objective function of 2.2.0.9009, for each parameter value, in this
+# Expects equal results and identical warnings from the objective function and
+# from the objective function of 2.2.0.9009, for each parameter value, in this
 # order, the objective function in the convention of 2.2.0.9009
-# (`asFrozenCost()`). The first evaluation reads the observed data, the later
+# (`asFrozenCost()`). The tolerance absorbs the last-bit differences of sums
+# whose terms are added in another order, which show on platforms without
+# extended precision. The first evaluation reads the observed data, the later
 # ones reuse them.
 expectFrozenObjective <- function(task, values, bootstrapSeed = NULL) {
   objective <- taskObjective(task, bootstrapSeed)
   for (value in values) {
-    testthat::expect_identical(
+    testthat::expect_equal(
       withWarningMessages(asFrozenCost(objective$evaluate(value))),
-      withWarningMessages(frozenObjectiveFunction(task, value, bootstrapSeed))
+      withWarningMessages(frozenObjectiveFunction(task, value, bootstrapSeed)),
+      tolerance = 1e-9
     )
   }
 }
