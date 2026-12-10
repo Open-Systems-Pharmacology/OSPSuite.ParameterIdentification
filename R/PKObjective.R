@@ -130,7 +130,9 @@ PKObjective <- R6::R6Class(
 #'
 #' @return A `modelCost` object with the cost in `modelCost`, its negative
 #'   log-likelihood with one concentrated standard deviation for the relative
-#'   deviations of the PK mappings, and no `residualDetails` rows.
+#'   deviations of the PK mappings, and no `residualDetails` rows. With as
+#'   many parameters as PK mappings the deviations can reach zero, and the
+#'   likelihood then reflects the tolerance of the optimizer, not the fit.
 #' @keywords internal
 #' @noRd
 .pkModelCost <- function(cost, nObservations) {

@@ -472,6 +472,16 @@
 #'   weights. It counts the observations with a positive weight, includes the
 #'   censored contribution, and is infinite when a mapping has no cost.
 #'
+#'   It is the likelihood of the residuals as the cost weights them. The
+#'   standard deviation of a residual is proportional to the inverse of its
+#'   applied weight, so data weights, robust weights and `scaleVar` change it,
+#'   also with error weights. With a robust method the weights depend on the
+#'   residuals, and the values of two fits cannot be compared. The residuals
+#'   are on the scale of the cost, so values with linear and with log scaling
+#'   cannot be compared either. With `blqMethod = "m3"` a BLQ observation
+#'   contributes its residual and its censored contribution, as in the model
+#'   cost and with the scale of the model cost.
+#'
 #' @param costTerms A list of results of `.costKernel()`, one per output
 #'   mapping.
 #' @param residualWeightingMethod One of `residualWeightingOptions`, which

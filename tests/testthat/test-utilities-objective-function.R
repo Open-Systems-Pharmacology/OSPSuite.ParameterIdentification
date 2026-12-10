@@ -451,6 +451,38 @@ test_that("negLogLikelihood takes the measured standard deviations with error we
   )
 })
 
+test_that("negLogLikelihood follows scaleVar only with error weights", {
+  # Without error weights the scale factor 1 / 3 moves into the concentrated
+  # sigma. With error weights it multiplies the measured standard deviations,
+  # as in the cost.
+  cost <- .combineCostTerms(list(likelihoodTerms(scaleVar = TRUE)), "none")
+  expect_equal(
+    cost$negLogLikelihood,
+    concentratedNegLogLikelihood(likelihoodResiduals)
+  )
+  expect_equal(cost$costVariables$sumLogSigma, 3 * log(3))
+
+  standardDeviations <- c(0.5, 1, 2)
+  cost <- .combineCostTerms(
+    list(likelihoodTerms(
+      scaleVar = TRUE,
+      residualWeightingMethod = "error",
+      yErrorValues = standardDeviations,
+      yErrorType = rep("ArithmeticStdDev", 3)
+    )),
+    "error"
+  )
+  expect_equal(
+    cost$negLogLikelihood,
+    -sum(stats::dnorm(
+      likelihoodResiduals,
+      0,
+      3 * standardDeviations,
+      log = TRUE
+    ))
+  )
+})
+
 test_that("negLogLikelihood leaves out observations with a weight of zero", {
   cost <- .combineCostTerms(
     list(likelihoodTerms(userWeights = c(1, 0, 1))),
@@ -1678,6 +1710,25 @@ test_that("objective function equals 2.2.0.9009 for several data sets", {
   )
 })
 
+test_that("evaluate() takes the measured standard deviations with error weights", {
+  task <- severalDataSetsTask(lloq = FALSE)
+  applyCostSetting(task, options = list(residualWeightingMethod = "error"))
+  # The data sets without error values warn and get unit weights
+  cost <- withWarningMessages(
+    taskObjective(task)$evaluate(lipophilicityValues[[1]])
+  )$value
+  details <- cost$residualDetails
+  expect_equal(
+    cost$negLogLikelihood,
+    -sum(stats::dnorm(
+      details$rawResiduals,
+      0,
+      1 / details$totalWeights,
+      log = TRUE
+    ))
+  )
+})
+
 test_that("objective function for several data sets with LLOQs gives the recorded costs", {
   task <- severalDataSetsTask()
   # Whether the LLOQ and geometric SDs follow the y transformations depends on
@@ -1847,13 +1898,15 @@ test_that(".combineCostTerms equals the sum of the costs of 2.2.0.9009", {
     )
   }
   terms <- list(kernelTerms(1L), .errorCostTerms(index = 2L), kernelTerms(3L))
-  costs <- lapply(terms, function(t) .combineCostTerms(list(t), "none"))
+  costs <- lapply(terms, function(t) {
+    t$nPositiveWeights <- NULL
+    do.call(.newModelCost, c(t, negLogLikelihood = NA_real_))
+  })
 
   expect_identical(
     withoutLikelihood(.combineCostTerms(terms, "none")),
     withoutLikelihood(Reduce(frozenSummarizeCostLists, costs))
   )
-  expect_identical(.createErrorCostStructure(index = 2L), costs[[2]])
   expect_identical(
     asFrozenCost(.createErrorCostStructure(index = 2L)),
     withoutLikelihood(frozenCreateErrorCostStructure(index = 2L))
