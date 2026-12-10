@@ -41,7 +41,7 @@
     # TODO: allow LLOQ values once the handling of values below the LLOQ is
     # final. The mean of replicates and the residual of a subject are not
     # defined for censored values.
-    if (observed$hasLloq) {
+    if (any(is.finite(observed$lloq))) {
       stop(messages$errorDataSetStructureLloq(structure, path))
     }
     # A weight of 0 removes the residual but not the data set, which would

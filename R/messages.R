@@ -289,13 +289,6 @@ messages$errorNoDataForCost <- function(
   text
 }
 
-messages$errorSimulatedValuesMissing <- function() {
-  paste0(
-    "Simulated values are missing, so the LLOQ of the observed data cannot ",
-    "be applied to them."
-  )
-}
-
 messages$profilesNotSupplied <- function() {
   "Supply the result of the calculateOFVProfiles() method as the argument to the plotOFVProfiles() method."
 }
@@ -528,6 +521,12 @@ messages$errorUnnamedOptions <- function(fieldName) {
 messages$errorM3ObjectiveFunctionType <- function() {
   ospsuite.utils::cliFormat(
     "{.val m3} is no longer an {.arg objectiveFunctionType}. Set {.code blqMethod = \"m3\"} instead."
+  )
+}
+
+messages$errorBlqRemoveEmptiesMapping <- function(quantityPath, blqRemove) {
+  ospsuite.utils::cliFormat(
+    "{.code blqRemove = {.val {blqRemove}}} removes every observed value of the output mapping for {.val {quantityPath}}, because all are below the LLOQ. Choose another {.arg blqRemove}."
   )
 }
 
