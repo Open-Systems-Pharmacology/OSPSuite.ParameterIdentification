@@ -68,8 +68,8 @@ test_that(".negLogLikelihood handles a single observation", {
 })
 
 test_that(".negLogLikelihood returns zero when no observation carries information", {
-  # N = 0 is reachable when every retained row is censored under m3.
-  # Returning 0 keeps modelCost equal to the censored contribution alone.
+  # N = 0 is reached when every observation has a weight of zero. Returning 0
+  # leaves the censored contribution as the whole value.
   expect_equal(
     .negLogLikelihood(
       weightedSSR = 0,
@@ -92,8 +92,8 @@ test_that(".negLogLikelihood returns zero when no observation carries informatio
 
 test_that(".negLogLikelihood stays finite for an exact fit", {
   # weightedSSR = 0 would give N log(0) = -Inf, so the scale is
-  # floored at .Machine$double.eps.
-  floored <- sqrt(.Machine$double.eps)
+  # floored at .Machine$double.xmin.
+  floored <- sqrt(.Machine$double.xmin)
   expected <- log(2 * pi) + 2 * log(floored) + 1
   expect_equal(
     .negLogLikelihood(
@@ -112,6 +112,20 @@ test_that(".negLogLikelihood stays finite for an exact fit", {
       errorModel = "constant"
     )
   ))
+})
+
+test_that(".negLogLikelihood follows the fit for residuals far below one", {
+  # 100 residuals with a root mean square of 1e-9, as for pmol/l data in
+  # µmol/l: c = 1e-9
+  expect_equal(
+    .negLogLikelihood(
+      weightedSSR = 100 * 1e-18,
+      nObservations = 100,
+      sumLogSigma = 0,
+      errorModel = "constant"
+    ),
+    50 * log(2 * pi) + 100 * log(1e-9) + 50
+  )
 })
 
 test_that(".negLogLikelihood rejects an unrecognized error model", {

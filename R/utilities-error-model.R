@@ -21,7 +21,7 @@
 #' Implements the Gaussian negative log-likelihood with the residual standard
 #' deviation written as a known shape times a scale, `sigma_i = c / (s * w_i)`.
 #' Under `constant` the scale is unknown and is concentrated at its
-#' maximum-likelihood value; under `dataError` it is measured, so `c = 1`.
+#' maximum-likelihood value. Under `dataError` it is measured, so `c = 1`.
 #'
 #' @param weightedSSR Aggregated weighted sum of squared residuals.
 #' @param nObservations Aggregated observation count.
@@ -49,12 +49,9 @@
     errorModel,
     "constant" = {
       # An exact fit drives the concentrated scale to zero, where the
-      # log-likelihood is unbounded. Floor it so the objective stays finite.
-      # The floor is an absolute constant in squared data units, so it only
-      # binds at a near-exact fit; with `scaleVar = TRUE` the weighted sum of
-      # squares is divided by `nObservations^2`, so the floor binds roughly
-      # `nObservations^2` times earlier.
-      scaleSquared <- max(weightedSSR / nObservations, .Machine$double.eps)
+      # log-likelihood is unbounded. The smallest positive number keeps the
+      # value finite without binding for small residuals.
+      scaleSquared <- max(weightedSSR / nObservations, .Machine$double.xmin)
       gaussianConstant +
         sumLogSigma +
         nObservations * log(sqrt(scaleSquared)) +
