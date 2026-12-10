@@ -1732,7 +1732,9 @@ test_that(".combineCostTerms keeps the data sets next to mappings without them",
       blqMethod = "none",
       scaling = "lin",
       observedYLinear = observedY,
-      lloqLinear = rep(NA_real_, 3)
+      lloqLinear = rep(NA_real_, 3),
+      lloqHalf = rep(NA_real_, 3),
+      lloqHalfLinear = rep(NA_real_, 3)
     )
   }
   healthy <- kernelTerms(1L, observedY = c(1.4, 2.7, 2.2))
