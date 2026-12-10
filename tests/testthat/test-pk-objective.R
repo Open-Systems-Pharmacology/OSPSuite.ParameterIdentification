@@ -34,7 +34,10 @@ test_that("evaluate() returns the relative squared deviation sum as a modelCost"
   cost <- withPKOutputs(task, objective$evaluate(values))
   expect_s3_class(cost, "modelCost")
   expect_identical(cost$modelCost, ((pkValue - target) / target)^2)
-  expect_identical(cost$minLogProbability, cost$modelCost)
+  expect_identical(
+    cost$negLogLikelihood,
+    .negLogLikelihood(cost$modelCost, 1L, 0, "constant")
+  )
   expect_identical(cost$costVariables$nObservations, 1L)
   expect_identical(nrow(cost$residualDetails), 0L)
   expect_identical(withPKOutputs(task, objective$evaluate(values)), cost)

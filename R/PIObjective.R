@@ -138,7 +138,10 @@ PIObjective <- R6::R6Class(
           quantityPath = mapping$quantity$path
         )
       }
-      .combineCostTerms(costTerms)
+      .combineCostTerms(
+        costTerms,
+        private$.costControls[[1]]$residualWeightingMethod
+      )
     },
 
     # The objective on other data, with the same options and model.

@@ -128,15 +128,19 @@ PKObjective <- R6::R6Class(
 #' @param cost The relative squared deviation sum.
 #' @param nObservations The number of PK mappings.
 #'
-#' @return A `modelCost` object with the cost in `modelCost` and
-#'   `minLogProbability` (the optimizer reads either field) and no
-#'   `residualDetails` rows.
+#' @return A `modelCost` object with the cost in `modelCost`, its negative
+#'   log-likelihood with one concentrated standard deviation for the relative
+#'   deviations of the PK mappings, and no `residualDetails` rows.
 #' @keywords internal
 #' @noRd
 .pkModelCost <- function(cost, nObservations) {
   modelCost <- .newModelCost(
     modelCost = cost,
-    minLogProbability = cost,
+    negLogLikelihood = if (is.finite(cost)) {
+      .negLogLikelihood(cost, nObservations, 0, ErrorModels$constant)
+    } else {
+      Inf
+    },
     nObservations = nObservations,
     weightedSSR = cost
   )

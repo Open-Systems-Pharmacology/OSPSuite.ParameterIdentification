@@ -288,7 +288,7 @@ frozenCalculateCostMetrics <- function(
 
   modelCost <- .newModelCost(
     modelCost = weightedSSR + censoredContribution,
-    minLogProbability = logProbability,
+    negLogLikelihood = logProbability,
     nObservations = length(rawResiduals),
     M3Contribution = censoredContribution,
     rawSSR = sum(rawResiduals^2),
@@ -322,7 +322,7 @@ frozenCalculateCostMetrics <- function(
 frozenCreateErrorCostStructure <- function(index = NA_real_) {
   .newModelCost(
     modelCost = Inf,
-    minLogProbability = Inf,
+    negLogLikelihood = Inf,
     nObservations = 1,
     weightedSSR = Inf,
     rawSSR = Inf,
@@ -370,7 +370,7 @@ frozenApplyLogTransformation <- function(df, base = exp(1)) {
 frozenSummarizeCostLists <- function(list1, list2) {
   mergedList <- list(
     modelCost = list1$modelCost + list2$modelCost,
-    minLogProbability = list1$minLogProbability + list2$minLogProbability,
+    negLogLikelihood = list1$negLogLikelihood + list2$negLogLikelihood,
     costVariables = list1$costVariables + list2$costVariables,
     residualDetails = rbind(list1$residualDetails, list2$residualDetails)
   )
