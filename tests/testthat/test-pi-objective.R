@@ -72,6 +72,21 @@ test_that("the objective of a task uses blqMethod and cv of its configuration", 
   expect_gt(cost$costVariables$M3Contribution, 0)
 })
 
+test_that("evaluate() with m3 gives a mapping without an LLOQ no censored term", {
+  # Both mappings have the same model and data, so each one costs half of
+  # the total when they are alike
+  m3Cost <- function(withLloq) {
+    task <- testTwoSimulationsTask()
+    for (idx in withLloq) {
+      dataSet <- task$outputMappings[[idx]]$observedDataSets[[1]]
+      dataSet$LLOQ <- 2.5
+    }
+    task$configuration$blqMethod <- "m3"
+    taskObjective(task)$evaluate(currStartValues(task))$modelCost
+  }
+  expect_equal(m3Cost(1), (m3Cost(1:2) + m3Cost(integer())) / 2)
+})
+
 test_that("evaluate() names the data set of every residual", {
   task <- testPiTask()
   mapping <- task$outputMappings[[1]]

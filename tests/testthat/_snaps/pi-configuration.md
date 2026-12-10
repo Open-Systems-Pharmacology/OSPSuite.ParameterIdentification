@@ -13,6 +13,16 @@
         * BLQ handling method: lloqHalf
         * Print feedback after each function evaluation: FALSE
 
+# objectiveFunctionOptions rejects invalid scaleVar
+
+    Code
+      piConfiguration$objectiveFunctionOptions$scaleVar <- "yes"
+    Condition
+      Error in `ospsuite.utils::validateIsOption()`:
+      ! Option validation failed:
+      
+      scaleVar : `<caller>()`: argument "x" is of type <character>, but expected <logical>!
+
 # objectiveFunctionType m3 stops with an error naming blqMethod
 
     Code
@@ -82,22 +92,6 @@
       ! Option validation failed:
       
       cv : `<caller>()`: Value(s) out of the allowed range [2.22044604925031e-16, 1].
-
-# blqOptions stops on the removed keys linScaleCV and logScaleSD
-
-    Code
-      piConfiguration$blqOptions <- list(linScaleCV = 0.3)
-    Condition
-      Error:
-      ! Option `linScaleCV` was removed. Set the coefficient of variation of BLQ observations with `blqOptions$cv` instead.
-
----
-
-    Code
-      piConfiguration$blqOptions <- list(linScaleCV = 0.3, logScaleSD = 0.1)
-    Condition
-      Error:
-      ! Options `linScaleCV` and `logScaleSD` were removed. Set the coefficient of variation of BLQ observations with `blqOptions$cv` instead.
 
 # objectiveFunctionOptions stops on the removed keys linScaleCV and logScaleSD
 
