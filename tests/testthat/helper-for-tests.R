@@ -209,7 +209,8 @@ transformedLloqMapping <- function(
   yFactors = yOffsets * 0 + 1,
   lloq = 2,
   yUnit = "µmol/l",
-  yValues = c(10, 5, 1)
+  yValues = c(10, 5, 1),
+  yErrorValues = NULL
 ) {
   mapping <- PIOutputMapping$new(quantity = testQuantity())
   lloq <- rep_len(lloq, length(yOffsets))
@@ -218,7 +219,15 @@ transformedLloqMapping <- function(
     dataSet$yDimension <- ospsuite::ospDimensions$`Concentration (molar)`
     dataSet$yUnit <- yUnit
     values <- if (is.list(yValues)) yValues[[idx]] else yValues
-    dataSet$setValues(xValues = c(60, 120, 180), yValues = values)
+    dataSet$setValues(
+      xValues = c(60, 120, 180),
+      yValues = values,
+      yErrorValues = yErrorValues
+    )
+    if (!is.null(yErrorValues)) {
+      dataSet$yErrorType <- ospsuite::DataErrorType$ArithmeticStdDev
+      dataSet$yErrorUnit <- yUnit
+    }
     if (!is.na(lloq[[idx]])) {
       dataSet$LLOQ <- lloq[[idx]]
     }

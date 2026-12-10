@@ -282,12 +282,17 @@ test_that("BLQ substitution under log scaling gives error weights of the linear 
 test_that("lloqHalf substitutes the midpoint of the BLQ interval of data with a y offset", {
   # Transformed values 12 / 7 / 3 with an LLOQ of 3.5, so the BLQ interval is
   # [2, 3.5) with the midpoint 2.75, which is neither the stored BLQ value 3
-  # nor half the LLOQ
+  # nor half the LLOQ. The error weights follow the linear midpoint.
   observed <- .prepareObservedData(
-    transformedLloqMapping(yOffsets = c(up = 2), lloq = 1.5)
+    transformedLloqMapping(
+      yOffsets = c(up = 2),
+      lloq = 1.5,
+      yErrorValues = c(0.5, 0.5, 0.5)
+    )
   )
   costControl <- PIConfiguration$new()$objectiveFunctionOptions
   costControl$blqMethod <- "lloqHalf"
+  costControl$residualWeightingMethod <- "error"
   costControl$cv <- 0.2
   for (scaling in c("lin", "log")) {
     costControl$scaling <- scaling
@@ -301,6 +306,12 @@ test_that("lloqHalf substitutes the midpoint of the BLQ interval of data with a 
     expected <- if (scaling == "log") log(c(12, 7, 2.75)) else c(12, 7, 2.75)
     expect_equal(terms$yObserved, expected, label = scaling)
     expect_equal(terms$rawResiduals, c(0, 0, 0), label = scaling)
+    expectedWeight <- if (scaling == "log") {
+      1 / sqrt(log(1 + (0.5 / 2.75)^2))
+    } else {
+      1 / 0.5
+    }
+    expect_equal(terms$errorWeights[[3]], expectedWeight, label = scaling)
   }
 })
 
