@@ -13,6 +13,7 @@
 - `PIOutputMapping$setDataWeights()` stops for weights that are `NA`, infinite or negative and for a data set named twice.
 - Costs change for data with an LLOQ, because `PIConfiguration$blqMethod` now substitutes BLQ values on the observed side only, and `"none"`, `"lloq"` and `"lloqHalf"` are distinct. Simulated values below the LLOQ are no longer set to half the LLOQ (#250).
 - `ospsuite` 13.0.1.9006 or later is required (#242).
+- `minLogProbability` in the cost details is renamed `negLogLikelihood`. It is now the negative log-likelihood of the fit, which includes the M3 contribution and stays finite for observations with a weight of zero (#378).
 
 ## Major changes
 
