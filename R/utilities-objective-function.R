@@ -369,7 +369,7 @@
 
   # Applying M3 method for censored error calculation
   censoredContribution <- 0
-  if (costControl$blqMethod == "m3" && observed$hasLloq) {
+  if (costControl$blqMethod == "m3" && any(is.finite(observed$lloq))) {
     censoredContribution <- .calculateCensoredContribution(
       observed = data.frame(
         xValues = observedX,
