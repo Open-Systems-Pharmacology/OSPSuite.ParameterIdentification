@@ -277,6 +277,19 @@ test_that("log scaling stops when blqRemove removes the BLQ values", {
   )
 })
 
+test_that("log scaling checks a data set that blqRemove removes completely", {
+  # All values of "removed" are BLQ, so blqRemove = "always" drops the data
+  # set, whose LLOQ 0.5 has the midpoint -0.5
+  mapping <- transformedLloqMapping(
+    c(removed = -1.5, quantified = 0),
+    yValues = list(c(1, 1, 1), c(10, 5, 4))
+  )
+  expect_snapshot(
+    lloqObjective(mapping, "lloqHalf", blqRemove = "always"),
+    error = TRUE
+  )
+})
+
 test_that("linear scaling accepts an LLOQ that is not positive", {
   mapping <- transformedLloqMapping(c(below = -3))
   for (blqMethod in c("none", "lloq", "lloqHalf", "m3")) {
