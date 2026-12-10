@@ -72,6 +72,21 @@ test_that("the objective of a task uses blqMethod and cv of its configuration", 
   expect_gt(cost$costVariables$M3Contribution, 0)
 })
 
+test_that("evaluate() with m3 gives a mapping without an LLOQ no censored term", {
+  # Both mappings have the same model and data, so each one costs half of
+  # the total when they are alike
+  m3Cost <- function(withLloq) {
+    task <- testTwoSimulationsTask()
+    for (idx in withLloq) {
+      dataSet <- task$outputMappings[[idx]]$observedDataSets[[1]]
+      dataSet$LLOQ <- 2.5
+    }
+    task$configuration$blqMethod <- "m3"
+    taskObjective(task)$evaluate(currStartValues(task))$modelCost
+  }
+  expect_equal(m3Cost(1), (m3Cost(1:2) + m3Cost(integer())) / 2)
+})
+
 test_that("evaluate() names the data set of every residual", {
   task <- testPiTask()
   mapping <- task$outputMappings[[1]]
@@ -256,6 +271,19 @@ test_that("log scaling stops for a data set without BLQ values", {
 test_that("log scaling stops when blqRemove removes the BLQ values", {
   # Values 8.5 / 3.5 / -0.5 with an LLOQ of 0.5 and the midpoint -0.5
   mapping <- transformedLloqMapping(c(shifted = -1.5))
+  expect_snapshot(
+    lloqObjective(mapping, "lloqHalf", blqRemove = "always"),
+    error = TRUE
+  )
+})
+
+test_that("log scaling checks a data set that blqRemove removes completely", {
+  # All values of "removed" are BLQ, so blqRemove = "always" drops the data
+  # set, whose LLOQ 0.5 has the midpoint -0.5
+  mapping <- transformedLloqMapping(
+    c(removed = -1.5, quantified = 0),
+    yValues = list(c(1, 1, 1), c(10, 5, 4))
+  )
   expect_snapshot(
     lloqObjective(mapping, "lloqHalf", blqRemove = "always"),
     error = TRUE

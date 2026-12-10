@@ -200,14 +200,17 @@ aggregatedStudiesMapping <- function() {
   mapping
 }
 
-# One data set per element of `yOffsets`, each with the raw values 10 / 5 / 1
-# and an LLOQ of 2 in `yUnit`, where 1 is a BLQ value stored as half the LLOQ.
-# An `lloq` of `NA` gives a data set without an LLOQ.
+# One data set per element of `yOffsets`, each with the raw values `yValues`
+# (default 10 / 5 / 1) and an LLOQ of 2 in `yUnit`, where 1 is a BLQ value
+# stored as half the LLOQ. An `lloq` of `NA` gives a data set without an LLOQ.
+# `yValues` is one vector for all data sets or a list with one per data set.
 transformedLloqMapping <- function(
   yOffsets,
   yFactors = yOffsets * 0 + 1,
   lloq = 2,
-  yUnit = "µmol/l"
+  yUnit = "µmol/l",
+  yValues = c(10, 5, 1),
+  yErrorValues = NULL
 ) {
   mapping <- PIOutputMapping$new(quantity = testQuantity())
   lloq <- rep_len(lloq, length(yOffsets))
@@ -215,7 +218,16 @@ transformedLloqMapping <- function(
     dataSet <- ospsuite::DataSet$new(name = names(yOffsets)[[idx]])
     dataSet$yDimension <- ospsuite::ospDimensions$`Concentration (molar)`
     dataSet$yUnit <- yUnit
-    dataSet$setValues(xValues = c(60, 120, 180), yValues = c(10, 5, 1))
+    values <- if (is.list(yValues)) yValues[[idx]] else yValues
+    dataSet$setValues(
+      xValues = c(60, 120, 180),
+      yValues = values,
+      yErrorValues = yErrorValues
+    )
+    if (!is.null(yErrorValues)) {
+      dataSet$yErrorType <- ospsuite::DataErrorType$ArithmeticStdDev
+      dataSet$yErrorUnit <- yUnit
+    }
     if (!is.na(lloq[[idx]])) {
       dataSet$LLOQ <- lloq[[idx]]
     }

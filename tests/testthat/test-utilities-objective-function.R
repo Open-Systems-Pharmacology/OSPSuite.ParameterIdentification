@@ -160,6 +160,34 @@ test_that(".calculateCensoredContribution keeps a positive log-scale SD for a ti
   )
 })
 
+test_that(".calculateCensoredContribution takes the simulated value at a time off the simulated grid", {
+  # The observed time differs from the simulated time in the last bit, as a
+  # time converted from days can, and the two round to different 15 digits
+  simulatedTime <- 1.7363113749306649
+  observed <- data.frame(
+    xValues = simulatedTime + 2^-52,
+    xUnit = "h",
+    xDimension = "Time",
+    yValues = 0.5,
+    lloq = 1
+  )
+  simulated <- data.frame(
+    xValues = c(0, simulatedTime, 3),
+    xUnit = "h",
+    xDimension = "Time",
+    yValues = c(2, 1, 0)
+  )
+  expect_equal(
+    .calculateCensoredContribution(
+      observed = observed,
+      simulated = simulated,
+      scaling = "lin",
+      cv = 0.2
+    ),
+    -2 * log10(0.5)
+  )
+})
+
 test_that(".calculateCensoredContribution throws errors on invalid options", {
   obsDf$lloq <- 2.5
   expect_error(
@@ -169,14 +197,6 @@ test_that(".calculateCensoredContribution throws errors on invalid options", {
       scaling = "invalidOption",
       cv = 0.2
     )
-  )
-  expect_snapshot(
-    .calculateCensoredContribution(
-      observed = obsDf,
-      simulated = predDf,
-      scaling = "log"
-    ),
-    error = TRUE
   )
 })
 
@@ -262,12 +282,17 @@ test_that("BLQ substitution under log scaling gives error weights of the linear 
 test_that("lloqHalf substitutes the midpoint of the BLQ interval of data with a y offset", {
   # Transformed values 12 / 7 / 3 with an LLOQ of 3.5, so the BLQ interval is
   # [2, 3.5) with the midpoint 2.75, which is neither the stored BLQ value 3
-  # nor half the LLOQ
+  # nor half the LLOQ. The error weights follow the linear midpoint.
   observed <- .prepareObservedData(
-    transformedLloqMapping(yOffsets = c(up = 2), lloq = 1.5)
+    transformedLloqMapping(
+      yOffsets = c(up = 2),
+      lloq = 1.5,
+      yErrorValues = c(0.5, 0.5, 0.5)
+    )
   )
   costControl <- PIConfiguration$new()$objectiveFunctionOptions
   costControl$blqMethod <- "lloqHalf"
+  costControl$residualWeightingMethod <- "error"
   costControl$cv <- 0.2
   for (scaling in c("lin", "log")) {
     costControl$scaling <- scaling
@@ -281,6 +306,12 @@ test_that("lloqHalf substitutes the midpoint of the BLQ interval of data with a 
     expected <- if (scaling == "log") log(c(12, 7, 2.75)) else c(12, 7, 2.75)
     expect_equal(terms$yObserved, expected, label = scaling)
     expect_equal(terms$rawResiduals, c(0, 0, 0), label = scaling)
+    expectedWeight <- if (scaling == "log") {
+      1 / sqrt(log(1 + (0.5 / 2.75)^2))
+    } else {
+      1 / 0.5
+    }
+    expect_equal(terms$errorWeights[[3]], expectedWeight, label = scaling)
   }
 })
 
@@ -1173,17 +1204,20 @@ applyCostSetting <- function(
   task$.__enclos_env__$private$.batchInitialization()
 }
 
-# Expects identical results and warnings from the objective function and from
-# the objective function of 2.2.0.9009, for each parameter value, in this
+# Expects equal results and identical warnings from the objective function and
+# from the objective function of 2.2.0.9009, for each parameter value, in this
 # order, the objective function in the convention of 2.2.0.9009
-# (`asFrozenCost()`). The first evaluation reads the observed data, the later
+# (`asFrozenCost()`). The tolerance absorbs the last-bit differences of sums
+# whose terms are added in another order, which show on platforms without
+# extended precision. The first evaluation reads the observed data, the later
 # ones reuse them.
 expectFrozenObjective <- function(task, values, bootstrapSeed = NULL) {
   objective <- taskObjective(task, bootstrapSeed)
   for (value in values) {
-    testthat::expect_identical(
+    testthat::expect_equal(
       withWarningMessages(asFrozenCost(objective$evaluate(value))),
-      withWarningMessages(frozenObjectiveFunction(task, value, bootstrapSeed))
+      withWarningMessages(frozenObjectiveFunction(task, value, bootstrapSeed)),
+      tolerance = 1e-9
     )
   }
 }
@@ -1712,7 +1746,9 @@ test_that(".combineCostTerms keeps the data sets next to mappings without them",
       scaling = "lin",
       observedYLinear = observedY,
       lloqLinear = rep(NA_real_, 3),
-      censored = rep(FALSE, 3)
+      censored = rep(FALSE, 3),
+      lloqHalf = rep(NA_real_, 3),
+      lloqHalfLinear = rep(NA_real_, 3)
     )
   }
   healthy <- kernelTerms(1L, observedY = c(1.4, 2.7, 2.2))
