@@ -524,6 +524,12 @@ messages$errorM3ObjectiveFunctionType <- function() {
   )
 }
 
+messages$errorUnknownErrorModelSource <- function(residualWeightingMethod) {
+  ospsuite.utils::cliFormat(
+    "No error model is defined for {.code residualWeightingMethod = {.val {residualWeightingMethod}}}."
+  )
+}
+
 messages$errorMissingCensoredCV <- function() {
   ospsuite.utils::cliFormat(
     "The M3 contribution needs the coefficient of variation {.arg cv} of BLQ observations."
