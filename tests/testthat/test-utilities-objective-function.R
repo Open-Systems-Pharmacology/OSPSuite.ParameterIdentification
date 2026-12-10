@@ -232,6 +232,14 @@ test_that("blqMethod substitutes only the observed BLQ values", {
   }
 })
 
+test_that("lloqHalf on log values substitutes the log of half the LLOQ", {
+  logDf <- blqDf()
+  logDf$yValues <- log(logDf$yValues)
+  logDf$lloq <- log(logDf$lloq)
+  cost <- .calculateCostMetrics(logDf, blqMethod = "lloqHalf", scaling = "log")
+  expect_equal(cost$residualDetails$yObserved, log(c(5, 0.5, 4)))
+})
+
 test_that("BLQ substitution under log scaling gives error weights of the linear substituted value", {
   dataSet <- ospsuite::DataSet$new(name = "logError")
   dataSet$xUnit <- ospsuite::ospUnits$Time$min
@@ -268,6 +276,42 @@ test_that("BLQ substitution under log scaling gives error weights of the linear 
       terms$errorWeights[[3]],
       1 / sqrt(log(1 + (2 / case$substitute)^2))
     )
+  }
+})
+
+test_that("lloqHalf substitutes the midpoint of the BLQ interval of data with a y offset", {
+  # Transformed values 12 / 7 / 3 with an LLOQ of 3.5, so the BLQ interval is
+  # [2, 3.5) with the midpoint 2.75, which is neither the stored BLQ value 3
+  # nor half the LLOQ. The error weights follow the linear midpoint.
+  observed <- .prepareObservedData(
+    transformedLloqMapping(
+      yOffsets = c(up = 2),
+      lloq = 1.5,
+      yErrorValues = c(0.5, 0.5, 0.5)
+    )
+  )
+  costControl <- PIConfiguration$new()$objectiveFunctionOptions
+  costControl$blqMethod <- "lloqHalf"
+  costControl$residualWeightingMethod <- "error"
+  costControl$cv <- 0.2
+  for (scaling in c("lin", "log")) {
+    costControl$scaling <- scaling
+    terms <- .mappingCostTerms(
+      simulated = list(xValues = observed$xValues, yValues = c(12, 7, 2.75)),
+      observed = observed,
+      dataWeights = NULL,
+      costControl = costControl,
+      index = 1L
+    )
+    expected <- if (scaling == "log") log(c(12, 7, 2.75)) else c(12, 7, 2.75)
+    expect_equal(terms$yObserved, expected, label = scaling)
+    expect_equal(terms$rawResiduals, c(0, 0, 0), label = scaling)
+    expectedWeight <- if (scaling == "log") {
+      1 / sqrt(log(1 + (0.5 / 2.75)^2))
+    } else {
+      1 / 0.5
+    }
+    expect_equal(terms$errorWeights[[3]], expectedWeight, label = scaling)
   }
 })
 
@@ -381,6 +425,8 @@ test_that("a mapping whose cost cannot be computed adds no observations to the c
     scaling = "lin",
     observedYLinear = c(1.4, 2.7, 2.2),
     lloqLinear = rep(NA_real_, 3),
+    lloqHalf = rep(NA_real_, 3),
+    lloqHalfLinear = rep(NA_real_, 3),
     index = 1L
   )
   combined <- .combineCostTerms(
@@ -1015,6 +1061,67 @@ test_that("observed data equal the observed rows of a full evaluation", {
   expect_identical(observed$logLloq, logged$lloq[isObserved])
 })
 
+test_that(".prepareObservedData() gives the midpoint of the transformed BLQ interval", {
+  mapping <- transformedLloqMapping(
+    yOffsets = c(
+      none = 0,
+      up = 2,
+      toZero = -2,
+      below = -3,
+      both = 2,
+      flipped = 0
+    ),
+    yFactors = c(
+      none = 1,
+      up = 1,
+      toZero = 1,
+      below = 1,
+      both = 2,
+      flipped = -2
+    )
+  )
+  # ospsuite warns about the LLOQs that are not positive
+  observed <- suppressWarnings(.prepareObservedData(mapping))
+  expected <- list(
+    none = c(lloq = 2, lloqHalf = 1),
+    up = c(lloq = 4, lloqHalf = 3),
+    toZero = c(lloq = 0, lloqHalf = -1),
+    below = c(lloq = -1, lloqHalf = -2),
+    both = c(lloq = 8, lloqHalf = 6),
+    flipped = c(lloq = NA_real_, lloqHalf = NA_real_)
+  )
+  for (dataSet in names(expected)) {
+    rows <- observed$name == dataSet
+    expect_equal(observed$lloq[rows], rep(expected[[dataSet]][["lloq"]], 3))
+    expect_equal(
+      observed$lloqHalf[rows],
+      rep(expected[[dataSet]][["lloqHalf"]], 3),
+      label = dataSet
+    )
+  }
+  positive <- observed$name %in% c("none", "up", "both")
+  expect_equal(observed$logLloqHalf[positive], log(observed$lloqHalf[positive]))
+})
+
+test_that(".prepareObservedData() converts the midpoint to base units", {
+  mapping <- transformedLloqMapping(yOffsets = c(up = 2), yUnit = "mmol/l")
+  observed <- .prepareObservedData(mapping)
+  # LLOQ 4 mmol/l, BLQ interval [2, 4) mmol/l
+  expect_equal(observed$lloqHalf, rep(3000, 3))
+})
+
+test_that("a data set without an LLOQ has no midpoint", {
+  mapping <- transformedLloqMapping(
+    yOffsets = c(withLloq = 2, withoutLloq = 2),
+    lloq = c(2, NA)
+  )
+  observed <- .prepareObservedData(mapping)
+  withLloq <- observed$name == "withLloq"
+  expect_equal(observed$lloqHalf[withLloq], rep(3, 3))
+  expect_identical(observed$lloqHalf[!withLloq], rep(NA_real_, 3))
+  expect_identical(observed$logLloqHalf[!withLloq], rep(NA_real_, 3))
+})
+
 test_that("observed data apply the transformations of each data set to its rows", {
   mapping <- testPiTask()$outputMappings[[1]]
   mapping$addObservedDataSets(syntheticObservedData()[[1]])
@@ -1597,6 +1704,8 @@ test_that(".combineCostTerms equals the sum of the costs of 2.2.0.9009", {
       scaling = "lin",
       observedYLinear = c(1.4, 2.7, 2.2),
       lloqLinear = rep(NA_real_, 3),
+      lloqHalf = rep(NA_real_, 3),
+      lloqHalfLinear = rep(NA_real_, 3),
       index = index
     )
   }
@@ -1634,7 +1743,9 @@ test_that(".combineCostTerms keeps the data sets next to mappings without them",
       blqMethod = "none",
       scaling = "lin",
       observedYLinear = observedY,
-      lloqLinear = rep(NA_real_, 3)
+      lloqLinear = rep(NA_real_, 3),
+      lloqHalf = rep(NA_real_, 3),
+      lloqHalfLinear = rep(NA_real_, 3)
     )
   }
   healthy <- kernelTerms(1L, observedY = c(1.4, 2.7, 2.2))
@@ -1913,6 +2024,8 @@ logScaleErrorTerms <- function(
     lloq = rep(NA_real_, 3),
     logYValues = log(yValues),
     logLloq = rep(NA_real_, 3),
+    lloqHalf = rep(NA_real_, 3),
+    logLloqHalf = rep(NA_real_, 3),
     logEpsilon = 1e-20,
     xUnit = ospsuite::ospUnits$Time$min
   )

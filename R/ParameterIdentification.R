@@ -325,6 +325,10 @@ ParameterIdentification <- R6::R6Class(
       lower <- sapply(private$.piParameters, `[[`, "minValue")
       upper <- sapply(private$.piParameters, `[[`, "maxValue")
 
+      # The objective reads the observed data, whose errors come before a
+      # simulation
+      objective <- private$.objectiveFor()
+
       # After `run()`, the estimate was evaluated by the optimizer, and a stop
       # would discard the finished fit
       if (!fromRun) {
@@ -347,8 +351,6 @@ ParameterIdentification <- R6::R6Class(
       )
 
       optimizer <- Optimizer$new(configuration = private$.configuration)
-
-      objective <- private$.objectiveFor()
 
       ciResult <- optimizer$estimateCI(
         par = currValues,

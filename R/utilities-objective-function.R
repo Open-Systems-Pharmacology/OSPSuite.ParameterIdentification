@@ -129,6 +129,9 @@
     )
   }
 
+  # The data frame carries no data transformations, so the BLQ interval
+  # starts at zero
+  lloq <- observedData$lloq %||% rep(NA_real_, nrow(observedData))
   costTerms <- .costKernel(
     simulatedX = simulatedData[["xValues"]],
     simulatedY = simulatedData[["yValues"]],
@@ -142,11 +145,13 @@
     scaleVar = scaleVar,
     censoredContribution = censoredContribution,
     index = index,
-    lloq = observedData$lloq %||% rep(NA_real_, nrow(observedData)),
+    lloq = lloq,
     blqMethod = blqMethod,
     scaling = scaling,
     observedYLinear = observedData[["yValues"]],
-    lloqLinear = observedData$lloq %||% rep(NA_real_, nrow(observedData))
+    lloqLinear = lloq,
+    lloqHalf = if (scaling == "log") lloq - log(2) else lloq / 2,
+    lloqHalfLinear = lloq / 2
   )
 
   .combineCostTerms(list(costTerms))
@@ -177,6 +182,9 @@
 #' @param observedYLinear,lloqLinear Observed values and LLOQ on the linear
 #'   scale, for the error weights. The same as `observedY` and `lloq` for
 #'   `scaling = "lin"`.
+#' @param lloqHalf,lloqHalfLinear Midpoint of the BLQ interval of the
+#'   observations on the scale of `observedY` and on the linear scale, `NA`
+#'   for none.
 #'
 #' @return A list of the arguments of `.newModelCost()`. When the model cost
 #'   is `NA`, a warning and the terms of `.createErrorCostStructure()`.
@@ -199,7 +207,9 @@
   blqMethod,
   scaling,
   observedYLinear,
-  lloqLinear
+  lloqLinear,
+  lloqHalf,
+  lloqHalfLinear
 ) {
   # Interpolating simulated Y values based on observed X values if applicable
   if (length(unique(simulatedX)) > 1) {
@@ -216,10 +226,10 @@
   observedYLinear <- .applyBlqSubstitution(
     observedYLinear,
     lloqLinear,
-    blqMethod,
-    "lin"
+    lloqHalfLinear,
+    blqMethod
   )
-  observedY <- .applyBlqSubstitution(observedY, lloq, blqMethod, scaling)
+  observedY <- .applyBlqSubstitution(observedY, lloq, lloqHalf, blqMethod)
 
   # Calculate raw residuals
   rawResiduals <- simulatedYApprox - observedY
@@ -334,9 +344,11 @@
     )
     observedY <- observed$logYValues
     lloq <- observed$logLloq
+    lloqHalf <- observed$logLloqHalf
   } else {
     observedY <- observed$yValues
     lloq <- observed$lloq
+    lloqHalf <- observed$lloqHalf
   }
 
   # Data weights by data set, NA where the output mapping has none
@@ -406,7 +418,9 @@
     blqMethod = costControl$blqMethod,
     scaling = costControl$scaling,
     observedYLinear = observed$yValues[keepObserved],
-    lloqLinear = observed$lloq[keepObserved]
+    lloqLinear = observed$lloq[keepObserved],
+    lloqHalf = lloqHalf[keepObserved],
+    lloqHalfLinear = observed$lloqHalf[keepObserved]
   )
   # The error cost terms have one row of `NA` values and no data set
   if (is.finite(costTerms$modelCost)) {
@@ -557,8 +571,10 @@
 #' @return A list with one entry per observation in `name` (the data set),
 #'   `dataSetIndex` (the position of the observation in its data set, for the
 #'   data weights), `xValues`, `xDimension`, `yValues`, `yErrorValues`,
-#'   `yErrorType` and `lloq`, the log-transformed `logYValues` and `logLloq`,
-#'   and `logEpsilon` and `xUnit`, the unit of the x values.
+#'   `yErrorType`, `lloq` and `lloqHalf` (the midpoint of the BLQ interval,
+#'   which is half the LLOQ without a y offset), the log-transformed
+#'   `logYValues`, `logLloq` and `logLloqHalf`, and `logEpsilon` and `xUnit`,
+#'   the unit of the x values.
 #' @keywords internal
 #' @noRd
 .prepareObservedData <- function(outputMapping) {
@@ -567,11 +583,21 @@
   yDimension <- outputMapping$quantity$dimension
   xUnit <- ospsuite::getBaseUnit("Time")
   yUnit <- ospsuite::getBaseUnit(yDimension)
-  rows <- ospsuite:::.unitConverter(
-    dataCombined$toDataFrame(),
+  transformed <- dataCombined$toDataFrame()
+  rows <- ospsuite:::.unitConverter(transformed, xUnit = xUnit, yUnit = yUnit)
+
+  # The BLQ interval starts at the transformed zero, which is in the unit of
+  # the data set, so its midpoint is converted like the LLOQ
+  transformations <- dataCombined$dataTransformations
+  dataSet <- match(transformed$name, transformations$name)
+  transformedZero <- transformations$yOffsets[dataSet] *
+    transformations$yScaleFactors[dataSet]
+  transformed$lloq <- (transformedZero + transformed$lloq) / 2
+  lloqHalf <- ospsuite:::.unitConverter(
+    transformed,
     xUnit = xUnit,
     yUnit = yUnit
-  )
+  )$lloq
 
   lloq <- rows$lloq
   name <- as.character(rows$name)
@@ -593,6 +619,12 @@
     ),
     logLloq = ospsuite.utils::logSafe(
       lloq,
+      epsilon = logEpsilon,
+      base = exp(1)
+    ),
+    lloqHalf = lloqHalf,
+    logLloqHalf = ospsuite.utils::logSafe(
+      lloqHalf,
       epsilon = logEpsilon,
       base = exp(1)
     ),

@@ -223,3 +223,86 @@ test_that("withData() gives an objective on the new data and leaves the original
   expect_false(identical(resampled$evaluate(currVals), cost))
   expect_identical(objective$evaluate(currVals), cost)
 })
+
+# LLOQ of transformed data with log scaling
+
+# ospsuite warns about the LLOQs that are not positive
+lloqObjective <- function(
+  mapping,
+  blqMethod,
+  scaling = "log",
+  blqRemove = "none"
+) {
+  task <- testPiTask()
+  priv <- task$.__enclos_env__$private
+  priv$.batchInitialization()
+  mapping$scaling <- scaling
+  suppressWarnings(PIObjective$new(
+    priv$.model,
+    PIObservations$new(list(mapping), blqRemove),
+    task$configuration$objectiveFunctionOptions,
+    blqMethod,
+    BLQOptions
+  ))
+}
+
+test_that("log scaling stops for an LLOQ that is not positive, for every blqMethod", {
+  # LLOQ 2 with y offsets of -2 and -3 gives LLOQs of 0 and -1
+  mapping <- transformedLloqMapping(c(toZero = -2, below = -3, unchanged = 0))
+  expect_snapshot(lloqObjective(mapping, "none"), error = TRUE)
+  expect_snapshot(lloqObjective(mapping, "lloqHalf"), error = TRUE)
+})
+
+test_that("lloqHalf with log scaling stops for a midpoint that is not positive", {
+  # LLOQ 0.5 and BLQ interval [-1.5, 0.5) with the midpoint -0.5
+  mapping <- transformedLloqMapping(c(shifted = -1.5))
+  expect_snapshot(lloqObjective(mapping, "lloqHalf"), error = TRUE)
+  expect_no_error(lloqObjective(mapping, "lloq"))
+})
+
+# The rule holds per data set, so that a bootstrap replicate, whose redrawn
+# means can gain a BLQ value, gets the same answer as the fit
+test_that("log scaling stops for a data set without BLQ values", {
+  # Values 9 / 4 / 0 with an LLOQ of -0.5
+  quantified <- transformedLloqMapping(c(quantified = -1), lloq = 0.5)
+  expect_snapshot(lloqObjective(quantified, "lloq"), error = TRUE)
+})
+
+test_that("log scaling stops when blqRemove removes the BLQ values", {
+  # Values 8.5 / 3.5 / -0.5 with an LLOQ of 0.5 and the midpoint -0.5
+  mapping <- transformedLloqMapping(c(shifted = -1.5))
+  expect_snapshot(
+    lloqObjective(mapping, "lloqHalf", blqRemove = "always"),
+    error = TRUE
+  )
+})
+
+test_that("log scaling checks a data set that blqRemove removes completely", {
+  # All values of "removed" are BLQ, so blqRemove = "always" drops the data
+  # set, whose LLOQ 0.5 has the midpoint -0.5
+  mapping <- transformedLloqMapping(
+    c(removed = -1.5, quantified = 0),
+    yValues = list(c(1, 1, 1), c(10, 5, 4))
+  )
+  expect_snapshot(
+    lloqObjective(mapping, "lloqHalf", blqRemove = "always"),
+    error = TRUE
+  )
+})
+
+test_that("linear scaling accepts an LLOQ that is not positive", {
+  mapping <- transformedLloqMapping(c(below = -3))
+  for (blqMethod in c("none", "lloq", "lloqHalf", "m3")) {
+    expect_no_error(lloqObjective(mapping, blqMethod, scaling = "lin"))
+  }
+})
+
+test_that("log scaling accepts data sets without an LLOQ", {
+  mixed <- transformedLloqMapping(
+    c(withLloq = 0, withoutLloq = 0),
+    lloq = c(2, NA)
+  )
+  expect_no_error(lloqObjective(mixed, "lloqHalf"))
+  none <- transformedLloqMapping(c(withoutLloq = 0), lloq = NA)
+  expect_no_error(lloqObjective(none, "lloqHalf"))
+})

@@ -51,29 +51,32 @@
 
 #' Substitute BLQ observed values by `blqMethod`
 #'
-#' Replaces the BLQ observed values with the LLOQ (`lloq`) or half the LLOQ
-#' (`lloqHalf`). The simulated values are never changed. `none` and `m3`
-#' return the values unchanged, `m3` is scored by the censored contribution.
+#' Replaces the BLQ observed values with the LLOQ (`lloq`) or the midpoint of
+#' the BLQ interval (`lloqHalf`). The simulated values are never changed.
+#' `none` and `m3` return the values unchanged, `m3` is scored by the censored
+#' contribution.
 #'
 #' @param observedValues Numeric vector of observed values on the scale of the
 #'   cost.
 #' @param lloq Numeric vector of the LLOQ of each value on the same scale, the
 #'   natural log of the LLOQ under log scaling.
+#' @param lloqHalf Numeric vector of the midpoint of the BLQ interval of each
+#'   value on the same scale. It is half the LLOQ unless the data set has a y
+#'   offset (see `.prepareObservedData()`).
 #' @param blqMethod A `BLQMethods` value.
-#' @param scaling `"lin"` or `"log"`, for half the LLOQ.
 #' @return `observedValues` with the BLQ values substituted.
 #' @keywords internal
 #' @noRd
-.applyBlqSubstitution <- function(observedValues, lloq, blqMethod, scaling) {
+.applyBlqSubstitution <- function(observedValues, lloq, lloqHalf, blqMethod) {
   target <- switch(
     blqMethod,
     none = return(observedValues),
     m3 = return(observedValues),
     lloq = lloq,
-    lloqHalf = if (scaling == "log") lloq - log(2) else lloq / 2,
+    lloqHalf = lloqHalf,
     ospsuite.utils::validateEnumValue(blqMethod, BLQMethods)
   )
-  ospsuite.utils::validateIsSameLength(observedValues, lloq)
+  ospsuite.utils::validateIsSameLength(observedValues, lloq, lloqHalf)
   obsBelow <- .isBlqValues(observedValues, lloq)
   observedValues[obsBelow] <- target[obsBelow]
   observedValues

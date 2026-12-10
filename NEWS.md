@@ -13,6 +13,7 @@
 - `PIOutputMapping$observedDataSets` stops with an error when a data set was renamed after it was added, instead of silently dropping its weights and transformations.
 - `PIOutputMapping$setDataWeights()` stops for weights that are `NA`, infinite or negative and for a data set named twice.
 - Costs change for data with an LLOQ, because `PIConfiguration$blqMethod` now substitutes BLQ values on the observed side only, and `"none"`, `"lloq"` and `"lloqHalf"` are distinct. Simulated values below the LLOQ are no longer set to half the LLOQ (#250).
+- `ospsuite` 13.0.1.9006 or later is required (#242).
 
 ## Major changes
 
@@ -23,6 +24,8 @@
 
 ## Minor improvements and bug fixes
 
+- `PIConfiguration$blqMethod = "lloqHalf"` substitutes the midpoint of the BLQ interval for data with a y offset, instead of half the transformed LLOQ.
+- Log scaling stops with an error when the LLOQ of a data set is not positive after the data transformations.
 - `PIOutputMapping$setDataTransformations()` with values for single data sets now works instead of failing or reaching the wrong data set (#311).
 - `PIOutputMapping$removeObservedDataSet()` also removes the weights and transformations of the data set (#311).
 - `PIOutputMapping$setDataWeights()` also accepts a vector named by data set and one number for all data sets.
