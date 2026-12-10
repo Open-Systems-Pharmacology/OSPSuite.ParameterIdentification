@@ -1,7 +1,10 @@
 #' Test observed values against their LLOQ
 #'
-#' The single definition of "below the limit of quantification" (BLQ) in the
-#' package, used for removal, substitution and censoring. A value at the LLOQ
+#' The definition of "below the limit of quantification" (BLQ) for removal and
+#' substitution. `.prepareObservedData()` reads it once for the censored flag
+#' of each observation, and `.calculateCostMetrics()` for its data frame. The
+#' M3 contribution (`.calculateCensoredContribution()`) still applies its own
+#' rule. A value at the LLOQ
 #' counts as BLQ, because aggregated data commonly record a BLQ time point at
 #' the LLOQ itself.
 #'
@@ -17,8 +20,10 @@
 
 #' Observations kept by `blqRemove`
 #'
-#' @param name,xValues,yValues,lloq Data set name, time, value and LLOQ of
-#'   each observation.
+#' @param name,xValues,yValues Data set name, time and value of each
+#'   observation.
+#' @param censored Logical vector, `TRUE` for a BLQ observation (see
+#'   `.prepareObservedData()`).
 #' @param blqRemove A `BLQRemoveModes` value. `trailingSingle` keeps, per data
 #'   set, the earliest of the BLQ observations after its last quantified
 #'   observation, and removes the others of that run. Missing values are
@@ -27,20 +32,19 @@
 #'   objective, in the order of the input.
 #' @keywords internal
 #' @noRd
-.blqKeepMask <- function(name, xValues, yValues, lloq, blqRemove) {
-  isBlq <- .isBlqValues(yValues, lloq)
+.blqKeepMask <- function(name, xValues, yValues, censored, blqRemove) {
   switch(
     blqRemove,
     none = rep(TRUE, length(yValues)),
-    always = !isBlq,
+    always = !censored,
     trailingSingle = {
       keep <- rep(TRUE, length(yValues))
       groups <- split(seq_along(yValues), addNA(factor(name), ifany = TRUE))
       for (rows in groups) {
         rows <- rows[order(xValues[rows])]
-        quantified <- !isBlq[rows] & !is.na(yValues[rows])
+        quantified <- !censored[rows] & !is.na(yValues[rows])
         lastQuantified <- max(c(0L, which(quantified)))
-        trailing <- rows[seq_along(rows) > lastQuantified & isBlq[rows]]
+        trailing <- rows[seq_along(rows) > lastQuantified & censored[rows]]
         keep[trailing[-1]] <- FALSE
       }
       keep
@@ -63,11 +67,19 @@
 #' @param lloqHalf Numeric vector of the midpoint of the BLQ interval of each
 #'   value on the same scale. It is half the LLOQ unless the data set has a y
 #'   offset (see `.prepareObservedData()`).
+#' @param censored Logical vector, `TRUE` for a BLQ observation (see
+#'   `.prepareObservedData()`).
 #' @param blqMethod A `BLQMethods` value.
 #' @return `observedValues` with the BLQ values substituted.
 #' @keywords internal
 #' @noRd
-.applyBlqSubstitution <- function(observedValues, lloq, lloqHalf, blqMethod) {
+.applyBlqSubstitution <- function(
+  observedValues,
+  lloq,
+  lloqHalf,
+  censored,
+  blqMethod
+) {
   target <- switch(
     blqMethod,
     none = return(observedValues),
@@ -76,8 +88,7 @@
     lloqHalf = lloqHalf,
     ospsuite.utils::validateEnumValue(blqMethod, BLQMethods)
   )
-  ospsuite.utils::validateIsSameLength(observedValues, lloq, lloqHalf)
-  obsBelow <- .isBlqValues(observedValues, lloq)
-  observedValues[obsBelow] <- target[obsBelow]
+  ospsuite.utils::validateIsSameLength(observedValues, lloq, lloqHalf, censored)
+  observedValues[censored] <- target[censored]
   observedValues
 }

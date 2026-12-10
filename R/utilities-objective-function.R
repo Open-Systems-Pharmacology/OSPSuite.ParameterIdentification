@@ -150,6 +150,7 @@
     scaling = scaling,
     observedYLinear = observedData[["yValues"]],
     lloqLinear = lloq,
+    censored = .isBlqValues(observedData[["yValues"]], lloq),
     lloqHalf = if (scaling == "log") lloq - log(2) else lloq / 2,
     lloqHalfLinear = lloq / 2
   )
@@ -177,11 +178,13 @@
 #' @param lloq LLOQ of the observations on the scale of `observedY`, `NA` for
 #'   none.
 #' @param blqMethod A `BLQMethods` value. `lloq` and `lloqHalf` substitute the
-#'   observed values at or below the LLOQ, `none` and `m3` keep them.
+#'   observed values flagged in `censored`, `none` and `m3` keep them.
 #' @param scaling Scale of `simulatedY` and `observedY`, `"lin"` or `"log"`.
 #' @param observedYLinear,lloqLinear Observed values and LLOQ on the linear
 #'   scale, for the error weights. The same as `observedY` and `lloq` for
 #'   `scaling = "lin"`.
+#' @param censored Logical vector, `TRUE` for a BLQ observation, whose
+#'   observed value `blqMethod` substitutes.
 #' @param lloqHalf,lloqHalfLinear Midpoint of the BLQ interval of the
 #'   observations on the scale of `observedY` and on the linear scale, `NA`
 #'   for none.
@@ -208,6 +211,7 @@
   scaling,
   observedYLinear,
   lloqLinear,
+  censored,
   lloqHalf,
   lloqHalfLinear
 ) {
@@ -227,9 +231,16 @@
     observedYLinear,
     lloqLinear,
     lloqHalfLinear,
+    censored,
     blqMethod
   )
-  observedY <- .applyBlqSubstitution(observedY, lloq, lloqHalf, blqMethod)
+  observedY <- .applyBlqSubstitution(
+    observedY,
+    lloq,
+    lloqHalf,
+    censored,
+    blqMethod
+  )
 
   # Calculate raw residuals
   rawResiduals <- simulatedYApprox - observedY
@@ -419,6 +430,7 @@
     scaling = costControl$scaling,
     observedYLinear = observed$yValues[keepObserved],
     lloqLinear = observed$lloq[keepObserved],
+    censored = observed$censored[keepObserved],
     lloqHalf = lloqHalf[keepObserved],
     lloqHalfLinear = observed$lloqHalf[keepObserved]
   )
@@ -571,7 +583,9 @@
 #' @return A list with one entry per observation in `name` (the data set),
 #'   `dataSetIndex` (the position of the observation in its data set, for the
 #'   data weights), `xValues`, `xDimension`, `yValues`, `yErrorValues`,
-#'   `yErrorType`, `lloq` and `lloqHalf` (the midpoint of the BLQ interval,
+#'   `yErrorType`, `lloq`, `censored` (`TRUE` for a value at or below its
+#'   LLOQ, the one test of censoring that removal and substitution read) and
+#'   `lloqHalf` (the midpoint of the BLQ interval,
 #'   which is half the LLOQ without a y offset), the log-transformed
 #'   `logYValues`, `logLloq` and `logLloqHalf`, and `logEpsilon` and `xUnit`,
 #'   the unit of the x values.
@@ -612,6 +626,7 @@
     yErrorValues = rows$yErrorValues,
     yErrorType = rows$yErrorType,
     lloq = lloq,
+    censored = .isBlqValues(rows$yValues, lloq),
     logYValues = ospsuite.utils::logSafe(
       rows$yValues,
       epsilon = logEpsilon,
