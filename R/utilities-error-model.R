@@ -63,4 +63,3 @@
     "dataError" = gaussianConstant + sumLogSigma + weightedSSR / 2
   )
 }
-

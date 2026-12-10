@@ -410,7 +410,10 @@ test_that("negLogLikelihood concentrates one sigma without error weights", {
 
 test_that("negLogLikelihood concentrates one sigma over all output mappings", {
   cost <- .combineCostTerms(
-    list(likelihoodTerms(), likelihoodTerms(simulatedY = c(2, 2, 2), index = 2L)),
+    list(
+      likelihoodTerms(),
+      likelihoodTerms(simulatedY = c(2, 2, 2), index = 2L)
+    ),
     "none"
   )
   expect_equal(
