@@ -392,7 +392,7 @@
 
   # Applying M3 method for censored error calculation
   censoredContribution <- 0
-  if (costControl$blqMethod == "m3") {
+  if (costControl$blqMethod == "m3" && any(is.finite(observed$lloq))) {
     censoredContribution <- .calculateCensoredContribution(
       observed = data.frame(
         xValues = observedX,
@@ -1020,10 +1020,10 @@ plot.modelCost <- function(x, legpos = "topright", ...) {
   observed,
   simulated,
   scaling,
-  cv = NULL
+  cv
 ) {
   ospsuite.utils::validateIsIncluded(c("lloq", "xValues"), colnames(observed))
-  ospsuite.utils::validateIsNumeric(cv, nullAllowed = TRUE)
+  ospsuite.utils::validateIsNumeric(cv)
   ospsuite.utils::validateEnumValue(scaling, ScalingOptions)
 
   lloq <- unique(stats::na.omit(observed$lloq))
@@ -1044,25 +1044,27 @@ plot.modelCost <- function(x, legpos = "topright", ...) {
     !is.na(observed$lloq) &
       (observed$yValues <= observed$lloq),
   ]
-  # `merge()` sorts the rows by time, so the LLOQ of each censored value is
-  # merged along with it, to stay with the simulated value at its time when
-  # the data sets of an output mapping have different LLOQs
-  keys <- c("xValues", "xUnit", "xDimension")
-  simulatedCensored <- merge(
-    observedCensored[c(keys, "lloq")],
-    simulated[c(keys, "yValues")],
-    by = keys,
-    all.x = TRUE
-  )
-
+  # Summed in time order, since without extended precision the sum depends on
+  # the order of its terms in the last bit
+  observedCensored <- observedCensored[order(observedCensored$xValues), ]
   # No censored data to process
-  if (nrow(simulatedCensored) == 0) {
+  if (nrow(observedCensored) == 0) {
     return(0)
   }
 
-  if (is.null(cv)) {
-    stop(messages$errorMissingCensoredCV(), call. = FALSE)
+  # Interpolated as in `.costKernel()`, since an observed time can differ from
+  # the simulated time it lies on in the last bit
+  simulatedCensored <- observedCensored["lloq"]
+  simulatedCensored$yValues <- if (length(unique(simulated$xValues)) > 1) {
+    stats::approx(
+      simulated$xValues,
+      simulated$yValues,
+      xout = observedCensored$xValues
+    )$y
+  } else {
+    simulated$yValues[match(observedCensored$xValues, simulated$xValues)]
   }
+
   stDev <- if (scaling == "lin") {
     abs(cv * simulatedCensored$lloq)
   } else {

@@ -69,7 +69,9 @@ PIObjective <- R6::R6Class(
         if (mapping$scaling != "log") {
           next
         }
-        observed <- data$observedData[[idx]]
+        # Also the data sets that `blqRemove` removes, so that the answer
+        # does not depend on which values are BLQ
+        observed <- data$limits[[idx]]
         notPositive <- function(values) {
           unique(observed$name[!is.na(values) & values <= 0])
         }

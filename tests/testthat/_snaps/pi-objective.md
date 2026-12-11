@@ -76,3 +76,11 @@
       Error:
       ! `blqMethod = "lloqHalf"` with log scaling needs a positive midpoint of the BLQ interval, but it is not positive for data set "shifted" of the output mapping for "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)". Change the LLOQ or the y offset, choose another `blqMethod` or use linear scaling.
 
+# log scaling checks a data set that blqRemove removes completely
+
+    Code
+      lloqObjective(mapping, "lloqHalf", blqRemove = "always")
+    Condition
+      Error:
+      ! `blqMethod = "lloqHalf"` with log scaling needs a positive midpoint of the BLQ interval, but it is not positive for data set "removed" of the output mapping for "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)". Change the LLOQ or the y offset, choose another `blqMethod` or use linear scaling.
+

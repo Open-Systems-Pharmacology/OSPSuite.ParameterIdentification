@@ -18,13 +18,15 @@ PIObservations <- R6::R6Class(
     # The prepared observed data of each output mapping (see
     # `.prepareObservedData()`)
     .observedData = NULL,
+    # The data set, LLOQ and midpoint of the BLQ interval of every observation
+    # of each output mapping, before `blqRemove`
+    .limits = NULL,
     # `PIConfiguration$blqRemove`
     .blqRemove = NULL,
 
-    # The prepared observed data of `mapping` without the observations that
-    # `blqRemove` removes
-    .selectObservations = function(mapping) {
-      observed <- .prepareObservedData(mapping)
+    # The prepared observed data `observed` of `mapping` without the
+    # observations that `blqRemove` removes
+    .selectObservations = function(mapping, observed) {
       keep <- .blqKeepMask(
         observed$name,
         observed$xValues,
@@ -76,6 +78,16 @@ PIObservations <- R6::R6Class(
         stop(messages$errorPropertyReadOnly("outputMappings"))
       }
     },
+    # The data set, LLOQ and midpoint of the BLQ interval of every observation
+    # of each output mapping, also of the observations that `blqRemove`
+    # removes, for the checks that hold per data set (read-only)
+    limits = function(value) {
+      if (missing(value)) {
+        private$.limits
+      } else {
+        stop(messages$errorPropertyReadOnly("limits"))
+      }
+    },
     # The prepared observed data of each output mapping (read-only)
     observedData = function(value) {
       if (missing(value)) {
@@ -94,9 +106,12 @@ PIObservations <- R6::R6Class(
       ospsuite.utils::validateEnumValue(blqRemove, BLQRemoveModes)
       private$.outputMappings <- outputMappings
       private$.blqRemove <- blqRemove
-      private$.observedData <- lapply(
+      prepared <- lapply(outputMappings, .prepareObservedData)
+      private$.limits <- lapply(prepared, `[`, c("name", "lloq", "lloqHalf"))
+      private$.observedData <- Map(
+        private$.selectObservations,
         outputMappings,
-        private$.selectObservations
+        prepared
       )
     },
 
