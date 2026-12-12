@@ -12,245 +12,44 @@ obsVsPredDf <- readr::read_csv(
 obsDf <- obsVsPredDf[obsVsPredDf$dataType == "observed", ]
 predDf <- obsVsPredDf[obsVsPredDf$dataType == "simulated", ]
 
-test_that(".calculateCensoredContribution correctly calculates result with linear scaling", {
-  obsDf$lloq <- 2.5
-  result <- .calculateCensoredContribution(
-    observed = obsDf,
-    simulated = predDf,
-    scaling = "lin",
-    cv = 0.25
-  )
-  expect_equal(result, 0.545702, tolerance = 1e-4)
-})
-
-test_that(".calculateCensoredContribution correctly calculates result with logarithmic scaling", {
-  obsVsPredDf$lloq <- 2.5
-  obsVsPredDfLog <- frozenApplyLogTransformation(obsVsPredDf)
-  obsDfLog <- obsVsPredDfLog[obsVsPredDfLog$dataType == "observed", ]
-  predDfLog <- obsVsPredDfLog[obsVsPredDfLog$dataType == "simulated", ]
-  result <- .calculateCensoredContribution(
-    observed = obsDfLog,
-    simulated = predDfLog,
-    scaling = "log",
-    cv = cvOfSd0086
-  )
-  expect_equal(result, 0.437086, tolerance = 1e-4)
-})
-
-test_that(".calculateCensoredContribution can handle a minimal dataset with a single censored observation", {
-  obsDf$lloq <- 2.5
-  obsDfSingle <- obsDf[1, , drop = FALSE]
-  predDfSingle <- predDf[1, , drop = FALSE]
-  result <- .calculateCensoredContribution(
-    observed = obsDfSingle,
-    simulated = predDfSingle,
-    scaling = "lin",
-    cv = 0.2
-  )
-  expect_equal(result, 0, tolerance = 1e-4)
-})
-
-test_that(".calculateCensoredContribution throws an error when LLOQ values are missing in the observed data", {
-  obsDf$lloq <- NA
-  expect_error(
-    result <- .calculateCensoredContribution(
-      observed = obsDf,
-      simulated = predDf,
-      scaling = "lin",
-      cv = 0.2
-    )
-  )
-  obsDf$lloq <- NULL
-  expect_error(
-    result <- .calculateCensoredContribution(
-      observed = obsDf,
-      simulated = predDf,
-      scaling = "lin",
-      cv = 0.2
-    )
-  )
-})
-
-test_that(".calculateCensoredContribution uses the LLOQ of each censored value", {
-  # Two data sets with different LLOQs, all values censored, in the order of
-  # the data sets and not of the times
-  observed <- data.frame(
-    xValues = c(60, 180, 120, 240),
-    xUnit = "min",
-    xDimension = "Time",
-    yValues = c(0.5, 0.5, 1, 1),
-    lloq = c(1, 1, 2, 2)
-  )
-  simulated <- data.frame(
-    xValues = c(60, 120, 180, 240),
-    xUnit = "min",
-    xDimension = "Time",
-    yValues = c(0.1, 1.9, 0.9, 0.2)
-  )
-  # The simulated values at the observed times
-  simulatedY <- c(0.1, 0.9, 1.9, 0.2)
-  lloq <- observed$lloq
-
+test_that(".calculateCensoredContribution sums -2 ln of the censoring probabilities", {
+  # Simulated values one sigma below, 2.5 sigma above and at the LLOQ
+  lloq <- c(1, 1, 2)
+  simulated <- c(0.8, 1.5, 2)
+  sigma <- c(0.2, 0.2, 0.4)
   expect_equal(
-    .calculateCensoredContribution(
-      observed = observed,
-      simulated = simulated,
-      scaling = "lin",
-      cv = 0.2
-    ),
-    sum(-2 * log10(stats::pnorm((lloq - simulatedY) / (0.2 * lloq))))
-  )
-  expect_equal(
-    .calculateCensoredContribution(
-      observed = transform(observed, yValues = log(yValues), lloq = log(lloq)),
-      simulated = transform(simulated, yValues = log(yValues)),
-      scaling = "log",
-      cv = cvOfSd0086
-    ),
-    sum(-2 * log10(stats::pnorm((log(lloq) - log(simulatedY)) / 0.086)))
-  )
-  # The default cv 0.2 gives the log-scale SD sqrt(log(1 + 0.2^2)) = 0.198042
-  sdOfDefaultCv <- sqrt(log(1 + 0.2^2))
-  expect_equal(
-    .calculateCensoredContribution(
-      observed = transform(observed, yValues = log(yValues), lloq = log(lloq)),
-      simulated = transform(simulated, yValues = log(yValues)),
-      scaling = "log",
-      cv = 0.2
-    ),
-    sum(-2 * log10(stats::pnorm((log(lloq) - log(simulatedY)) / sdOfDefaultCv)))
-  )
-  # One LLOQ for all values
-  observed$lloq <- 2
-  expect_equal(
-    .calculateCensoredContribution(
-      observed = observed,
-      simulated = simulated,
-      scaling = "lin",
-      cv = 0.2
-    ),
-    sum(-2 * log10(stats::pnorm((2 - simulatedY) / (0.2 * 2))))
+    .calculateCensoredContribution(lloq, simulated, sigma),
+    -2 * (log(stats::pnorm(1)) + log(stats::pnorm(-2.5)) + log(0.5))
   )
 })
 
-test_that(".calculateCensoredContribution scores only observations at or below their own LLOQ", {
-  # Data set A has an LLOQ of 1 and data set B none, so B's 0.5 is quantified
-  observed <- data.frame(
-    xValues = c(60, 120, 60, 120),
-    xUnit = "min",
-    xDimension = "Time",
-    yValues = c(5, 0.5, 3, 0.5),
-    lloq = c(1, 1, NA, NA)
-  )
-  simulated <- data.frame(
-    xValues = c(60, 120),
-    xUnit = "min",
-    xDimension = "Time",
-    yValues = c(4, 0.8)
-  )
+test_that(".calculateCensoredContribution uses the sigma of each LLOQ", {
+  # A cv of 0.2 on the LLOQs 1 and 10, both simulated one sigma above
   expect_equal(
-    .calculateCensoredContribution(
-      observed = observed,
-      simulated = simulated,
-      scaling = "lin",
-      cv = 0.2
-    ),
-    -2 * log10(stats::pnorm((1 - 0.8) / (0.2 * 1)))
+    .calculateCensoredContribution(c(1, 10), c(1.2, 12), 0.2 * c(1, 10)),
+    -4 * log(stats::pnorm(-1))
+  )
+  # One sigma for all values
+  expect_equal(
+    .calculateCensoredContribution(c(1, 10), c(1.2, 10.2), 0.2),
+    -4 * log(stats::pnorm(-1))
   )
 })
 
-test_that(".calculateCensoredContribution scores the observations flagged in censored", {
-  observed <- data.frame(
-    xValues = c(60, 120),
-    xUnit = "min",
-    xDimension = "Time",
-    yValues = log(c(0.5, 0.5)),
-    lloq = log(c(1, 1))
-  )
-  simulated <- data.frame(
-    xValues = c(60, 120),
-    xUnit = "min",
-    xDimension = "Time",
-    yValues = log(c(1, 2))
-  )
-  expect_equal(
-    .calculateCensoredContribution(
-      observed = observed,
-      simulated = simulated,
-      scaling = "log",
-      cv = 0.2,
-      censored = c(FALSE, TRUE)
-    ),
-    -2 * log10(stats::pnorm((log(1) - log(2)) / sqrt(log(1 + 0.2^2))))
+test_that(".calculateCensoredContribution is 0 without censored values", {
+  expect_identical(
+    .calculateCensoredContribution(numeric(), numeric(), numeric()),
+    0
   )
 })
 
-test_that(".calculateCensoredContribution keeps a positive log-scale SD for a tiny cv", {
-  # 1 + cv^2 rounds to 1 for cv = 1e-9, so the SD must not be computed from it.
-  # A prediction at the LLOQ then has probability 0.5 of lying below it.
-  observed <- data.frame(
-    xValues = 60,
-    xUnit = "min",
-    xDimension = "Time",
-    yValues = log(0.5),
-    lloq = log(1)
-  )
-  simulated <- data.frame(
-    xValues = 60,
-    xUnit = "min",
-    xDimension = "Time",
-    yValues = log(1)
-  )
+test_that(".calculateCensoredContribution stays finite far above the LLOQ", {
   expect_equal(
-    .calculateCensoredContribution(
-      observed = observed,
-      simulated = simulated,
-      scaling = "log",
-      cv = 1e-9
-    ),
-    -2 * log10(0.5)
+    .calculateCensoredContribution(1, 1000, 0.2),
+    -2 * log(.Machine$double.xmin)
   )
 })
 
-test_that(".calculateCensoredContribution takes the simulated value at a time off the simulated grid", {
-  # The observed time differs from the simulated time in the last bit, as a
-  # time converted from days can, and the two round to different 15 digits
-  simulatedTime <- 1.7363113749306649
-  observed <- data.frame(
-    xValues = simulatedTime + 2^-52,
-    xUnit = "h",
-    xDimension = "Time",
-    yValues = 0.5,
-    lloq = 1
-  )
-  simulated <- data.frame(
-    xValues = c(0, simulatedTime, 3),
-    xUnit = "h",
-    xDimension = "Time",
-    yValues = c(2, 1, 0)
-  )
-  expect_equal(
-    .calculateCensoredContribution(
-      observed = observed,
-      simulated = simulated,
-      scaling = "lin",
-      cv = 0.2
-    ),
-    -2 * log10(0.5)
-  )
-})
-
-test_that(".calculateCensoredContribution throws errors on invalid options", {
-  obsDf$lloq <- 2.5
-  expect_error(
-    result <- .calculateCensoredContribution(
-      observed = obsDf,
-      simulated = predDf,
-      scaling = "invalidOption",
-      cv = 0.2
-    )
-  )
-})
 
 # BLQ scoring in the kernel
 
@@ -457,7 +256,7 @@ likelihoodTerms <- function(userWeights = rep(NA_real_, 3), ...) {
       residualWeightingMethod = "none",
       robustMethod = "none",
       scaleVar = FALSE,
-      censoredContribution = 0,
+      cv = 0.2,
       lloq = rep(NA_real_, 3),
       blqMethod = "none",
       scaling = "lin",
@@ -607,12 +406,155 @@ test_that("negLogLikelihood is finite when bisquare weighting gives a weight of 
   expect_true(is.finite(cost$negLogLikelihood))
 })
 
-test_that("negLogLikelihood includes the censored contribution", {
+# The quantified observations of `blqDf()` have the residuals 0 and -0.5, and
+# the censored one a simulated value of 1.5 above its LLOQ of 1
+test_that("m3 takes censored observations out of the residuals and scores them with the concentrated sigma", {
   cost <- .calculateCostMetrics(blqDf(), blqMethod = "m3")
-  expect_gt(cost$costVariables$M3Contribution, 0)
+  expect_identical(cost$residualDetails$x, c(1, 3))
+  expect_equal(cost$costVariables$nObservations, 2)
+  sigma <- sqrt(0.5^2 / 2)
+  m3 <- -2 * stats::pnorm((1 - 1.5) / sigma, log.p = TRUE)
+  expect_equal(cost$costVariables$weightedSSR, 0.25)
+  expect_equal(cost$modelCost, 0.25)
+  expect_equal(cost$costVariables$M3Contribution, m3)
   expect_equal(
-    cost$negLogLikelihood - cost$costVariables$M3Contribution,
-    concentratedNegLogLikelihood(c(0, 1.3, -0.5))
+    cost$negLogLikelihood,
+    concentratedNegLogLikelihood(c(0, -0.5)) + m3 / 2
+  )
+})
+
+test_that("m3 with error weights scores censored observations with cv times the LLOQ", {
+  df <- blqDf()
+  df$yErrorValues <- 0.5
+  df$yErrorType <- "ArithmeticStdDev"
+  df$yErrorUnit <- "mg/l"
+  cost <- .calculateCostMetrics(
+    df,
+    blqMethod = "m3",
+    residualWeightingMethod = "error",
+    cv = 0.3
+  )
+  logProbability <- stats::pnorm((1 - 1.5) / (0.3 * 1), log.p = TRUE)
+  expect_equal(cost$costVariables$M3Contribution, -2 * logProbability)
+  expect_equal(
+    cost$negLogLikelihood,
+    -sum(stats::dnorm(c(0, -0.5), 0, 0.5, log = TRUE)) - logProbability
+  )
+})
+
+# The kernel terms with the second observation censored at an LLOQ of 1,
+# where the simulated value is 2
+censoredTerms <- function(...) {
+  arguments <- utils::modifyList(
+    list(
+      blqMethod = "m3",
+      censored = c(FALSE, TRUE, FALSE),
+      lloq = rep(1, 3),
+      lloqLinear = rep(1, 3)
+    ),
+    list(...)
+  )
+  do.call(likelihoodTerms, arguments)
+}
+
+test_that("the censored flag decides which observations m3 censors", {
+  # All observed values lie above the LLOQ, and the flagged one is far off
+  terms <- censoredTerms(observedY = c(1.4, -50, 2.2))
+  expect_identical(terms$scored, c(TRUE, FALSE, TRUE))
+  expect_identical(terms$x, c(1, 3))
+  expect_identical(terms$nObservations, 2L)
+  expect_equal(terms$rawSSR, 0.4^2 + 0.8^2)
+  expect_identical(terms$modelCost, terms$weightedSSR)
+  expect_identical(terms$censoredLloq, 1)
+  expect_identical(terms$censoredSimulated, 2)
+})
+
+test_that("the standard deviation of a censored observation follows the error model", {
+  weights <- c(NA, 2, NA)
+  expect_identical(censoredTerms()$censoredSigmaShape, 1)
+  expect_identical(censoredTerms(userWeights = weights)$censoredSigmaShape, 0.5)
+  errorTerms <- function(...) {
+    censoredTerms(
+      userWeights = weights,
+      residualWeightingMethod = "error",
+      yErrorValues = rep(1.2, 3),
+      yErrorType = rep("GeometricStdDev", 3),
+      cv = 0.3,
+      ...
+    )
+  }
+  expect_equal(
+    errorTerms(lloqLinear = rep(4, 3))$censoredSigmaShape,
+    0.3 * 4 / 2
+  )
+  expect_equal(
+    errorTerms(scaling = "log")$censoredSigmaShape,
+    sqrt(log(1 + 0.3^2)) / 2
+  )
+})
+
+test_that("a censored time off the simulated grid gets a finite cost", {
+  # The observed time differs from the simulated time in the last bit
+  terms <- censoredTerms(observedX = c(1, 2 + 2^-51, 3))
+  expect_equal(terms$censoredSimulated, 2)
+  expect_true(is.finite(.combineCostTerms(list(terms), "none")$negLogLikelihood))
+})
+
+test_that("an exact fit keeps the censored contribution finite", {
+  terms <- censoredTerms(observedY = c(1, 2.7, 3))
+  cost <- .combineCostTerms(list(terms), "none")
+  expect_identical(cost$costVariables$weightedSSR, 0)
+  expect_true(is.finite(cost$costVariables$M3Contribution))
+  expect_true(is.finite(cost$negLogLikelihood))
+})
+
+test_that("a missing simulated value at a censored time gives the error cost", {
+  expect_snapshot(
+    terms <- likelihoodTerms(
+      blqMethod = "m3",
+      observedX = c(1, 2, 5),
+      censored = c(FALSE, FALSE, TRUE),
+      lloq = rep(1, 3),
+      lloqLinear = rep(1, 3)
+    )
+  )
+  expect_identical(terms$modelCost, Inf)
+})
+
+test_that("censored observations of all output mappings share the concentrated sigma", {
+  cost <- .combineCostTerms(
+    list(likelihoodTerms(), censoredTerms(index = 2L)),
+    "none"
+  )
+  residuals <- c(-0.4, -0.7, 0.8, -0.4, 0.8)
+  sigma <- sqrt(mean(residuals^2))
+  m3 <- -2 * stats::pnorm((1 - 2) / sigma, log.p = TRUE)
+  expect_equal(cost$costVariables$M3Contribution, m3)
+  expect_equal(
+    cost$negLogLikelihood,
+    concentratedNegLogLikelihood(residuals) + m3 / 2
+  )
+})
+
+test_that("data with only censored observations have a likelihood with error weights only", {
+  df <- blqDf(observedY = c(0.2, 0.2, 0.2))
+  cost <- .calculateCostMetrics(df, blqMethod = "m3")
+  expect_equal(cost$costVariables$nObservations, 0)
+  expect_identical(cost$costVariables$M3Contribution, Inf)
+  expect_identical(cost$negLogLikelihood, Inf)
+
+  df$yErrorValues <- 0.5
+  df$yErrorType <- "ArithmeticStdDev"
+  df$yErrorUnit <- "mg/l"
+  cost <- .calculateCostMetrics(
+    df,
+    blqMethod = "m3",
+    residualWeightingMethod = "error"
+  )
+  # A cv of 0.2 and simulated values of 5, 1.5 and 3.5
+  expect_equal(
+    cost$negLogLikelihood,
+    -sum(stats::pnorm((1 - c(5, 1.5, 3.5)) / 0.2, log.p = TRUE))
   )
 })
 
@@ -663,7 +605,7 @@ test_that("a mapping whose cost cannot be computed adds no observations to the c
     residualWeightingMethod = "none",
     robustMethod = "none",
     scaleVar = FALSE,
-    censoredContribution = 0,
+    cv = 0.2,
     lloq = rep(NA_real_, 3),
     blqMethod = "none",
     scaling = "lin",
@@ -1447,7 +1389,15 @@ applyCostSetting <- function(
     PIConfiguration$new()$objectiveFunctionOptions,
     options
   )
+  # m3 needs mle, whichever of the two is set first
+  isM3 <- identical(blq$blqMethod, "m3")
+  if (isM3) {
+    task$configuration$objectiveType <- "mle"
+  }
   task$configuration$blqMethod <- blq$blqMethod %||% "lloqHalf"
+  if (!isM3) {
+    task$configuration$objectiveType <- "lsq"
+  }
   task$configuration$blqOptions <- utils::modifyList(
     PIConfiguration$new()$blqOptions,
     blq$blqOptions %||% list()
@@ -1637,6 +1587,32 @@ test_that("objective function with two LLOQs in an output mapping gives the reco
     ),
     lipophilicityValues
   )
+})
+
+test_that("m3 censors only the observations at or below the LLOQ of their own data set", {
+  dataSets <- testObservedDataMultiple()
+  # The second data set has no LLOQ, and values below that of the first
+  lloq <- stats::median(dataSets$dataSet2$yValues)
+  dataSets$dataSet1$LLOQ <- lloq
+  censored <- sum(dataSets$dataSet1$yValues <= lloq)
+  expect_gt(censored, 0)
+  task <- aciclovirTask(
+    stats::setNames(list(dataSets), aciclovirPlasmaPaths[[1]])
+  )
+  task$configuration$objectiveType <- "mle"
+  task$configuration$blqMethod <- "m3"
+  cost <- taskObjective(task)$evaluate(lipophilicityValues[[1]])
+  expect_identical(
+    as.vector(table(cost$residualDetails$dataSet)[c(
+      dataSets$dataSet1$name,
+      dataSets$dataSet2$name
+    )]),
+    c(
+      length(dataSets$dataSet1$yValues) - censored,
+      length(dataSets$dataSet2$yValues)
+    )
+  )
+  expect_gt(cost$costVariables$M3Contribution, 0)
 })
 
 test_that("censored values contribute alike in one or in two output mappings", {
@@ -1971,7 +1947,7 @@ test_that(".combineCostTerms equals the sum of the costs of 2.2.0.9009", {
       residualWeightingMethod = "none",
       robustMethod = "huber",
       scaleVar = FALSE,
-      censoredContribution = 0,
+      cv = 0.2,
       lloq = rep(NA_real_, 3),
       blqMethod = "none",
       scaling = "lin",
@@ -2012,7 +1988,7 @@ test_that(".combineCostTerms keeps the data sets next to mappings without them",
       residualWeightingMethod = "none",
       robustMethod = "none",
       scaleVar = FALSE,
-      censoredContribution = 0,
+      cv = 0.2,
       index = index,
       lloq = rep(NA_real_, 3),
       blqMethod = "none",
