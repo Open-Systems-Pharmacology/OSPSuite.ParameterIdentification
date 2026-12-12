@@ -110,6 +110,9 @@ PIConfiguration <- R6::R6Class(
         ospsuite.utils::validateIsCharacter(value)
         ospsuite.utils::validateIsOfLength(value, 1)
         ospsuite.utils::validateEnumValue(value, ObjectiveTypes)
+        if (value == "lsq" && private$.blqMethod == "m3") {
+          stop(messages$errorLsqStrandsM3(), call. = FALSE)
+        }
         if (value == "mle") {
           private$.stopOnNonLikelihoodOptions(private$.objectiveFunctionOptions)
         }
@@ -145,6 +148,12 @@ PIConfiguration <- R6::R6Class(
         ospsuite.utils::validateIsCharacter(value)
         ospsuite.utils::validateIsOfLength(value, 1)
         ospsuite.utils::validateEnumValue(value, BLQMethods)
+        if (value == "m3" && private$.objectiveType != "mle") {
+          stop(
+            messages$errorM3RequiresMle(private$.objectiveType),
+            call. = FALSE
+          )
+        }
         if (value == "m3" && private$.blqRemove == "always") {
           stop(messages$errorBlqRemoveWithM3(), call. = FALSE)
         }

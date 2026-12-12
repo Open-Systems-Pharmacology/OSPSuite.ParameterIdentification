@@ -213,3 +213,19 @@
       Error:
       ! `blqRemove = "always"` removes every BLQ observation, so `blqMethod = "m3"` has nothing to censor. Choose another `blqRemove` or `blqMethod`.
 
+# blqMethod m3 needs objectiveType mle in either order
+
+    Code
+      piConfiguration$blqMethod <- "m3"
+    Condition
+      Error:
+      ! `blqMethod = "m3"` needs `objectiveType = "mle"`, but `objectiveType` is "lsq". Censored observations are scored by their likelihood, which least squares does not have. Set `objectiveType` first.
+
+---
+
+    Code
+      piConfiguration$objectiveType <- "lsq"
+    Condition
+      Error:
+      ! `objectiveType = "lsq"` cannot score the censored observations of `blqMethod = "m3"`. Choose another `blqMethod` first.
+

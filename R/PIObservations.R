@@ -23,6 +23,8 @@ PIObservations <- R6::R6Class(
     .limits = NULL,
     # `PIConfiguration$blqRemove`
     .blqRemove = NULL,
+    # Whether a replicate must draw a quantified observation
+    .requireQuantified = NULL,
 
     # The prepared observed data `observed` of `mapping` without the
     # observations that `blqRemove` removes
@@ -101,11 +103,19 @@ PIObservations <- R6::R6Class(
     # @param outputMappings List of `PIOutputMapping` objects.
     # @param blqRemove `PIConfiguration$blqRemove`, which BLQ observations are
     #   removed before the objective is evaluated.
-    initialize = function(outputMappings, blqRemove = "none") {
+    # @param requireQuantified Whether a bootstrap replicate must draw a
+    #   quantified observation in every output mapping that has one, as
+    #   `blqMethod = "m3"` needs to estimate the residual standard deviation.
+    initialize = function(
+      outputMappings,
+      blqRemove = "none",
+      requireQuantified = FALSE
+    ) {
       ospsuite.utils::validateIsOfType(outputMappings, "PIOutputMapping")
       ospsuite.utils::validateEnumValue(blqRemove, BLQRemoveModes)
       private$.outputMappings <- outputMappings
       private$.blqRemove <- blqRemove
+      private$.requireQuantified <- requireQuantified
       prepared <- lapply(outputMappings, .prepareObservedData)
       private$.limits <- lapply(prepared, `[`, c("name", "lloq", "lloqHalf"))
       private$.observedData <- Map(
@@ -144,7 +154,11 @@ PIObservations <- R6::R6Class(
           # `blqRemove` can leave a data set without observations. A draw of
           # only such data sets is repeated, a few times at most because a
           # mapping whose weights are all zero never has a drawn data set.
-          observedNames <- private$.observedData[[idx]]$name
+          observed <- private$.observedData[[idx]]
+          observedNames <- observed$name
+          if (private$.requireQuantified && !all(observed$censored)) {
+            observedNames <- observed$name[!observed$censored]
+          }
           for (attempt in 1:20) {
             drawn <- .resampleDataSetWeights(weights[isIndividual])
             isDrawn <- vapply(drawn, function(w) any(w != 0), logical(1))
@@ -195,7 +209,11 @@ PIObservations <- R6::R6Class(
           }
         }
       })
-      PIObservations$new(mappings, private$.blqRemove)
+      PIObservations$new(
+        mappings,
+        private$.blqRemove,
+        private$.requireQuantified
+      )
     }
   )
 )

@@ -135,7 +135,8 @@ ParameterIdentification <- R6::R6Class(
       if (is.null(private$.objective)) {
         private$.data <- PIObservations$new(
           private$.outputMappings,
-          private$.configuration$blqRemove
+          private$.configuration$blqRemove,
+          requireQuantified = private$.configuration$blqMethod == "m3"
         )
         private$.objective <- PIObjective$new(
           model = private$.model,

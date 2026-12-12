@@ -37,6 +37,7 @@ PIObjective <- R6::R6Class(
     # observation needs a measured one. Checks the observations and values
     # that `.mappingCostTerms()` scores.
     .stopOnUnscorableData = function(data, residualWeightingMethod, blqMethod) {
+      nQuantified <- 0
       for (idx in seq_along(data$outputMappings)) {
         mapping <- data$outputMappings[[idx]]
         observed <- data$observedData[[idx]]
@@ -58,8 +59,18 @@ PIObjective <- R6::R6Class(
             )
           }
         }
+        # Censored observations have no residual and no measured error
+        isCensored <- scored & observed$censored & blqMethod == "m3"
+        scored <- scored & !isCensored
+        nQuantified <- nQuantified + sum(scored)
         if (residualWeightingMethod != "error") {
           next
+        }
+        if (mapping$scaling == "lin" && any(observed$lloq[isCensored] == 0)) {
+          stop(
+            messages$errorZeroLloqUnderM3(mapping$quantity$path),
+            call. = FALSE
+          )
         }
         yValues <- .applyBlqSubstitution(
           observed$yValues,
@@ -85,6 +96,14 @@ PIObjective <- R6::R6Class(
             call. = FALSE
           )
         }
+      }
+      # The residual standard deviation is estimated from the residuals
+      if (
+        blqMethod == "m3" &&
+          residualWeightingMethod != "error" &&
+          nQuantified == 0
+      ) {
+        stop(messages$errorNoQuantifiedObservations(), call. = FALSE)
       }
     }
   ),

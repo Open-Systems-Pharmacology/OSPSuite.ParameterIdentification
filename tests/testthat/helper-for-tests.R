@@ -665,7 +665,8 @@ taskObjective <- function(task, seed = NULL) {
   priv$.batchInitialization()
   data <- PIObservations$new(
     priv$.outputMappings,
-    task$configuration$blqRemove
+    task$configuration$blqRemove,
+    requireQuantified = task$configuration$blqMethod == "m3"
   )
   if (!is.null(seed)) {
     data <- data$resample(seed)

@@ -162,6 +162,33 @@ test_that("resample() keeps the data sets of a mapping whose drawn data sets hav
   }
 })
 
+test_that("resample() draws a quantified observation only when it is required", {
+  # Every value of "censored" is below the LLOQ of 2
+  mapping <- transformedLloqMapping(
+    c(censored = 0, quantified = 0),
+    yValues = list(c(1, 1, 1), c(10, 5, 4))
+  )
+  drawnNames <- function(requireQuantified, seed) {
+    data <- PIObservations$new(
+      list(mapping),
+      requireQuantified = requireQuantified
+    )
+    unique(data$resample(seed)$observedData[[1]]$name)
+  }
+  onlyCensored <- vapply(
+    1:20,
+    function(seed) identical(drawnNames(FALSE, seed), "censored"),
+    logical(1)
+  )
+  expect_true(any(onlyCensored))
+  for (seed in which(onlyCensored)) {
+    expect_true("quantified" %in% drawnNames(TRUE, seed))
+  }
+  # Other replicates are the same with and without the requirement
+  seed <- which(!onlyCensored)[[1]]
+  expect_identical(drawnNames(TRUE, seed), drawnNames(FALSE, seed))
+})
+
 test_that("resample() keeps a mapping whose weights are all zero", {
   mapping <- PIOutputMapping$new(quantity = testQuantity())
   mapping$addObservedDataSets(syntheticObservedData())

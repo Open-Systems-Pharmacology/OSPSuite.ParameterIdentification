@@ -601,6 +601,30 @@ messages$errorNonPositiveLloqHalfLogScaling <- function(
   )
 }
 
+messages$errorM3RequiresMle <- function(objectiveType) {
+  ospsuite.utils::cliFormat(
+    "{.code blqMethod = \"m3\"} needs {.code objectiveType = \"mle\"}, but {.arg objectiveType} is {.val {objectiveType}}. Censored observations are scored by their likelihood, which least squares does not have. Set {.arg objectiveType} first."
+  )
+}
+
+messages$errorLsqStrandsM3 <- function() {
+  ospsuite.utils::cliFormat(
+    "{.code objectiveType = \"lsq\"} cannot score the censored observations of {.code blqMethod = \"m3\"}. Choose another {.arg blqMethod} first."
+  )
+}
+
+messages$errorNoQuantifiedObservations <- function() {
+  ospsuite.utils::cliFormat(
+    "{.code blqMethod = \"m3\"} without error weighting estimates the residual standard deviation from the quantified observations, but every observation is below its LLOQ. Use {.code residualWeightingMethod = \"error\"} or another {.arg blqMethod}."
+  )
+}
+
+messages$errorZeroLloqUnderM3 <- function(quantityPath) {
+  ospsuite.utils::cliFormat(
+    "{.code blqMethod = \"m3\"} with error weighting and linear scaling takes the standard deviation of a censored observation as {.code blqOptions$cv} times its LLOQ, but the output mapping for {.val {quantityPath}} has censored observations with an LLOQ of 0. Change the y offset or use {.code residualWeightingMethod = \"none\"}."
+  )
+}
+
 messages$errorBlqRemoveWithM3 <- function() {
   ospsuite.utils::cliFormat(
     "{.code blqRemove = \"always\"} removes every BLQ observation, so {.code blqMethod = \"m3\"} has nothing to censor. Choose another {.arg blqRemove} or {.arg blqMethod}."
