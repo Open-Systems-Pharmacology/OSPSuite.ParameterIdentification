@@ -191,8 +191,6 @@ CIDefaults <- list(
 #' @export
 #' @name ObjectiveFunctionOptions
 #' @details Settings include:
-#' - **`objectiveFunctionType`**: Type of objective function used. Default is
-#'   `lsq` (least squares), influencing error calculation.
 #' - **`residualWeightingMethod`**: Method for residual weighting. Default is
 #'   `none`.
 #' - **`robustMethod`**: Method for robust outlier handling. Default is `none`
@@ -202,7 +200,6 @@ CIDefaults <- list(
 #'   These options are configurable in `PIConfiguration` and define how the
 #'   objective function of `ParameterIdentification` calculates the model cost.
 ObjectiveFunctionOptions <- ospsuite.utils::enum(list(
-  objectiveFunctionType = "lsq",
   residualWeightingMethod = "none",
   robustMethod = "none",
   scaleVar = FALSE
@@ -246,6 +243,30 @@ BLQRemoveModes <- ospsuite.utils::enum(c(
   "none",
   "always",
   "trailingSingle"
+))
+
+#' Objective Types
+#'
+#' Scoring modes of the objective function, set with
+#' `PIConfiguration$objectiveType`.
+#'
+#' @export
+#' @name ObjectiveTypes
+#' @details The available types are:
+#' - **`lsq`** - Least squares. Minimizes the weighted sum of squared residuals.
+#'   The default.
+#' - **`mle`** - Maximum likelihood. Minimizes the negative log-likelihood of
+#'   the observed data under normally distributed residuals. With
+#'   `residualWeightingMethod = "none"` one residual standard deviation is
+#'   estimated from the fit, and with `"error"` the standard deviations are
+#'   taken from the error values of the observed data.
+#'
+#' @seealso The `error-calculation` vignette.
+#' @examples
+#' ObjectiveTypes$mle
+ObjectiveTypes <- ospsuite.utils::enum(c(
+  "lsq",
+  "mle"
 ))
 
 #' Residual Error Models
@@ -350,20 +371,4 @@ robustMethodOptions <- ospsuite.utils::enum(c(
   "none",
   "huber",
   "bisquare"
-))
-
-#' Model Cost Fields for Optimization
-#'
-#' Available cost fields that can be used as optimization targets in parameter
-#' estimation.
-#'
-#' @name ModelCostFields
-#' @details The available field is:
-#' - **`modelCost`**: Accesses the RSS-based model cost value (currently the
-#'   only supported option).
-#'
-#' @keywords internal
-#' @noRd
-ModelCostFields <- ospsuite.utils::enum(c(
-  "modelCost"
 ))

@@ -60,7 +60,6 @@ test_that("Optimizer read-only fields cannot be modified directly", {
 
   expect_error(optimizer$algorithm <- "DEoptim", "readonly")
   expect_error(optimizer$ciMethod <- "PL", "readonly")
-  expect_error(optimizer$modelCostField <- "modelCost", "readonly")
 })
 
 test_that("Optimizer creation fails if configuration is invalid", {

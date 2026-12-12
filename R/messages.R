@@ -518,9 +518,27 @@ messages$errorUnnamedOptions <- function(fieldName) {
   )
 }
 
-messages$errorM3ObjectiveFunctionType <- function() {
+messages$errorObjectiveFunctionTypeRemoved <- function() {
   ospsuite.utils::cliFormat(
-    "{.val m3} is no longer an {.arg objectiveFunctionType}. Set {.code blqMethod = \"m3\"} instead."
+    "{.arg objectiveFunctionType} has been removed from {.field objectiveFunctionOptions}.",
+    "Use {.arg objectiveType} to select {.val lsq} or {.val mle} scoring.",
+    "For the M3 method set {.code blqMethod = \"m3\"}."
+  )
+}
+
+messages$errorMleRejectsRobust <- function(robustMethod) {
+  ospsuite.utils::cliFormat(
+    "{.code objectiveType = \"mle\"} cannot be combined with {.arg robustMethod} {.val {robustMethod}}.",
+    "Robust weights change with the fit, so the weighted residuals are not a likelihood.",
+    "Set {.code robustMethod = \"none\"}, or use {.code objectiveType = \"lsq\"}."
+  )
+}
+
+messages$errorMleRejectsScaleVar <- function() {
+  ospsuite.utils::cliFormat(
+    "{.code objectiveType = \"mle\"} cannot be combined with {.code scaleVar = TRUE} while {.code residualWeightingMethod = \"error\"}.",
+    "A measured standard deviation cannot be rescaled by the number of observations.",
+    "Set {.code scaleVar = FALSE}, or use {.code residualWeightingMethod = \"none\"}."
   )
 }
 

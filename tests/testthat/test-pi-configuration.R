@@ -13,10 +13,7 @@ test_that("Initialization sets default values correctly", {
   # expect_false(piConfiguration$simulateSteadyState)
   # expect_equal(piConfiguration$steadyStateTime, 1000)
   expect_false(piConfiguration$printEvaluationFeedback)
-  expect_equal(
-    piConfiguration$objectiveFunctionOptions$objectiveFunctionType,
-    "lsq"
-  )
+  expect_equal(piConfiguration$objectiveType, "lsq")
   expect_equal(
     piConfiguration$objectiveFunctionOptions$residualWeightingMethod,
     "none"
@@ -107,11 +104,61 @@ test_that("objectiveFunctionOptions single-field assignment is validated", {
   )
 })
 
-test_that("objectiveFunctionOptions rejects invalid values", {
+test_that("objectiveType accepts mle and rejects other values", {
   piConfiguration <- PIConfiguration$new()
-  expect_error(
-    piConfiguration$objectiveFunctionOptions$objectiveFunctionType <- "invalid",
-    regexp = "objectiveFunctionType"
+  piConfiguration$objectiveType <- "mle"
+  expect_identical(piConfiguration$objectiveType, "mle")
+  expect_snapshot(
+    piConfiguration$objectiveType <- "nll",
+    error = TRUE,
+    transform = scrubCallerName
+  )
+  expect_identical(piConfiguration$objectiveType, "mle")
+})
+
+test_that("mle rejects robust weighting, whichever field is set second", {
+  piConfiguration <- PIConfiguration$new()
+  piConfiguration$objectiveFunctionOptions <- list(robustMethod = "huber")
+  expect_snapshot(piConfiguration$objectiveType <- "mle", error = TRUE)
+  expect_identical(piConfiguration$objectiveType, "lsq")
+  piConfiguration$objectiveFunctionOptions <- list(robustMethod = "none")
+  piConfiguration$objectiveType <- "mle"
+  expect_snapshot(
+    piConfiguration$objectiveFunctionOptions <- list(robustMethod = "bisquare"),
+    error = TRUE
+  )
+  expect_identical(
+    piConfiguration$objectiveFunctionOptions$robustMethod,
+    "none"
+  )
+})
+
+test_that("mle rejects scaleVar with error weighting, whichever field is set second", {
+  piConfiguration <- PIConfiguration$new()
+  piConfiguration$objectiveFunctionOptions <- list(
+    scaleVar = TRUE,
+    residualWeightingMethod = "error"
+  )
+  expect_snapshot(piConfiguration$objectiveType <- "mle", error = TRUE)
+  # With an estimated standard deviation the scale factor is allowed
+  piConfiguration$objectiveFunctionOptions <- list(
+    residualWeightingMethod = "none"
+  )
+  piConfiguration$objectiveType <- "mle"
+  expect_true(piConfiguration$objectiveFunctionOptions$scaleVar)
+  expect_snapshot(
+    piConfiguration$objectiveFunctionOptions <- list(
+      residualWeightingMethod = "error"
+    ),
+    error = TRUE
+  )
+  piConfiguration$objectiveFunctionOptions <- list(scaleVar = FALSE)
+  piConfiguration$objectiveFunctionOptions <- list(
+    residualWeightingMethod = "error"
+  )
+  expect_snapshot(
+    piConfiguration$objectiveFunctionOptions <- list(scaleVar = TRUE),
+    error = TRUE
   )
 })
 
@@ -136,7 +183,7 @@ test_that("objectiveFunctionOptions rejects invalid scaleVar", {
   )
 })
 
-test_that("objectiveFunctionType m3 stops with an error naming blqMethod", {
+test_that("objectiveFunctionType stops with an error naming objectiveType", {
   piConfiguration <- PIConfiguration$new()
   expect_snapshot(
     piConfiguration$objectiveFunctionOptions$objectiveFunctionType <- "m3",
@@ -144,14 +191,12 @@ test_that("objectiveFunctionType m3 stops with an error naming blqMethod", {
   )
   expect_snapshot(
     piConfiguration$objectiveFunctionOptions <- list(
-      objectiveFunctionType = "m3"
+      objectiveFunctionType = "lsq"
     ),
     error = TRUE
   )
-  expect_equal(
-    piConfiguration$objectiveFunctionOptions$objectiveFunctionType,
-    "lsq"
-  )
+  expect_null(piConfiguration$objectiveFunctionOptions$objectiveFunctionType)
+  expect_null(piConfiguration$modelCostField)
 })
 
 test_that("objectiveFunctionOptions partial list merges with current settings", {

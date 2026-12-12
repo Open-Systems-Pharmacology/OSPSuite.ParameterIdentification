@@ -67,8 +67,8 @@ PIConfiguration <- R6::R6Class(
         ospsuite.utils::validateIsOfType(value, "list")
         .stopOnUnnamedOptions(value, "objectiveFunctionOptions")
         .stopOnRemovedBlqKeys(names(value))
-        if (identical(value[["objectiveFunctionType"]], "m3")) {
-          stop(messages$errorM3ObjectiveFunctionType(), call. = FALSE)
+        if ("objectiveFunctionType" %in% names(value)) {
+          stop(messages$errorObjectiveFunctionTypeRemoved(), call. = FALSE)
         }
         unknownKeys <- setdiff(names(value), names(ObjectiveFunctionSpecs))
         if (length(unknownKeys) > 0) {
@@ -88,10 +88,31 @@ PIConfiguration <- R6::R6Class(
           value,
           ObjectiveFunctionSpecs[names(value)]
         )
-        private$.objectiveFunctionOptions <- modifyList(
-          private$.objectiveFunctionOptions,
-          value
-        )
+        options <- modifyList(private$.objectiveFunctionOptions, value)
+        if (private$.objectiveType == "mle") {
+          private$.stopOnNonLikelihoodOptions(options)
+        }
+        private$.objectiveFunctionOptions <- options
+      }
+    },
+
+    #' @field objectiveType Whether the fit minimizes the weighted sum of
+    #'   squared residuals (`lsq`) or the negative log-likelihood (`mle`). See
+    #'   [`ospsuite.parameteridentification::ObjectiveTypes`]. Defaults to
+    #'   `lsq`. `mle` cannot be combined with a `robustMethod` other than
+    #'   `none`, nor with `scaleVar = TRUE` together with
+    #'   `residualWeightingMethod = "error"`.
+    objectiveType = function(value) {
+      if (missing(value)) {
+        private$.objectiveType
+      } else {
+        ospsuite.utils::validateIsCharacter(value)
+        ospsuite.utils::validateIsOfLength(value, 1)
+        ospsuite.utils::validateEnumValue(value, ObjectiveTypes)
+        if (value == "mle") {
+          private$.stopOnNonLikelihoodOptions(private$.objectiveFunctionOptions)
+        }
+        private$.objectiveType <- value
       }
     },
 
@@ -289,30 +310,33 @@ PIConfiguration <- R6::R6Class(
         ospsuite.utils::validateIsLogical(value)
         private$.autoEstimateCI <- value
       }
-    },
-
-    #' @field modelCostField Read-only field name in the cost object used as the
-    #'   optimization target. Currently, only `modelCost` is supported.
-    modelCostField = function(value) {
-      if (missing(value)) {
-        private$.modelCostField
-      } else {
-        stop(messages$errorPropertyReadOnly("modelCostField"))
-      }
     }
   ),
   private = list(
+    # Stops for objective function options that `objectiveType = "mle"` cannot
+    # be combined with
+    .stopOnNonLikelihoodOptions = function(options) {
+      if (options$robustMethod != "none") {
+        stop(
+          messages$errorMleRejectsRobust(options$robustMethod),
+          call. = FALSE
+        )
+      }
+      if (options$scaleVar && options$residualWeightingMethod == "error") {
+        stop(messages$errorMleRejectsScaleVar(), call. = FALSE)
+      }
+    },
     .simulateSteadyState = NULL,
     .steadyStateTime = NULL,
     .printEvaluationFeedback = NULL,
     .simulationRunOptions = NULL,
     .objectiveFunctionOptions = NULL,
+    .objectiveType = NULL,
     .blqRemove = NULL,
     .blqMethod = NULL,
     .blqOptions = NULL,
     .algorithm = NULL,
     .algorithmOptions = NULL,
-    .modelCostField = NULL,
     .ciMethod = NULL,
     .ciOptions = NULL,
     .autoEstimateCI = NULL
@@ -325,12 +349,12 @@ PIConfiguration <- R6::R6Class(
       private$.steadyStateTime <- 1000
       private$.printEvaluationFeedback <- FALSE
       private$.objectiveFunctionOptions <- ObjectiveFunctionOptions
+      private$.objectiveType <- "lsq"
       private$.blqRemove <- "none"
       private$.blqMethod <- "lloqHalf"
       private$.blqOptions <- BLQOptions
       private$.algorithm <- "BOBYQA"
       private$.ciMethod <- "hessian"
-      private$.modelCostField <- "modelCost"
       private$.autoEstimateCI <- TRUE
     },
 
@@ -340,7 +364,7 @@ PIConfiguration <- R6::R6Class(
       ospsuite.utils::ospPrintItems(list(
         "Optimization algorithm" = private$.algorithm,
         "Confidence interval method" = private$.ciMethod,
-        "Objective function type" = private$.objectiveFunctionOptions$objectiveFunctionType,
+        "Objective type" = private$.objectiveType,
         "Residual weighting method" = private$.objectiveFunctionOptions$residualWeightingMethod,
         "Robust residual calculation method" = private$.objectiveFunctionOptions$robustMethod,
         "BLQ removal mode" = private$.blqRemove,

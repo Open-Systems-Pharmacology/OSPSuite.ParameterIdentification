@@ -192,9 +192,8 @@ ParameterIdentification <- R6::R6Class(
         private$.lastCostSummary <- runningCost
 
         # Evaluate running cost
-        costField <- private$.configuration$modelCostField
-        currCost <- runningCost[[costField]]
-        bestCost <- private$.bestCostSummary[[costField]] %||% Inf
+        currCost <- runningCost$modelCost
+        bestCost <- private$.bestCostSummary$modelCost %||% Inf
 
         # Only overwrite when strictly better
         if (is.finite(currCost) && currCost < bestCost) {
@@ -220,14 +219,13 @@ ParameterIdentification <- R6::R6Class(
     # evaluations from 1.
     #
     # @param objective A `PIObjective` object.
-    # @return `function(values)` that returns the configured cost field of the
+    # @return `function(values)` that returns the model cost of the
     #   evaluation, one numeric.
     .ofvFunction = function(objective) {
       private$.fnEvaluations <- 0
       private$.failedEvaluations <- 0
       evaluate <- private$.evaluationClosure(objective)
-      costField <- private$.configuration$modelCostField
-      function(values) evaluate(values)[[costField]]
+      function(values) evaluate(values)$modelCost
     },
 
     # Apply Identified Parameter Values
