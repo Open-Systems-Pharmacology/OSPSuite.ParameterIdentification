@@ -30,7 +30,45 @@ PIObjective <- R6::R6Class(
     .objectiveType = NULL,
     # The objective function options of each output mapping, with its scaling,
     # `blqMethod` and `cv`
-    .costControls = NULL
+    .costControls = NULL,
+
+    # Stops for data that have no likelihood: a data weight of zero or below
+    # is an infinite standard deviation, and with error weighting every
+    # observation needs a measured one
+    .stopOnUnscorableData = function(data, residualWeightingMethod) {
+      for (idx in seq_along(data$outputMappings)) {
+        mapping <- data$outputMappings[[idx]]
+        observed <- data$observedData[[idx]]
+        for (dataSet in names(mapping$dataWeights)) {
+          rows <- observed$name == dataSet
+          weights <- mapping$dataWeights[[dataSet]][observed$dataSetIndex[rows]]
+          if (any(weights <= 0)) {
+            stop(
+              messages$errorNonPositiveWeightsUnderMle(mapping$quantity$path),
+              call. = FALSE
+            )
+          }
+        }
+        if (residualWeightingMethod != "error") {
+          next
+        }
+        usable <- .hasUsableErrorValue(
+          observed$yValues,
+          observed$yErrorValues,
+          observed$yErrorType,
+          mapping$scaling
+        )
+        if (!all(usable)) {
+          stop(
+            messages$errorUnusableErrorValues(
+              mapping$quantity$path,
+              sum(!usable)
+            ),
+            call. = FALSE
+          )
+        }
+      }
+    }
   ),
   active = list(
     # The prepared observed data of each output mapping (read-only)
@@ -100,6 +138,12 @@ PIObjective <- R6::R6Class(
             call. = FALSE
           )
         }
+      }
+      if (objectiveType == "mle") {
+        private$.stopOnUnscorableData(
+          data,
+          objectiveFunctionOptions$residualWeightingMethod
+        )
       }
       private$.model <- model
       private$.data <- data

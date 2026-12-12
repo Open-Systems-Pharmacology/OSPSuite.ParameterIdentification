@@ -533,6 +533,21 @@ messages$errorObjectiveTypeInPKMode <- function(objectiveType) {
   )
 }
 
+messages$errorNonPositiveWeightsUnderMle <- function(quantityPath) {
+  ospsuite.utils::cliFormat(
+    "{.val {quantityPath}} has a data weight of zero or less, which {.code objectiveType = \"mle\"} cannot represent.",
+    "A weight of zero means an infinite residual standard deviation, not an excluded observation.",
+    "Remove the observation from the data set instead."
+  )
+}
+
+messages$errorUnusableErrorValues <- function(quantityPath, nUnusable) {
+  ospsuite.utils::cliFormat(
+    "{.code objectiveType = \"mle\"} with {.code residualWeightingMethod = \"error\"} needs a usable error value for every observation, and {.val {quantityPath}} has {nUnusable} observation{?s} without one.",
+    "Supply the error values, or set {.code residualWeightingMethod = \"none\"} to estimate one residual standard deviation."
+  )
+}
+
 messages$errorMleRejectsRobust <- function(robustMethod) {
   ospsuite.utils::cliFormat(
     "{.code objectiveType = \"mle\"} cannot be combined with {.arg robustMethod} {.val {robustMethod}}.",

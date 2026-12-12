@@ -344,3 +344,87 @@ test_that("log scaling accepts data sets without an LLOQ", {
   none <- transformedLloqMapping(c(withoutLloq = 0), lloq = NA)
   expect_no_error(lloqObjective(none, "lloqHalf"))
 })
+
+# Preconditions of maximum likelihood
+
+# A task with one data set "study" with the values 10 / 5 / 1 µmol/l shifted
+# by `yOffset` and the arithmetic SDs `yErrorValues`
+errorTask <- function(
+  objectiveType,
+  yErrorValues = c(0.5, 0.5, 0.5),
+  yOffset = 0,
+  residualWeightingMethod = "error",
+  dataWeights = NULL,
+  scaling = "lin"
+) {
+  mapping <- transformedLloqMapping(
+    c(study = yOffset),
+    lloq = NA,
+    yErrorValues = yErrorValues
+  )
+  mapping$scaling <- scaling
+  if (!is.null(dataWeights)) {
+    mapping$setDataWeights(list(study = dataWeights))
+  }
+  task <- ParameterIdentification$new(
+    simulations = testSimulation(),
+    parameters = testParameters(testSimulation()),
+    outputMappings = mapping
+  )
+  task$configuration$objectiveFunctionOptions <- list(
+    residualWeightingMethod = residualWeightingMethod
+  )
+  task$configuration$objectiveType <- objectiveType
+  task
+}
+
+test_that("mle stops for a data weight of zero and lsq does not", {
+  expect_no_error(taskObjective(errorTask("lsq", dataWeights = c(1, 0, 1))))
+  expect_snapshot(
+    taskObjective(errorTask("mle", dataWeights = c(1, 0, 1))),
+    error = TRUE
+  )
+  expect_snapshot(
+    taskObjective(errorTask(
+      "mle",
+      dataWeights = c(1, 0, 1),
+      residualWeightingMethod = "none"
+    )),
+    error = TRUE
+  )
+})
+
+test_that("mle with error weighting stops for observations without a usable error value", {
+  # An arithmetic SD of 0 gives no weight
+  expect_snapshot(
+    taskObjective(errorTask("mle", yErrorValues = c(0.5, 0, 0))),
+    error = TRUE
+  )
+  expect_no_error(
+    taskObjective(errorTask("lsq", yErrorValues = c(0.5, 0, 0)))
+  )
+  expect_no_error(
+    taskObjective(errorTask(
+      "mle",
+      yErrorValues = c(0.5, 0, 0),
+      residualWeightingMethod = "none"
+    ))
+  )
+})
+
+test_that("mle with error weighting scores values of zero or below on the linear scale", {
+  # Values 5 / 0 / -4 µmol/l with an SD of 0.5 µmol/l
+  task <- errorTask("mle", yOffset = -5)
+  cost <- taskObjective(task)$evaluate(currStartValues(task))
+  expect_equal(cost$residualDetails$errorWeights, c(2, 2, 2))
+  expect_true(is.finite(cost$modelCost))
+})
+
+test_that("mle with error weighting stops for values of zero or below on the log scale", {
+  expect_snapshot(
+    suppressWarnings(
+      taskObjective(errorTask("mle", yOffset = -5, scaling = "log"))
+    ),
+    error = TRUE
+  )
+})
