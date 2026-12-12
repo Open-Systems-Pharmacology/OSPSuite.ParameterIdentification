@@ -360,21 +360,30 @@ test_that("log scaling accepts data sets without an LLOQ", {
 
 # Preconditions of maximum likelihood
 
-# A task with one data set "study" with the values 10 / 5 / 1 µmol/l shifted
-# by `yOffset` and the arithmetic SDs `yErrorValues`
+# A task with one data set "study" with the values `yValues` in µmol/l
+# shifted by `yOffset` and the arithmetic SDs `yErrorValues`, or geometric SDs
+# with `geometric = TRUE`
 errorTask <- function(
   objectiveType,
   yErrorValues = c(0.5, 0.5, 0.5),
   yOffset = 0,
   residualWeightingMethod = "error",
   dataWeights = NULL,
-  scaling = "lin"
+  scaling = "lin",
+  yValues = c(10, 5, 1),
+  lloq = NA,
+  geometric = FALSE
 ) {
   mapping <- transformedLloqMapping(
     c(study = yOffset),
-    lloq = NA,
+    lloq = lloq,
+    yValues = yValues,
     yErrorValues = yErrorValues
   )
+  if (geometric) {
+    dataSet <- mapping$observedDataSets$study
+    dataSet$yErrorType <- ospsuite::DataErrorType$GeometricStdDev
+  }
   mapping$scaling <- scaling
   if (!is.null(dataWeights)) {
     mapping$setDataWeights(list(study = dataWeights))
@@ -431,6 +440,35 @@ test_that("mle with error weighting scores values of zero or below on the linear
   cost <- taskObjective(task)$evaluate(currStartValues(task))
   expect_equal(cost$residualDetails$errorWeights, c(2, 2, 2))
   expect_true(is.finite(cost$modelCost))
+})
+
+test_that("mle checks the error values of BLQ observations after their substitution", {
+  # The BLQ value 0 has no geometric SD, the substituted half LLOQ of 1 has
+  task <- errorTask(
+    "mle",
+    yValues = c(10, 5, 0),
+    yErrorValues = c(1.5, 1.5, 1.5),
+    lloq = 2,
+    geometric = TRUE
+  )
+  cost <- taskObjective(task)$evaluate(currStartValues(task))
+  expect_true(all(cost$residualDetails$errorWeights != 1))
+  expect_true(is.finite(cost$modelCost))
+  task$configuration$blqMethod <- "none"
+  expect_snapshot(taskObjective(task), error = TRUE)
+})
+
+test_that("mle does not check observations that the cost leaves out", {
+  # An x offset of -90 moves the first of the times 60 / 120 / 180 below
+  # zero, where the cost has no observation
+  task <- errorTask(
+    "mle",
+    yErrorValues = c(0, 0.5, 0.5),
+    dataWeights = c(0, 1, 1)
+  )
+  task$outputMappings[[1]]$setDataTransformations(xOffsets = -90)
+  cost <- taskObjective(task)$evaluate(currStartValues(task))
+  expect_identical(cost$costVariables$nObservations, 2L)
 })
 
 test_that("mle with error weighting stops for values of zero or below on the log scale", {

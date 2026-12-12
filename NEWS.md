@@ -4,6 +4,7 @@
 
 - `estimateCI()` with `ciMethod = "bootstrap"` no longer fits Gaussian process models to aggregated data sets, so results with aggregated data change, `DiceKriging` is no longer a dependency, and aggregated data now require `PIOutputMapping$setSubjectCount()` (#355, #312, #318).
 - `estimateCI()` with `ciMethod = "bootstrap"` gives different results also for individual data, because a data set drawn `k` times now counts `k` times instead of `k²` and the output mappings of a task are drawn independently of each other (#203).
+- `estimateCI()` with `ciMethod = "bootstrap"` leaves the data sets that a replicate does not draw out of the replicate, instead of keeping them with a weight of zero. With `scaleVar = TRUE` and several output mappings the intervals change.
 - `PIResult$toDataFrame()` with `ciMethod = "PL"` reports the standard error `se` and the relative standard error `rse` instead of the `sd` and `cv` columns, and `toList()` and `print()` also show them (#370).
 - `PIConfiguration$objectiveType` (`"lsq"`, `"mle"`) replaces `objectiveFunctionOptions$objectiveFunctionType` and `modelCostField`. Setting `objectiveFunctionType` stops with an error (#291).
 - The M3 method for data below the limit of quantification (BLQ) is set with `PIConfiguration$blqMethod <- "m3"` (#248).

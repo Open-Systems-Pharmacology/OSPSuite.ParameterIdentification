@@ -148,6 +148,20 @@ test_that("resample() drops the data sets a replicate does not draw", {
   expect_length(data$outputMappings[[1]]$observedDataSets, 5)
 })
 
+test_that("resample() keeps the data sets of a mapping whose drawn data sets have no observations", {
+  # blqRemove removes every value of "removed", so a replicate that draws
+  # only that data set would leave the mapping without observations
+  mapping <- transformedLloqMapping(
+    c(removed = 0, quantified = 0),
+    yValues = list(c(1, 1, 1), c(10, 5, 4))
+  )
+  data <- PIObservations$new(list(mapping), "always")
+  for (seed in 1:10) {
+    resampled <- data$resample(seed)
+    expect_gt(length(resampled$observedData[[1]]$yValues), 0)
+  }
+})
+
 test_that("resample() keeps a mapping whose weights are all zero", {
   mapping <- PIOutputMapping$new(quantity = testQuantity())
   mapping$addObservedDataSets(syntheticObservedData())

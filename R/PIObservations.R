@@ -151,8 +151,11 @@ PIObservations <- R6::R6Class(
             function(dataSetWeights) all(dataSetWeights == 0),
             logical(1)
           )
-          # A mapping whose weights the user set to zero keeps its data sets
-          if (!all(isUndrawn)) {
+          # The data sets that remain must hold an observation of the fit. They
+          # hold none when `blqRemove` removes all their values, or when the
+          # user set all weights of the mapping to zero.
+          drawnNames <- names(weights[[idx]])[!isUndrawn]
+          if (any(drawnNames %in% private$.observedData[[idx]]$name)) {
             for (dataSetName in names(weights[[idx]])[isUndrawn]) {
               mapping$removeObservedDataSet(dataSetName)
             }

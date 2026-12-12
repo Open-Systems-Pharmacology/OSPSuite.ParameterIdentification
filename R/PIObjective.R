@@ -34,13 +34,22 @@ PIObjective <- R6::R6Class(
 
     # Stops for data that have no likelihood: a data weight of zero or below
     # is an infinite standard deviation, and with error weighting every
-    # observation needs a measured one
-    .stopOnUnscorableData = function(data, residualWeightingMethod) {
+    # observation needs a measured one. Checks the observations and values
+    # that `.mappingCostTerms()` scores.
+    .stopOnUnscorableData = function(data, residualWeightingMethod, blqMethod) {
       for (idx in seq_along(data$outputMappings)) {
         mapping <- data$outputMappings[[idx]]
         observed <- data$observedData[[idx]]
+        scored <- .finiteValues(
+          observed$xValues,
+          if (mapping$scaling == "log") {
+            observed$logYValues
+          } else {
+            observed$yValues
+          }
+        )
         for (dataSet in names(mapping$dataWeights)) {
-          rows <- observed$name == dataSet
+          rows <- observed$name == dataSet & scored
           weights <- mapping$dataWeights[[dataSet]][observed$dataSetIndex[rows]]
           if (any(weights <= 0)) {
             stop(
@@ -52,10 +61,17 @@ PIObjective <- R6::R6Class(
         if (residualWeightingMethod != "error") {
           next
         }
-        usable <- .hasUsableErrorValue(
+        yValues <- .applyBlqSubstitution(
           observed$yValues,
-          observed$yErrorValues,
-          observed$yErrorType,
+          observed$lloq,
+          observed$lloqHalf,
+          observed$censored,
+          blqMethod
+        )
+        usable <- .hasUsableErrorValue(
+          yValues[scored],
+          observed$yErrorValues[scored],
+          observed$yErrorType[scored],
           mapping$scaling
         )
         if (!all(usable)) {
@@ -142,7 +158,8 @@ PIObjective <- R6::R6Class(
       if (objectiveType == "mle") {
         private$.stopOnUnscorableData(
           data,
-          objectiveFunctionOptions$residualWeightingMethod
+          objectiveFunctionOptions$residualWeightingMethod,
+          blqMethod
         )
       }
       private$.model <- model
