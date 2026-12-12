@@ -94,7 +94,7 @@ test_that("evaluate() with an LLOQ gives the recorded cost of each blqMethod", {
     none = 778.1292477241019,
     lloq = 1113.5973312932574,
     lloqHalf = 1174.3753775817763,
-    m3 = 843.05727080080896
+    m3 = 34.291437810367164
   )
   for (blqMethod in names(recorded)) {
     task <- lloqTask(blqMethod)
@@ -103,6 +103,20 @@ test_that("evaluate() with an LLOQ gives the recorded cost of each blqMethod", {
       recorded[[blqMethod]]
     )
   }
+})
+
+test_that("the m3 likelihood is that of the quantified observations plus the censored term", {
+  task <- lloqTask("m3")
+  cost <- taskObjective(task)$evaluate(currStartValues(task))
+  quantified <- lloqTask("none")
+  quantified$configuration$objectiveType <- "mle"
+  quantified$configuration$blqRemove <- "always"
+  expect_gt(cost$costVariables$M3Contribution, 0)
+  expect_equal(
+    cost$modelCost,
+    taskObjective(quantified)$evaluate(currStartValues(quantified))$modelCost +
+      cost$costVariables$M3Contribution / 2
+  )
 })
 
 test_that("the objective of a task leaves out the BLQ observations removed by blqRemove", {

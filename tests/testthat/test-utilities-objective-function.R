@@ -860,8 +860,8 @@ test_that("kernel costs with an LLOQ equal the recorded values", {
       blqMethod = "m3",
       scaling = "lin",
       cv = 0.2
-    )$modelCost,
-    677.91813542239265
+    )$negLogLikelihood,
+    30.861462159377467
   )
 })
 
@@ -1541,8 +1541,8 @@ test_that("objective function with an LLOQ gives the recorded costs", {
   )
 })
 
-test_that("objective function equals 2.2.0.9009 with an LLOQ and m3", {
-  expectFrozenForSettings(
+test_that("objective function with an LLOQ and m3 gives the recorded costs", {
+  costs <- recordedCosts(
     twoOutputsTask(lloq = 0.5),
     list(
       list(blq = list(blqMethod = "m3")),
@@ -1552,6 +1552,15 @@ test_that("objective function equals 2.2.0.9009 with an LLOQ and m3", {
       )
     ),
     lipophilicityValues
+  )
+  expect_equal(
+    costs,
+    c(
+      60.9131927906554012,
+      55.8955494516766933,
+      11.3753899982947004,
+      9.2552232735343321
+    )
   )
 })
 
@@ -1576,7 +1585,7 @@ test_that("objective function with two LLOQs in an output mapping gives the reco
       9.0495445371042802
     )
   )
-  expectFrozenForSettings(
+  m3Costs <- recordedCosts(
     task,
     list(
       list(blq = list(blqMethod = "m3")),
@@ -1587,15 +1596,25 @@ test_that("objective function with two LLOQs in an output mapping gives the reco
     ),
     lipophilicityValues
   )
+  expect_equal(
+    m3Costs,
+    c(
+      55.327987715569670,
+      51.633055097101902,
+      10.957614639010629,
+      10.062463431079028
+    )
+  )
 })
 
 test_that("m3 censors only the observations at or below the LLOQ of their own data set", {
   dataSets <- testObservedDataMultiple()
   # The second data set has no LLOQ, and values below that of the first
-  lloq <- stats::median(dataSets$dataSet2$yValues)
+  lloq <- stats::median(dataSets$dataSet1$yValues)
   dataSets$dataSet1$LLOQ <- lloq
   censored <- sum(dataSets$dataSet1$yValues <= lloq)
   expect_gt(censored, 0)
+  expect_gt(sum(dataSets$dataSet2$yValues <= lloq), 0)
   task <- aciclovirTask(
     stats::setNames(list(dataSets), aciclovirPlasmaPaths[[1]])
   )
@@ -1829,8 +1848,8 @@ test_that("objective function for several data sets with LLOQs gives the recorde
   )
 })
 
-test_that("objective function equals 2.2.0.9009 for several data sets with m3", {
-  expectFrozenForSettings(
+test_that("objective function for several data sets with m3 gives the recorded costs", {
+  costs <- recordedCosts(
     severalDataSetsTask(),
     list(
       list(blq = list(blqMethod = "m3")),
@@ -1840,6 +1859,15 @@ test_that("objective function equals 2.2.0.9009 for several data sets with m3", 
       )
     ),
     lipophilicityValues
+  )
+  expect_equal(
+    costs,
+    c(
+      114.594678812093420,
+      105.450202280677644,
+      32.214127607573282,
+      25.253145849389924
+    )
   )
 })
 
@@ -1961,8 +1989,22 @@ test_that(".combineCostTerms equals the sum of the costs of 2.2.0.9009", {
   }
   terms <- list(kernelTerms(1L), .errorCostTerms(index = 2L), kernelTerms(3L))
   costs <- lapply(terms, function(t) {
-    t$nPositiveWeights <- NULL
-    do.call(.newModelCost, c(t, negLogLikelihood = NA_real_))
+    # The terms that `.combineCostTerms()` turns into the censored contribution
+    t[c(
+      "nPositiveWeights",
+      "scored",
+      "censoredLloq",
+      "censoredSimulated",
+      "censoredSigmaShape"
+    )] <- NULL
+    do.call(
+      .newModelCost,
+      c(
+        t,
+        negLogLikelihood = NA_real_,
+        M3Contribution = if (is.finite(t$modelCost)) 0 else Inf
+      )
+    )
   })
 
   expect_identical(
@@ -2044,12 +2086,6 @@ test_that("calculateCostMetrics equals 2.2.0.9009 in the settings above", {
     list(df = geometricDf, residualWeightingMethod = "error"),
     list(df = obsVsPredDf, robustMethod = "huber"),
     list(df = obsVsPredDf, robustMethod = "bisquare"),
-    list(
-      df = lloqDf,
-      blqMethod = "m3",
-      scaling = "lin",
-      cv = 0.2
-    ),
     list(df = obsVsPredDf, scaleVar = TRUE),
     list(df = infiniteDf)
   )
