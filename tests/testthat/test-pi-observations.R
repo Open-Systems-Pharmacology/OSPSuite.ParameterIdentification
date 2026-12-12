@@ -23,7 +23,6 @@ test_that("PIObservations reads the observed data of the output mappings once", 
 test_that("resample() is a function of the data and the seed", {
   mappings <- mixedMappings()
   data <- PIObservations$new(mappings)
-  individualName <- names(syntheticObservedData())[[1]]
   summary <- function(resampled) {
     lapply(resampled$outputMappings, function(mapping) {
       list(
@@ -45,11 +44,14 @@ test_that("resample() is a function of the data and the seed", {
     data$resample(5)$observedData,
     data$resample(4)$observedData
   ))
-  # Individual data keep their values, only their weights move
+  # Individual data that are drawn keep their values, only their weights move
+  resampledDataSets <- data$resample(4)$outputMappings[[1]]$observedDataSets
+  individualName <- intersect(
+    names(syntheticObservedData()),
+    names(resampledDataSets)
+  )[[1]]
   expect_identical(
-    data$resample(4)$outputMappings[[1]]$observedDataSets[[
-      individualName
-    ]]$yValues,
+    resampledDataSets[[individualName]]$yValues,
     mappings[[1]]$observedDataSets[[individualName]]$yValues
   )
 })
@@ -78,7 +80,7 @@ test_that("resample() leaves the data, the DataSet objects and the random state 
   ))
   expect_setequal(
     names(resampled$outputMappings[[1]]$dataWeights),
-    names(mappings[[1]]$observedDataSets)
+    names(resampled$outputMappings[[1]]$observedDataSets)
   )
 })
 
@@ -114,15 +116,47 @@ test_that("resample() draws only the weights of a mapping without a subject coun
   mapping$addObservedDataSets(syntheticObservedData())
   data <- PIObservations$new(list(mapping))
   resampled <- data$resample(2)
+  drawn <- names(resampled$outputMappings[[1]]$observedDataSets)
   expect_identical(
     resampled$outputMappings[[1]]$observedDataSets,
-    mapping$observedDataSets
+    mapping$observedDataSets[drawn]
   )
-  expect_identical(resampled$observedData, data$observedData)
   expect_false(identical(
     resampled$outputMappings[[1]]$dataWeights,
-    .completeDataWeights(mapping)
+    .completeDataWeights(mapping)[drawn]
   ))
+})
+
+test_that("resample() drops the data sets a replicate does not draw", {
+  mapping <- PIOutputMapping$new(quantity = testQuantity())
+  mapping$addObservedDataSets(syntheticObservedData())
+  data <- PIObservations$new(list(mapping))
+  # Seed 2 leaves out at least one of the five data sets
+  resampled <- data$resample(2)
+  resampledMapping <- resampled$outputMappings[[1]]
+  drawn <- names(resampledMapping$observedDataSets)
+  expect_lt(length(drawn), length(mapping$observedDataSets))
+  expect_gt(length(drawn), 0)
+  expect_named(resampledMapping$dataWeights, drawn)
+  expect_true(all(unlist(resampledMapping$dataWeights) > 0))
+  expect_setequal(unique(resampled$observedData[[1]]$name), drawn)
+  expect_identical(
+    length(resampled$observedData[[1]]$yValues),
+    sum(lengths(lapply(mapping$observedDataSets[drawn], `[[`, "yValues")))
+  )
+  # The mapping of the fit keeps all its data sets
+  expect_length(data$outputMappings[[1]]$observedDataSets, 5)
+})
+
+test_that("resample() keeps a mapping whose weights are all zero", {
+  mapping <- PIOutputMapping$new(quantity = testQuantity())
+  mapping$addObservedDataSets(syntheticObservedData())
+  dataSets <- mapping$observedDataSets
+  mapping$setDataWeights(lapply(dataSets, function(dataSet) {
+    rep(0, length(dataSet$yValues))
+  }))
+  resampled <- PIObservations$new(list(mapping))$resample(2)
+  expect_named(resampled$outputMappings[[1]]$observedDataSets, names(dataSets))
 })
 
 test_that("resample() redraws each data set with its own subject count", {

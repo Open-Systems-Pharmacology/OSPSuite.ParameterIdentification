@@ -35,6 +35,19 @@ test_that("the objective of a task and its bootstrap replicates use objectiveTyp
   expect_identical(replicate$evaluate(values), objective$evaluate(values))
 })
 
+test_that("a bootstrap replicate under mle has a finite likelihood", {
+  task <- testPiTask()
+  task$outputMappings[[1]]$addObservedDataSets(syntheticObservedData())
+  task$configuration$objectiveType <- "mle"
+  # Seed 2 leaves out at least one data set
+  replicate <- taskObjective(task, seed = 2)
+  expect_lt(
+    length(unique(replicate$observedData[[1]]$name)),
+    length(task$outputMappings[[1]]$observedDataSets)
+  )
+  expect_true(is.finite(replicate$evaluate(currStartValues(task))$modelCost))
+})
+
 test_that("a failed simulation under mle gives the infinite error cost", {
   task <- testModifiedTask()
   task$configuration$objectiveType <- "mle"

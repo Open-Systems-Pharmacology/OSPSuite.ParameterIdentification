@@ -119,7 +119,9 @@ PIObservations <- R6::R6Class(
     # sets of every output mapping resampled (see `.resampleDataSetWeights()`)
     # and the means of the aggregated data sets with a subject count redrawn,
     # all under `seed`. Aggregated data sets with error values keep their
-    # weights. The global random state is left as it was.
+    # weights. A data set that the replicate does not draw is left out, so
+    # that it does not count as observations. The global random state is left
+    # as it was.
     # @param seed Integer seed of the replicate.
     # @return A new `PIObservations` object.
     resample = function(seed) {
@@ -144,6 +146,18 @@ PIObservations <- R6::R6Class(
         })
         for (idx in seq_along(mappings)) {
           mapping <- mappings[[idx]]
+          isUndrawn <- vapply(
+            weights[[idx]],
+            function(dataSetWeights) all(dataSetWeights == 0),
+            logical(1)
+          )
+          # A mapping whose weights the user set to zero keeps its data sets
+          if (!all(isUndrawn)) {
+            for (dataSetName in names(weights[[idx]])[isUndrawn]) {
+              mapping$removeObservedDataSet(dataSetName)
+            }
+            weights[[idx]] <- weights[[idx]][!isUndrawn]
+          }
           # Weights for every data set first, so that replacing a data set
           # below does not warn about weights of other data sets
           mapping$setDataWeights(weights[[idx]])
