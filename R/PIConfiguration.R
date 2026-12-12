@@ -102,7 +102,8 @@ PIConfiguration <- R6::R6Class(
     #'   `lsq`. `mle` cannot be combined with a `robustMethod` other than
     #'   `none`, nor with `scaleVar = TRUE` together with
     #'   `residualWeightingMethod = "error"`, and its confidence intervals need
-    #'   `ciMethod = "bootstrap"`.
+    #'   `ciMethod = "bootstrap"`. `lsq` cannot be combined with
+    #'   `blqMethod = "m3"`.
     objectiveType = function(value) {
       if (missing(value)) {
         private$.objectiveType
@@ -140,7 +141,8 @@ PIConfiguration <- R6::R6Class(
     #' @field blqMethod Method selecting how retained BLQ observations
     #'   contribute to the cost. See
     #'   [`ospsuite.parameteridentification::BLQMethods`]. Defaults to
-    #'   `lloqHalf`.
+    #'   `lloqHalf`. `m3` needs `objectiveType = "mle"`, so set `objectiveType`
+    #'   first.
     blqMethod = function(value) {
       if (missing(value)) {
         private$.blqMethod
@@ -162,7 +164,8 @@ PIConfiguration <- R6::R6Class(
     },
 
     #' @field blqOptions Named list of parameters consumed by the `m3` BLQ
-    #'   method. Defaults in [`ospsuite.parameteridentification::BLQOptions`].
+    #'   method with `residualWeightingMethod = "error"`. Defaults in
+    #'   [`ospsuite.parameteridentification::BLQOptions`].
     #'   Partial lists are merged with the current settings. Only the provided
     #'   keys are updated and validated. Unknown keys produce a warning and are
     #'   ignored.

@@ -294,7 +294,9 @@ ErrorModels <- ospsuite.utils::enum(c(
 #' - **`lloqHalf`**: Substitute the observed value with half the LLOQ (Beal M5).
 #'   For a data set with a y offset, this is the midpoint between the
 #'   transformed value of zero and the transformed LLOQ.
-#' - **`m3`**: Add the censored-likelihood contribution (Beal M3).
+#' - **`m3`**: Treat the BLQ observation as censored (Beal M3). It has no
+#'   residual and contributes the probability that the value lies below its
+#'   LLOQ to the likelihood. Needs `objectiveType = "mle"`.
 #'
 #' @seealso The `error-calculation` vignette for the Beal (2001) method taxonomy.
 BLQMethods <- ospsuite.utils::enum(c(
@@ -307,8 +309,9 @@ BLQMethods <- ospsuite.utils::enum(c(
 #' BLQ Options for Censored Data Handling
 #'
 #' Default parameters consumed by the `m3` BLQ method to derive the standard
-#' deviation of the censored-likelihood contribution. Configured via the
-#' `blqOptions` field of `PIConfiguration`.
+#' deviation of a censored observation with
+#' `residualWeightingMethod = "error"`. Configured via the `blqOptions` field
+#' of `PIConfiguration`.
 #'
 #' @export
 #' @name BLQOptions
@@ -316,7 +319,10 @@ BLQMethods <- ospsuite.utils::enum(c(
 #' - **`cv`**: Coefficient of variation of a measurement at the LLOQ, a number
 #'   greater than 0 and at most 1. Default is `0.2`. Under linear scaling the
 #'   standard deviation of a censored observation is `cv` times its LLOQ, under
-#'   logarithmic scaling it is `sqrt(log(1 + cv^2))`.
+#'   logarithmic scaling it is `sqrt(log(1 + cv^2))`. It is read only with
+#'   `residualWeightingMethod = "error"`, where a censored observation has no
+#'   measured standard deviation. With `"none"` the censored observations
+#'   share the residual standard deviation estimated from the fit.
 BLQOptions <- ospsuite.utils::enum(list(
   cv = 0.2
 ))

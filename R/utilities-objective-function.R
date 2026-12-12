@@ -17,7 +17,8 @@
 #'   `"ArithmeticStdDev"`, `"GeometricStdDev"`.
 #' @param blqMethod A `BLQMethods` value selecting how observations at or
 #'   below their LLOQ (column `lloq`) contribute to the cost. Defaults to
-#'   `"none"`.
+#'   `"none"`. With `"m3"` they leave the residuals and the model cost, and
+#'   enter `negLogLikelihood` as censored observations.
 #' @param residualWeightingMethod A string indicating the method to weight the
 #'   residuals. Options include `"none"` (default) and `"error"`.
 #' @param robustMethod A string indicating the robust method to apply to the
@@ -32,7 +33,8 @@
 #'   frame on the log scale does not carry, so error weighting is meant for
 #'   `"lin"` only.
 #' @param cv Coefficient of variation of a measurement at the LLOQ, for
-#'   `blqMethod = "m3"`. Defaults to that of `BLQOptions`.
+#'   `blqMethod = "m3"` with `residualWeightingMethod = "error"`. Defaults to
+#'   that of `BLQOptions`.
 #'
 #' @details The function calculates the residuals between the simulated and
 #' observed values, applies the specified weighting method, and computes the

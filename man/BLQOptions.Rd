@@ -8,8 +8,9 @@ BLQOptions
 }
 \description{
 Default parameters consumed by the \code{m3} BLQ method to derive the standard
-deviation of the censored-likelihood contribution. Configured via the
-\code{blqOptions} field of \code{PIConfiguration}.
+deviation of a censored observation with
+\code{residualWeightingMethod = "error"}. Configured via the \code{blqOptions} field
+of \code{PIConfiguration}.
 }
 \details{
 Settings include:
@@ -17,6 +18,9 @@ Settings include:
 \item \strong{\code{cv}}: Coefficient of variation of a measurement at the LLOQ, a number
 greater than 0 and at most 1. Default is \code{0.2}. Under linear scaling the
 standard deviation of a censored observation is \code{cv} times its LLOQ, under
-logarithmic scaling it is \code{sqrt(log(1 + cv^2))}.
+logarithmic scaling it is \code{sqrt(log(1 + cv^2))}. It is read only with
+\code{residualWeightingMethod = "error"}, where a censored observation has no
+measured standard deviation. With \code{"none"} the censored observations
+share the residual standard deviation estimated from the fit.
 }
 }

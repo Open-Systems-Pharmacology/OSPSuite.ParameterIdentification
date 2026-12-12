@@ -94,21 +94,42 @@ A BLQ measurement is known only to lie between zero and the LLOQ. An observation
 - **`none`**: the observed value is used as stored.
 - **`lloq`**: the observed value is replaced by its LLOQ.
 - **`lloqHalf`** (default): the observed value is replaced by half its LLOQ (Beal's M5 method).
-- **`m3`**: the BLQ observation keeps its residual, and a term for the probability that the prediction lies below the LLOQ is added to the cost. This is a variant of Beal's M3 method. `blqOptions$cv` sets the coefficient of variation of a measurement at the LLOQ (default `0.2`, at most `1`).
+- **`m3`**: the BLQ observation is treated as censored (Beal's M3 method). It needs `objectiveType = "mle"` and is described below.
 
 The substitutions change only the observed value. With `residualWeightingMethod = "error"`, the substituted value is also the one its error weight is computed from.
 
 The data transformations of an output mapping apply to the LLOQ as well. With a y offset, a BLQ measurement lies between the transformed value of zero and the transformed LLOQ, and `lloqHalf` uses the midpoint of that interval. For example, an LLOQ of 2 with a y offset of 2 becomes an LLOQ of 4, and `lloqHalf` substitutes 3. With log scaling, the LLOQ must be positive after the transformations, and for `lloqHalf` the midpoint as well. Otherwise the parameter identification stops with an error that names the data sets.
 
+The method numbers refer to the strategies catalogued by Beal (2001), listed in the References section.
+
+### Censored Observations with `m3`
+
+With `m3`, a BLQ observation says only that the measurement lies below the LLOQ, and its stored value is not used. It has no residual. Instead, it adds the negative logarithm of the probability that a measurement around the simulated value falls below the LLOQ to the negative log-likelihood:
+
+$$
+-\ln \Phi\left( \frac{\text{LLOQ}_i - \hat{y}(t_i)}{\sigma_i} \right) ,
+$$
+
+where $\Phi$ is the standard normal distribution function. The term is close to zero when the simulated value lies well below the LLOQ, and grows the further it lies above. Quantified and BLQ observations are then scored by one likelihood, which is why `m3` needs `objectiveType = "mle"`. Set `objectiveType` first:
+
 ```{r, eval=FALSE}
-piConfiguration$blqRemove <- "trailingSingle"
+piConfiguration$objectiveType <- "mle"
 piConfiguration$blqMethod <- "m3"
+```
+
+The standard deviation $\sigma_i$ of a BLQ observation comes from the same error model as that of the quantified observations:
+
+- **`residualWeightingMethod = "none"`**: the BLQ observations share the standard deviation $\hat{\sigma}$ that is estimated from the residuals of the quantified observations. This is an approximation, because the BLQ observations themselves do not enter that estimate. It is close when few observations are BLQ and gets coarser as their share grows. At least one observation must be quantified.
+- **`residualWeightingMethod = "error"`**: a BLQ observation has no measured error value, so its standard deviation is that of a measurement at the LLOQ with the coefficient of variation `blqOptions$cv` (default `0.2`, at most `1`). On the linear scale this is `cv` times the LLOQ, which must not be zero. On the log scale it is `sqrt(log(1 + cv^2))`. BLQ observations need no error value.
+
+```{r, eval=FALSE}
+piConfiguration$objectiveFunctionOptions$residualWeightingMethod <- "error"
 piConfiguration$blqOptions <- list(cv = 0.2)
 ```
 
-`always` cannot be combined with `m3`, because no BLQ observation would be left to censor. With `trailingSingle`, the kept first observation of each trailing run is censored.
+A data weight divides the standard deviation of a BLQ observation as it does for a quantified one. The cost details report the sum of $-2 \ln \Phi$ over the BLQ observations as `M3Contribution`, and the residual details list the quantified observations only.
 
-The method numbers refer to the strategies catalogued by Beal (2001), listed in the References section.
+`blqRemove = "always"` cannot be combined with `m3`, because no BLQ observation would be left to censor. With `trailingSingle`, the kept first observation of each trailing run is censored.
 
 
 ## Advanced Error Model Customization
