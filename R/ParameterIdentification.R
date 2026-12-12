@@ -149,6 +149,17 @@ ParameterIdentification <- R6::R6Class(
       private$.objective
     },
 
+    # The Hessian and profile-likelihood intervals use least-squares formulas
+    .stopOnUnsupportedCI = function() {
+      ciMethod <- private$.configuration$ciMethod
+      if (
+        private$.configuration$objectiveType == "mle" &&
+          ciMethod %in% c("hessian", "PL")
+      ) {
+        stop(messages$errorCIMethodUnderMle(ciMethod), call. = FALSE)
+      }
+    },
+
     .assertNotPKMode = function(methodName) {
       if (!is.null(private$.pkMappings)) {
         stop(messages$errorMethodNotApplicableInPKMode(methodName))
@@ -499,6 +510,11 @@ ParameterIdentification <- R6::R6Class(
     #' @return A [`PIResult`] object in standard mode, or a `PKResult` object
     #'   (internal) when `pkOutputMappings` was provided.
     run = function() {
+      if (
+        is.null(private$.pkMappings) && private$.configuration$autoEstimateCI
+      ) {
+        private$.stopOnUnsupportedCI()
+      }
       # A bootstrap after the run needs the subject counts of the aggregated
       # data: check them before the optimization and before the previous
       # results are cleared
@@ -604,6 +620,7 @@ ParameterIdentification <- R6::R6Class(
     #'   updated to include confidence interval estimates.
     estimateCI = function() {
       private$.assertNotPKMode("estimateCI")
+      private$.stopOnUnsupportedCI()
       if (is.null(private$.lastOptimResult)) {
         stop(messages$errorMissingOptimizationResult())
       }

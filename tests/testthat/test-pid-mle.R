@@ -106,3 +106,49 @@ test_that("run() under mle finds the least-squares estimate with one standard de
     tolerance = 1e-6
   )
 })
+
+# The Hessian and profile-likelihood intervals use least-squares formulas
+
+test_that("run() under mle stops for the hessian and PL intervals before the fit", {
+  task <- testPiTask()
+  task$configuration$objectiveType <- "mle"
+  expect_snapshot(task$run(), error = TRUE)
+  task$configuration$ciMethod <- "PL"
+  expect_snapshot(task$run(), error = TRUE)
+  expect_null(task$.__enclos_env__$private$.lastOptimResult)
+})
+
+test_that("estimateCI() under mle stops for the hessian and PL intervals", {
+  task <- testPiTask()
+  task$configuration$objectiveType <- "mle"
+  task$configuration$autoEstimateCI <- FALSE
+  task$configuration$algorithmOptions <- list(maxeval = 2)
+  suppressMessages(task$run())
+  expect_snapshot(task$estimateCI(), error = TRUE)
+  task$configuration$ciMethod <- "PL"
+  expect_snapshot(task$estimateCI(), error = TRUE)
+})
+
+test_that("run() under mle estimates the bootstrap intervals of least squares", {
+  bootstrapFit <- function(objectiveType) {
+    mapping <- PIOutputMapping$new(quantity = testQuantity())
+    mapping$addObservedDataSets(syntheticObservedData())
+    task <- ParameterIdentification$new(
+      simulations = testSimulation(),
+      parameters = testParameters(),
+      outputMappings = mapping,
+      configuration = bootstrapPiConfiguration(iter = 40)
+    )
+    task$configuration$objectiveType <- objectiveType
+    suppressMessages(task$run()$toList())
+  }
+  mle <- bootstrapFit("mle")
+  lsq <- bootstrapFit("lsq")
+  expect_identical(mle$costDetails$objectiveType, "mle")
+  expect_null(mle$ciError)
+  expect_gt(mle$sd, 0)
+  # The replicates have the same estimates under both objectives
+  expect_equal(mle$sd, lsq$sd, tolerance = 1e-2)
+  expect_equal(mle$lowerCI, lsq$lowerCI, tolerance = 1e-2)
+  expect_equal(mle$upperCI, lsq$upperCI, tolerance = 1e-2)
+})

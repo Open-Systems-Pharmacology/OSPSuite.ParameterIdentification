@@ -20,7 +20,7 @@
 
 ## Major changes
 
-- Maximum-likelihood estimation with `PIConfiguration$objectiveType <- "mle"`. See `vignette("error-calculation")`.
+- Maximum-likelihood estimation with `PIConfiguration$objectiveType <- "mle"`. Its confidence intervals need `ciMethod = "bootstrap"`. See `vignette("error-calculation")`.
 - `PIConfiguration$blqRemove` now removes observations below the limit of quantification (BLQ) before the fit. `"always"` removes all of them, and `"trailingSingle"` keeps only the first observation of each data set's trailing BLQ run (#249).
 - `PIOutputMapping$setSubjectCount()` sets the number of subjects `n` behind aggregated data, as one number for all data sets of a mapping or a vector named by data set, and bootstrap confidence intervals redraw their means from the reported mean and `SD / sqrt(n)`. See `vignette("confidence-intervals")` (#203).
 - `PIOutputMapping$dataSetStructure` declares how several data sets on one output mapping relate to each other (`"independent"`, `"replicates"` or `"subjects"`), and the `hessian` confidence intervals account for it. See `vignette("confidence-intervals")` (#293).

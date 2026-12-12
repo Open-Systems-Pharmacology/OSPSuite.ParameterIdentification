@@ -27,7 +27,8 @@ squared residuals (\code{lsq}) or the negative log-likelihood (\code{mle}). See
 \code{\link{ObjectiveTypes}}. Defaults to
 \code{lsq}. \code{mle} cannot be combined with a \code{robustMethod} other than
 \code{none}, nor with \code{scaleVar = TRUE} together with
-\code{residualWeightingMethod = "error"}.}
+\code{residualWeightingMethod = "error"}, and its confidence intervals need
+\code{ciMethod = "bootstrap"}.}
 
     \item{\code{blqRemove}}{Mode selecting which BLQ observations enter the
 objective. See \code{\link{BLQRemoveModes}}.

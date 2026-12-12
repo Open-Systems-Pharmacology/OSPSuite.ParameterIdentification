@@ -101,7 +101,8 @@ PIConfiguration <- R6::R6Class(
     #'   [`ospsuite.parameteridentification::ObjectiveTypes`]. Defaults to
     #'   `lsq`. `mle` cannot be combined with a `robustMethod` other than
     #'   `none`, nor with `scaleVar = TRUE` together with
-    #'   `residualWeightingMethod = "error"`.
+    #'   `residualWeightingMethod = "error"`, and its confidence intervals need
+    #'   `ciMethod = "bootstrap"`.
     objectiveType = function(value) {
       if (missing(value)) {
         private$.objectiveType
