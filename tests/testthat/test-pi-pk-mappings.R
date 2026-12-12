@@ -87,6 +87,12 @@ test_that("ParameterIdentification$run() with pkOutputMappings returns PKResult"
   expect_s3_class(result, "PKResult")
 })
 
+test_that("run() with pkOutputMappings stops for objectiveType mle", {
+  task <- testPKTask()
+  task$configuration$objectiveType <- "mle"
+  expect_snapshot(task$run(), error = TRUE)
+})
+
 test_that("PKResult from pkOutputMappings has convergence field", {
   result <- testPKTask()$run()
   resultList <- result$toList()

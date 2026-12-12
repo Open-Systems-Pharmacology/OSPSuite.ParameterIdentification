@@ -120,6 +120,13 @@ ParameterIdentification <- R6::R6Class(
     #   `PIObjective` object.
     .objectiveFor = function() {
       if (is.null(private$.objective) && !is.null(private$.pkMappings)) {
+        objectiveType <- private$.configuration$objectiveType
+        if (objectiveType != "lsq") {
+          stop(
+            messages$errorObjectiveTypeInPKMode(objectiveType),
+            call. = FALSE
+          )
+        }
         private$.objective <- PKObjective$new(
           model = private$.model,
           pkMappings = private$.pkMappings
@@ -135,7 +142,8 @@ ParameterIdentification <- R6::R6Class(
           data = private$.data,
           objectiveFunctionOptions = private$.configuration$objectiveFunctionOptions,
           blqMethod = private$.configuration$blqMethod,
-          blqOptions = private$.configuration$blqOptions
+          blqOptions = private$.configuration$blqOptions,
+          objectiveType = private$.configuration$objectiveType
         )
       }
       private$.objective

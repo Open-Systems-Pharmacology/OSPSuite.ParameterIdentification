@@ -526,6 +526,13 @@ messages$errorObjectiveFunctionTypeRemoved <- function() {
   )
 }
 
+messages$errorObjectiveTypeInPKMode <- function(objectiveType) {
+  ospsuite.utils::cliFormat(
+    "PK metric targets are scored by least squares, but {.arg objectiveType} is {.val {objectiveType}}.",
+    "Set {.code objectiveType = \"lsq\"}, or use {.arg outputMappings} instead of {.arg pkOutputMappings}."
+  )
+}
+
 messages$errorMleRejectsRobust <- function(robustMethod) {
   ospsuite.utils::cliFormat(
     "{.code objectiveType = \"mle\"} cannot be combined with {.arg robustMethod} {.val {robustMethod}}.",

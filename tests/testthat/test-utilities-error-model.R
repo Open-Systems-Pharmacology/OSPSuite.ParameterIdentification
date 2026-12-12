@@ -139,3 +139,40 @@ test_that(".negLogLikelihood rejects an unrecognized error model", {
     )
   )
 })
+
+# A cost object with a weighted SSR of 8 over 4 observations
+leastSquaresCost <- function() {
+  .newModelCost(
+    modelCost = 8,
+    negLogLikelihood = 7.062019,
+    nObservations = 4,
+    weightedSSR = 8
+  )
+}
+
+test_that(".finalizeObjective leaves a least-squares cost unchanged", {
+  cost <- leastSquaresCost()
+  expect_identical(.finalizeObjective(cost, "lsq"), cost)
+})
+
+test_that(".finalizeObjective minimizes the likelihood under mle", {
+  cost <- leastSquaresCost()
+  finalized <- .finalizeObjective(cost, "mle")
+  expect_identical(finalized$modelCost, 7.062019)
+  expect_identical(finalized$objectiveType, "mle")
+  finalized$modelCost <- cost$modelCost
+  finalized$objectiveType <- cost$objectiveType
+  expect_identical(finalized, cost)
+})
+
+test_that(".finalizeObjective keeps the infinite cost of a failed evaluation", {
+  finalized <- .finalizeObjective(.createErrorCostStructure(), "mle")
+  expect_identical(finalized$modelCost, Inf)
+})
+
+test_that(".finalizeObjective rejects an unknown objective type", {
+  expect_snapshot(
+    error = TRUE,
+    .finalizeObjective(leastSquaresCost(), "nll")
+  )
+})

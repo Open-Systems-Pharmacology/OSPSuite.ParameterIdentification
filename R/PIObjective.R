@@ -26,6 +26,8 @@ PIObjective <- R6::R6Class(
     # `PIConfiguration$blqMethod` and `PIConfiguration$blqOptions`
     .blqMethod = NULL,
     .blqOptions = NULL,
+    # `PIConfiguration$objectiveType`
+    .objectiveType = NULL,
     # The objective function options of each output mapping, with its scaling,
     # `blqMethod` and `cv`
     .costControls = NULL
@@ -47,12 +49,14 @@ PIObjective <- R6::R6Class(
     #   `PIConfiguration$objectiveFunctionOptions`.
     # @param blqMethod `PIConfiguration$blqMethod`.
     # @param blqOptions The complete list of `PIConfiguration$blqOptions`.
+    # @param objectiveType `PIConfiguration$objectiveType`.
     initialize = function(
       model,
       data,
       objectiveFunctionOptions,
       blqMethod,
-      blqOptions
+      blqOptions,
+      objectiveType = "lsq"
     ) {
       ospsuite.utils::validateIsOfType(model, "SimulationModel")
       ospsuite.utils::validateIsOfType(data, "PIObservations")
@@ -62,6 +66,7 @@ PIObjective <- R6::R6Class(
       )
       ospsuite.utils::validateEnumValue(blqMethod, BLQMethods)
       ospsuite.utils::validateIsOption(blqOptions, BLQOptionSpecs)
+      ospsuite.utils::validateEnumValue(objectiveType, ObjectiveTypes)
       # A y offset can move the LLOQ or the midpoint of the BLQ interval to
       # zero or below, where the log scale has no value for them
       for (idx in seq_along(data$outputMappings)) {
@@ -101,6 +106,7 @@ PIObjective <- R6::R6Class(
       private$.objectiveFunctionOptions <- objectiveFunctionOptions
       private$.blqMethod <- blqMethod
       private$.blqOptions <- blqOptions
+      private$.objectiveType <- objectiveType
       private$.costControls <- lapply(data$outputMappings, function(mapping) {
         costControl <- objectiveFunctionOptions
         costControl$scaling <- mapping$scaling
@@ -125,7 +131,12 @@ PIObjective <- R6::R6Class(
         }
       )
       if (is.null(simulated)) {
-        return(.createErrorCostStructure())
+        return(
+          .finalizeObjective(
+            .createErrorCostStructure(),
+            private$.objectiveType
+          )
+        )
       }
       observedData <- private$.data$observedData
       costTerms <- vector("list", length(outputMappings))
@@ -140,10 +151,11 @@ PIObjective <- R6::R6Class(
           quantityPath = mapping$quantity$path
         )
       }
-      .combineCostTerms(
+      cost <- .combineCostTerms(
         costTerms,
         private$.costControls[[1]]$residualWeightingMethod
       )
+      .finalizeObjective(cost, private$.objectiveType)
     },
 
     # The objective on other data, with the same options and model.
@@ -155,7 +167,8 @@ PIObjective <- R6::R6Class(
         data = data,
         objectiveFunctionOptions = private$.objectiveFunctionOptions,
         blqMethod = private$.blqMethod,
-        blqOptions = private$.blqOptions
+        blqOptions = private$.blqOptions,
+        objectiveType = private$.objectiveType
       )
     }
   )

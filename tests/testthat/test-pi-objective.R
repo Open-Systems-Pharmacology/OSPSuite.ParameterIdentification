@@ -10,6 +10,41 @@ test_that("evaluate() returns the modelCost of the frozen objective function", {
   )
 })
 
+test_that("evaluate() under mle minimizes the likelihood of the least-squares cost", {
+  task <- testPiTask()
+  currVals <- currStartValues(task)
+  lsqCost <- taskObjective(task)$evaluate(currVals)
+  task$configuration$objectiveType <- "mle"
+  mleCost <- taskObjective(task)$evaluate(currVals)
+  expect_identical(mleCost$modelCost, lsqCost$negLogLikelihood)
+  expect_false(isTRUE(all.equal(mleCost$modelCost, lsqCost$modelCost)))
+  expect_identical(mleCost$objectiveType, "mle")
+  expect_identical(mleCost$costVariables, lsqCost$costVariables)
+  expect_identical(mleCost$residualDetails, lsqCost$residualDetails)
+})
+
+test_that("the objective of a task and its bootstrap replicates use objectiveType", {
+  task <- testPiTask()
+  task$configuration$objectiveType <- "mle"
+  values <- currStartValues(task)
+  priv <- task$.__enclos_env__$private
+  priv$.batchInitialization()
+  objective <- priv$.objectiveFor()
+  expect_identical(objective$evaluate(values)$objectiveType, "mle")
+  replicate <- objective$withData(PIObservations$new(priv$.outputMappings))
+  expect_identical(replicate$evaluate(values), objective$evaluate(values))
+})
+
+test_that("a failed simulation under mle gives the infinite error cost", {
+  task <- testModifiedTask()
+  task$configuration$objectiveType <- "mle"
+  suppressMessages(
+    cost <- taskObjective(task)$evaluate(currStartValues(task))
+  )
+  expect_identical(cost$modelCost, Inf)
+  expect_identical(cost$negLogLikelihood, Inf)
+})
+
 # The task with an LLOQ of 2.5 on its first observed data set
 lloqTask <- function(blqMethod = "lloqHalf") {
   task <- testPiTask()

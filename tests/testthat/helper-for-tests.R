@@ -675,7 +675,8 @@ taskObjective <- function(task, seed = NULL) {
     data = data,
     objectiveFunctionOptions = task$configuration$objectiveFunctionOptions,
     blqMethod = task$configuration$blqMethod,
-    blqOptions = task$configuration$blqOptions
+    blqOptions = task$configuration$blqOptions,
+    objectiveType = task$configuration$objectiveType
   )
 }
 
