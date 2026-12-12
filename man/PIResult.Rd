@@ -111,8 +111,13 @@ error, for the profile likelihood method
   \subsection{Returns}{
     A named list containing all result values and \code{costDetails},
 a \code{modelCost} object: \code{modelCost} (the total cost),
-\code{minLogProbability}, \code{costVariables} (one row with \code{nObservations},
-\code{M3Contribution}, \code{rawSSR} and \code{weightedSSR}) and \code{residualDetails}
+\code{negLogLikelihood} (the negative log-likelihood of the residuals as
+the cost weights them, on the scale of the output mapping. Compare
+it only between fits with the same scaling, weights and BLQ method,
+and not for a robust method or PK targets),
+\code{objectiveType}, \code{costVariables} (one row with \code{nObservations},
+\code{M3Contribution}, \code{rawSSR}, \code{weightedSSR} and \code{sumLogSigma}) and
+\code{residualDetails}
 (one row per observation with \code{index}, \code{dataSet}, \code{x}, \code{yObserved},
 \code{ySimulated}, \code{scaleFactor}, \code{errorWeights}, \code{robustWeights},
 \code{userWeights}, \code{totalWeights}, \code{rawResiduals} and

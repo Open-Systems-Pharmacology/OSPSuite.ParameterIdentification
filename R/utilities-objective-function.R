@@ -40,7 +40,9 @@
 #'
 #' @return A cost metrics summary list containing the following fields:
 #' - `modelCost`: The total cost calculated from the scaled sum of squared residuals.
-#' - `minLogProbability`: The minimum log probability indicating the model fit.
+#' - `negLogLikelihood`: The negative log-likelihood of the fit, see
+#'   `.combineCostTerms()`.
+#' - `objectiveType`: The objective function type, `"lsq"`.
 #' - `costVariables`: A dataframe with details on the cost calculations.
 #' - `residualDetails`: A dataframe with the calculated residuals and their weights.
 #' The summary has the class `modelCost`.
@@ -155,7 +157,7 @@
     lloqHalfLinear = lloq / 2
   )
 
-  .combineCostTerms(list(costTerms))
+  .combineCostTerms(list(costTerms), residualWeightingMethod)
 }
 
 #' Cost terms of one output mapping
@@ -189,7 +191,7 @@
 #'   observations on the scale of `observedY` and on the linear scale, `NA`
 #'   for none.
 #'
-#' @return A list of the arguments of `.newModelCost()`. When the model cost
+#' @return A list of cost terms for `.combineCostTerms()`. When the model cost
 #'   is `NA`, a warning and the terms of `.createErrorCostStructure()`.
 #' @keywords internal
 #' @noRd
@@ -279,13 +281,10 @@
 
   weightedSSR <- sum(weightedResiduals^2)
 
-  # Calculating log probability to evaluate model fit
-  logProbability <- -sum(stats::dnorm(
-    simulatedYApprox,
-    observedY,
-    1 / totalWeights,
-    log = TRUE
-  ))
+  # The standard deviation of a residual is proportional to the inverse of
+  # its applied weight. A weight of zero carries no likelihood information.
+  appliedWeights <- scaleFactor * totalWeights
+  hasWeight <- appliedWeights > 0
 
   # Ensure that the modelCost calculation does not result in NA
   if (is.na(weightedSSR + censoredContribution)) {
@@ -298,8 +297,9 @@
 
   list(
     modelCost = weightedSSR + censoredContribution,
-    minLogProbability = logProbability,
     nObservations = length(rawResiduals),
+    nPositiveWeights = sum(hasWeight),
+    sumLogSigma = -sum(log(appliedWeights[hasWeight])),
     M3Contribution = censoredContribution,
     rawSSR = sum(rawResiduals^2),
     weightedSSR = weightedSSR,
@@ -335,7 +335,7 @@
 #' @param quantityPath Path of the quantity of the output mapping, for the
 #'   message when no simulated or observed values enter the cost.
 #'
-#' @return A list of the arguments of `.newModelCost()`.
+#' @return A list of cost terms for `.combineCostTerms()`.
 #' @keywords internal
 #' @noRd
 .mappingCostTerms <- function(
@@ -462,16 +462,34 @@
 #'
 #' @description Sums the scalar cost terms of the output mappings in their
 #'   order and binds their per-observation terms into one `modelCost` object,
-#'   in one step. The result is identical to adding the `modelCost` objects of
-#'   the output mappings one after the other and binding their rows, as the
-#'   objective function of version 2.2.0.9009 did.
+#'   in one step. The model cost, the cost variables and the rows are identical
+#'   to adding the `modelCost` objects of the output mappings one after the
+#'   other and binding their rows, as the objective function of version
+#'   2.2.0.9009 did.
+#'
+#'   The negative log-likelihood is calculated once for all output mappings,
+#'   because they share the residual scale that is concentrated without error
+#'   weights. It counts the observations with a positive weight, includes the
+#'   censored contribution, and is infinite when a mapping has no cost.
+#'
+#'   It is the likelihood of the residuals as the cost weights them. The
+#'   standard deviation of a residual is proportional to the inverse of its
+#'   applied weight, so data weights, robust weights and `scaleVar` change it,
+#'   also with error weights. With a robust method the weights depend on the
+#'   residuals, and the values of two fits cannot be compared. The residuals
+#'   are on the scale of the cost, so values with linear and with log scaling
+#'   cannot be compared either. With `blqMethod = "m3"` a BLQ observation
+#'   contributes its residual and its censored contribution, as in the model
+#'   cost and with the scale of the model cost.
 #'
 #' @param costTerms A list of results of `.costKernel()`, one per output
 #'   mapping.
+#' @param residualWeightingMethod One of `residualWeightingOptions`, which
+#'   selects the error model of the likelihood.
 #' @return A `modelCost` object.
 #' @keywords internal
 #' @noRd
-.combineCostTerms <- function(costTerms) {
+.combineCostTerms <- function(costTerms, residualWeightingMethod) {
   sumOf <- function(field) Reduce(`+`, lapply(costTerms, `[[`, field))
   rowFields <- c(
     "x",
@@ -502,16 +520,31 @@
     use.names = FALSE
   )
 
+  weightedSSR <- sumOf("weightedSSR")
+  sumLogSigma <- sumOf("sumLogSigma")
+  M3Contribution <- sumOf("M3Contribution")
+  negLogLikelihood <- Inf
+  if (is.finite(weightedSSR)) {
+    negLogLikelihood <- .negLogLikelihood(
+      weightedSSR = weightedSSR,
+      nObservations = sumOf("nPositiveWeights"),
+      sumLogSigma = sumLogSigma,
+      errorModel = .errorModelFor(residualWeightingMethod)
+    ) +
+      M3Contribution
+  }
+
   do.call(
     .newModelCost,
     c(
       list(
         modelCost = sumOf("modelCost"),
-        minLogProbability = sumOf("minLogProbability"),
+        negLogLikelihood = negLogLikelihood,
         nObservations = sumOf("nObservations"),
-        weightedSSR = sumOf("weightedSSR"),
+        weightedSSR = weightedSSR,
         rawSSR = sumOf("rawSSR"),
-        M3Contribution = sumOf("M3Contribution")
+        M3Contribution = M3Contribution,
+        sumLogSigma = sumLogSigma
       ),
       rows
     )
@@ -657,24 +690,27 @@
 #' `.combineCostTerms()`). The constructor owns the `index` field.
 #'
 #' @param modelCost Total scalar cost the optimizer minimizes.
-#' @param minLogProbability Scalar negative log probability of the fit.
+#' @param negLogLikelihood Scalar negative log-likelihood of the fit.
 #' @param nObservations Number of observations entering the cost.
 #' @param weightedSSR Weighted sum of squared residuals.
 #' @param rawSSR Unweighted sum of squared residuals.
 #' @param M3Contribution Censored-data contribution to the cost.
+#' @param sumLogSigma Negated sum of the log of the applied weights of the
+#'   observations with a positive weight.
+#' @param objectiveType Objective function type the cost belongs to.
 #' @param x,yObserved,ySimulated,scaleFactor,errorWeights,robustWeights,userWeights,totalWeights,rawResiduals,weightedResiduals
 #'   Per-observation vectors forming `residualDetails`. Default to `NA_real_` for
 #'   the failure substitute.
 #' @param index Output-mapping index stored on every `residualDetails` row.
 #' @param dataSet Name of the observed data set of each observation, `NA` when
 #'   unknown.
-#' @return A `modelCost` object: a list with `modelCost`, `minLogProbability`,
-#'   `costVariables`, and `residualDetails`.
+#' @return A `modelCost` object: a list with `modelCost`, `negLogLikelihood`,
+#'   `objectiveType`, `costVariables`, and `residualDetails`.
 #' @keywords internal
 #' @noRd
 .newModelCost <- function(
   modelCost,
-  minLogProbability,
+  negLogLikelihood,
   nObservations,
   weightedSSR,
   rawSSR = NA_real_,
@@ -690,13 +726,16 @@
   rawResiduals = NA_real_,
   weightedResiduals = NA_real_,
   index = NA_real_,
-  dataSet = NA_character_
+  dataSet = NA_character_,
+  sumLogSigma = 0,
+  objectiveType = "lsq"
 ) {
   costVariables <- data.frame(
     nObservations = nObservations,
     M3Contribution = M3Contribution,
     rawSSR = rawSSR,
-    weightedSSR = weightedSSR
+    weightedSSR = weightedSSR,
+    sumLogSigma = sumLogSigma
   )
 
   residualDetails <- data.frame(
@@ -717,7 +756,8 @@
   structure(
     list(
       modelCost = modelCost,
-      minLogProbability = minLogProbability,
+      negLogLikelihood = negLogLikelihood,
+      objectiveType = objectiveType,
       costVariables = costVariables,
       residualDetails = residualDetails
     ),
@@ -914,7 +954,7 @@ plot.modelCost <- function(x, legpos = "topright", ...) {
 #' @keywords internal
 #' @noRd
 .createErrorCostStructure <- function(index = NA_real_) {
-  do.call(.newModelCost, .errorCostTerms(index = index))
+  .combineCostTerms(list(.errorCostTerms(index = index)), "none")
 }
 
 #' Cost terms of a failed evaluation
@@ -923,14 +963,15 @@ plot.modelCost <- function(x, legpos = "topright", ...) {
 #'   no observations and one `residualDetails` row of `NA` values.
 #'
 #' @param index Output-mapping index stored on the `residualDetails` row.
-#' @return A list of the arguments of `.newModelCost()`.
+#' @return A list of cost terms for `.combineCostTerms()`.
 #' @keywords internal
 #' @noRd
 .errorCostTerms <- function(index = NA_real_) {
   list(
     modelCost = Inf,
-    minLogProbability = Inf,
     nObservations = 0,
+    nPositiveWeights = 0,
+    sumLogSigma = 0,
     weightedSSR = Inf,
     rawSSR = Inf,
     M3Contribution = Inf,

@@ -320,7 +320,7 @@ test_that("lloqHalf substitutes the midpoint of the BLQ interval of data with a 
 test_that(".newModelCost builds the canonical schema with index owned by the constructor", {
   result <- .newModelCost(
     modelCost = 12.5,
-    minLogProbability = 7.25,
+    negLogLikelihood = 7.25,
     nObservations = 3,
     weightedSSR = 12.5,
     rawSSR = 14.0,
@@ -341,11 +341,18 @@ test_that(".newModelCost builds the canonical schema with index owned by the con
   expect_s3_class(result, "modelCost")
   expect_equal(
     names(result),
-    c("modelCost", "minLogProbability", "costVariables", "residualDetails")
+    c(
+      "modelCost",
+      "negLogLikelihood",
+      "objectiveType",
+      "costVariables",
+      "residualDetails"
+    )
   )
+  expect_identical(result$objectiveType, "lsq")
   expect_equal(
     names(result$costVariables),
-    c("nObservations", "M3Contribution", "rawSSR", "weightedSSR")
+    c("nObservations", "M3Contribution", "rawSSR", "weightedSSR", "sumLogSigma")
   )
   expect_equal(
     names(result$residualDetails),
@@ -370,7 +377,7 @@ test_that(".newModelCost builds the canonical schema with index owned by the con
 test_that(".newModelCost fills a single NA residual row when per-observation vectors are omitted", {
   result <- .newModelCost(
     modelCost = Inf,
-    minLogProbability = Inf,
+    negLogLikelihood = Inf,
     nObservations = 1,
     weightedSSR = Inf
   )
@@ -379,6 +386,191 @@ test_that(".newModelCost fills a single NA residual row when per-observation vec
   expect_equal(result$residualDetails$x, NA_real_)
   expect_equal(result$residualDetails$index, NA_real_)
   expect_equal(result$residualDetails$dataSet, NA_character_)
+})
+
+# negLogLikelihood
+
+# Cost terms of observations at 1, 2 and 3 h with the raw residuals -0.4, -0.7
+# and 0.8
+likelihoodTerms <- function(userWeights = rep(NA_real_, 3), ...) {
+  arguments <- utils::modifyList(
+    list(
+      simulatedX = c(1, 2, 3),
+      simulatedY = c(1, 2, 3),
+      observedX = c(1, 2, 3),
+      observedY = c(1.4, 2.7, 2.2),
+      userWeights = userWeights,
+      yErrorValues = NULL,
+      yErrorType = NULL,
+      residualWeightingMethod = "none",
+      robustMethod = "none",
+      scaleVar = FALSE,
+      censoredContribution = 0,
+      lloq = rep(NA_real_, 3),
+      blqMethod = "none",
+      scaling = "lin",
+      observedYLinear = c(1.4, 2.7, 2.2),
+      lloqLinear = rep(NA_real_, 3),
+      censored = rep(FALSE, 3),
+      lloqHalf = rep(NA_real_, 3),
+      lloqHalfLinear = rep(NA_real_, 3),
+      index = 1L
+    ),
+    list(...)
+  )
+  do.call(.costKernel, arguments)
+}
+likelihoodResiduals <- c(-0.4, -0.7, 0.8)
+
+# The Gaussian negative log-likelihood with the standard deviations
+# `scale / weights`, at the scale that maximizes it
+concentratedNegLogLikelihood <- function(residuals, weights = 1) {
+  scale <- sqrt(mean((residuals * weights)^2))
+  -sum(stats::dnorm(residuals, 0, scale / weights, log = TRUE))
+}
+
+test_that("negLogLikelihood concentrates one sigma without error weights", {
+  cost <- .combineCostTerms(list(likelihoodTerms()), "none")
+  expect_equal(
+    cost$negLogLikelihood,
+    concentratedNegLogLikelihood(likelihoodResiduals)
+  )
+  expect_identical(cost$costVariables$sumLogSigma, 0)
+  expect_identical(cost$objectiveType, "lsq")
+})
+
+test_that("negLogLikelihood concentrates one sigma over all output mappings", {
+  cost <- .combineCostTerms(
+    list(
+      likelihoodTerms(),
+      likelihoodTerms(simulatedY = c(2, 2, 2), index = 2L)
+    ),
+    "none"
+  )
+  expect_equal(
+    cost$negLogLikelihood,
+    concentratedNegLogLikelihood(c(likelihoodResiduals, 0.6, -0.7, -0.2))
+  )
+})
+
+test_that("negLogLikelihood scales the concentrated sigma by the data weights", {
+  dataWeights <- c(2, 1, 0.5)
+  cost <- .combineCostTerms(
+    list(likelihoodTerms(userWeights = dataWeights)),
+    "none"
+  )
+  expect_equal(
+    cost$negLogLikelihood,
+    concentratedNegLogLikelihood(likelihoodResiduals, dataWeights)
+  )
+  expect_equal(cost$costVariables$sumLogSigma, -sum(log(dataWeights)))
+})
+
+test_that("negLogLikelihood takes the measured standard deviations with error weights", {
+  standardDeviations <- c(0.5, 1, 2)
+  cost <- .combineCostTerms(
+    list(likelihoodTerms(
+      residualWeightingMethod = "error",
+      yErrorValues = standardDeviations,
+      yErrorType = rep("ArithmeticStdDev", 3)
+    )),
+    "error"
+  )
+  expect_equal(
+    cost$negLogLikelihood,
+    -sum(stats::dnorm(likelihoodResiduals, 0, standardDeviations, log = TRUE))
+  )
+})
+
+test_that("negLogLikelihood follows scaleVar only with error weights", {
+  # Without error weights the scale factor 1 / 3 moves into the concentrated
+  # sigma. With error weights it multiplies the measured standard deviations,
+  # as in the cost.
+  cost <- .combineCostTerms(list(likelihoodTerms(scaleVar = TRUE)), "none")
+  expect_equal(
+    cost$negLogLikelihood,
+    concentratedNegLogLikelihood(likelihoodResiduals)
+  )
+  expect_equal(cost$costVariables$sumLogSigma, 3 * log(3))
+
+  standardDeviations <- c(0.5, 1, 2)
+  cost <- .combineCostTerms(
+    list(likelihoodTerms(
+      scaleVar = TRUE,
+      residualWeightingMethod = "error",
+      yErrorValues = standardDeviations,
+      yErrorType = rep("ArithmeticStdDev", 3)
+    )),
+    "error"
+  )
+  expect_equal(
+    cost$negLogLikelihood,
+    -sum(stats::dnorm(
+      likelihoodResiduals,
+      0,
+      3 * standardDeviations,
+      log = TRUE
+    ))
+  )
+})
+
+test_that("negLogLikelihood leaves out observations with a weight of zero", {
+  cost <- .combineCostTerms(
+    list(likelihoodTerms(userWeights = c(1, 0, 1))),
+    "none"
+  )
+  expect_equal(
+    cost$negLogLikelihood,
+    concentratedNegLogLikelihood(likelihoodResiduals[c(1, 3)])
+  )
+  expect_identical(cost$costVariables$nObservations, 3L)
+
+  noWeight <- .combineCostTerms(
+    list(likelihoodTerms(userWeights = c(0, 0, 0))),
+    "none"
+  )
+  expect_identical(noWeight$negLogLikelihood, 0)
+})
+
+test_that("negLogLikelihood is finite when bisquare weighting gives a weight of zero", {
+  times <- 1:8
+  cost <- .combineCostTerms(
+    list(likelihoodTerms(
+      userWeights = rep(NA_real_, 8),
+      simulatedX = times,
+      simulatedY = rep(1, 8),
+      observedX = times,
+      observedY = c(1.1, 0.9, 1.2, 0.8, 1.1, 0.9, 1.05, 50),
+      observedYLinear = c(1.1, 0.9, 1.2, 0.8, 1.1, 0.9, 1.05, 50),
+      robustMethod = "bisquare",
+      lloq = rep(NA_real_, 8),
+      lloqLinear = rep(NA_real_, 8),
+      censored = rep(FALSE, 8),
+      lloqHalf = rep(NA_real_, 8),
+      lloqHalfLinear = rep(NA_real_, 8)
+    )),
+    "none"
+  )
+  expect_identical(cost$residualDetails$robustWeights[8], 0)
+  expect_true(is.finite(cost$negLogLikelihood))
+})
+
+test_that("negLogLikelihood includes the censored contribution", {
+  cost <- .calculateCostMetrics(blqDf(), blqMethod = "m3")
+  expect_gt(cost$costVariables$M3Contribution, 0)
+  expect_equal(
+    cost$negLogLikelihood - cost$costVariables$M3Contribution,
+    concentratedNegLogLikelihood(c(0, 1.3, -0.5))
+  )
+})
+
+test_that("negLogLikelihood is infinite when an output mapping has no cost", {
+  cost <- .combineCostTerms(
+    list(likelihoodTerms(), .errorCostTerms(index = 2L)),
+    "none"
+  )
+  expect_identical(cost$negLogLikelihood, Inf)
+  expect_identical(.pkModelCost(Inf, 1L)$negLogLikelihood, Inf)
 })
 
 # .createErrorCostStructure
@@ -431,7 +623,8 @@ test_that("a mapping whose cost cannot be computed adds no observations to the c
     index = 1L
   )
   combined <- .combineCostTerms(
-    list(threeObservations, .errorCostTerms(index = 2L))
+    list(threeObservations, .errorCostTerms(index = 2L)),
+    "none"
   )
   expect_equal(combined$costVariables$nObservations, 3)
 })
@@ -449,7 +642,7 @@ test_that(".validateModelCost stops on an object that is not a modelCost", {
 
 test_that(".validateModelCost names the missing fields", {
   cost <- .createErrorCostStructure()
-  cost$minLogProbability <- NULL
+  cost$negLogLikelihood <- NULL
   cost$costVariables$weightedSSR <- NULL
   cost$residualDetails$totalWeights <- NULL
   expect_snapshot(.validateModelCost(cost), error = TRUE)
@@ -537,7 +730,7 @@ test_that("calculateCostMetrics returns expected cost metrics for valid input da
   result <- .calculateCostMetrics(obsVsPredDf)
   expect_s3_class(result, "modelCost")
   expect_true(all(
-    c("modelCost", "minLogProbability", "costVariables", "residualDetails") %in%
+    c("modelCost", "negLogLikelihood", "costVariables", "residualDetails") %in%
       names(result)
   ))
 })
@@ -966,9 +1159,15 @@ test_that("the cost of two simulations is the sum of their costs", {
     po <- objective("PO250", values)
 
     expect_identical(both$modelCost, po$modelCost + iv$modelCost)
-    expect_identical(
-      both$minLogProbability,
-      po$minLogProbability + iv$minLogProbability
+    weightedResiduals <- both$residualDetails$weightedResiduals
+    expect_equal(
+      both$negLogLikelihood,
+      -sum(stats::dnorm(
+        weightedResiduals,
+        0,
+        sqrt(mean(weightedResiduals^2)),
+        log = TRUE
+      ))
     )
     expect_identical(both$costVariables, po$costVariables + iv$costVariables)
     # The first output mapping is that of the oral simulation, the second
@@ -1216,7 +1415,9 @@ expectFrozenObjective <- function(task, values, bootstrapSeed = NULL) {
   for (value in values) {
     testthat::expect_equal(
       withWarningMessages(asFrozenCost(objective$evaluate(value))),
-      withWarningMessages(frozenObjectiveFunction(task, value, bootstrapSeed)),
+      withWarningMessages(withoutLikelihood(
+        frozenObjectiveFunction(task, value, bootstrapSeed)
+      )),
       tolerance = 1e-9
     )
   }
@@ -1543,6 +1744,25 @@ test_that("objective function equals 2.2.0.9009 for several data sets", {
   )
 })
 
+test_that("evaluate() takes the measured standard deviations with error weights", {
+  task <- severalDataSetsTask(lloq = FALSE)
+  applyCostSetting(task, options = list(residualWeightingMethod = "error"))
+  # The data sets without error values warn and get unit weights
+  cost <- withWarningMessages(
+    taskObjective(task)$evaluate(lipophilicityValues[[1]])
+  )$value
+  details <- cost$residualDetails
+  expect_equal(
+    cost$negLogLikelihood,
+    -sum(stats::dnorm(
+      details$rawResiduals,
+      0,
+      1 / details$totalWeights,
+      log = TRUE
+    ))
+  )
+})
+
 test_that("objective function for several data sets with LLOQs gives the recorded costs", {
   task <- severalDataSetsTask()
   # Whether the LLOQ and geometric SDs follow the y transformations depends on
@@ -1712,17 +1932,18 @@ test_that(".combineCostTerms equals the sum of the costs of 2.2.0.9009", {
     )
   }
   terms <- list(kernelTerms(1L), .errorCostTerms(index = 2L), kernelTerms(3L))
-  costs <- lapply(terms, function(t) do.call(.newModelCost, t))
+  costs <- lapply(terms, function(t) {
+    t$nPositiveWeights <- NULL
+    do.call(.newModelCost, c(t, negLogLikelihood = NA_real_))
+  })
 
   expect_identical(
-    .combineCostTerms(terms),
-    Reduce(frozenSummarizeCostLists, costs)
+    withoutLikelihood(.combineCostTerms(terms, "none")),
+    withoutLikelihood(Reduce(frozenSummarizeCostLists, costs))
   )
-  expect_identical(.combineCostTerms(terms[1]), costs[[1]])
-  expect_identical(.createErrorCostStructure(index = 2L), costs[[2]])
   expect_identical(
     asFrozenCost(.createErrorCostStructure(index = 2L)),
-    frozenCreateErrorCostStructure(index = 2L)
+    withoutLikelihood(frozenCreateErrorCostStructure(index = 2L))
   )
 })
 
@@ -1758,7 +1979,8 @@ test_that(".combineCostTerms keeps the data sets next to mappings without them",
   expect_identical(infinite$modelCost, Inf)
 
   combined <- .combineCostTerms(
-    list(healthy, .errorCostTerms(index = 2L), infinite)
+    list(healthy, .errorCostTerms(index = 2L), infinite),
+    "none"
   )
   expect_identical(
     combined$residualDetails$dataSet,
@@ -1809,9 +2031,9 @@ test_that("calculateCostMetrics equals 2.2.0.9009 in the settings above", {
         .calculateCostMetrics,
         setting
       ))),
-      withWarningMessages(
+      withWarningMessages(withoutLikelihood(
         do.call(frozenCalculateCostMetrics, frozenCostArguments(setting))
-      )
+      ))
     )
   }
 })

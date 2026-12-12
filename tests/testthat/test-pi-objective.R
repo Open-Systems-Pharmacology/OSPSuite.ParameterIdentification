@@ -4,7 +4,10 @@ test_that("evaluate() returns the modelCost of the frozen objective function", {
   currVals <- currStartValues(task)
   cost <- objective$evaluate(currVals)
   expect_s3_class(cost, "modelCost")
-  expect_identical(asFrozenCost(cost), frozenObjectiveFunction(task, currVals))
+  expect_identical(
+    asFrozenCost(cost),
+    withoutLikelihood(frozenObjectiveFunction(task, currVals))
+  )
 })
 
 # The task with an LLOQ of 2.5 on its first observed data set

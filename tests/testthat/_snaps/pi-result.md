@@ -92,12 +92,15 @@
       $modelCost
       [1] 156.2675
       
-      $minLogProbability
-      [1] 88.24208
+      $negLogLikelihood
+      [1] 30.20353
+      
+      $objectiveType
+      [1] "lsq"
       
       $costVariables
-        nObservations M3Contribution   rawSSR weightedSSR
-      1            11              0 156.2675    156.2675
+        nObservations M3Contribution   rawSSR weightedSSR sumLogSigma
+      1            11              0 156.2675    156.2675           0
       
       $residualDetails
          index                                 dataSet          x  yObserved
