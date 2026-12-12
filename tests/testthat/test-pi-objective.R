@@ -48,6 +48,25 @@ test_that("a bootstrap replicate under mle has a finite likelihood", {
   expect_true(is.finite(replicate$evaluate(currStartValues(task))$modelCost))
 })
 
+test_that("a bootstrap replicate under mle draws again when its data sets have no observations", {
+  # blqRemove removes every value of "removed", and seed 2 first draws only
+  # that data set
+  mapping <- transformedLloqMapping(
+    c(removed = 0, quantified = 0),
+    yValues = list(c(1, 1, 1), c(10, 5, 4))
+  )
+  task <- ParameterIdentification$new(
+    simulations = testSimulation(),
+    parameters = testParameters(testSimulation()),
+    outputMappings = mapping
+  )
+  task$configuration$blqRemove <- "always"
+  task$configuration$objectiveType <- "mle"
+  replicate <- taskObjective(task, seed = 2)
+  expect_identical(unique(replicate$observedData[[1]]$name), "quantified")
+  expect_true(is.finite(replicate$evaluate(currStartValues(task))$modelCost))
+})
+
 test_that("a failed simulation under mle gives the infinite error cost", {
   task <- testModifiedTask()
   task$configuration$objectiveType <- "mle"
@@ -424,6 +443,14 @@ test_that("mle with error weighting stops for observations without a usable erro
   )
   expect_no_error(
     taskObjective(errorTask("lsq", yErrorValues = c(0.5, 0, 0)))
+  )
+  # An infinite SD gives a weight of zero
+  expect_snapshot(
+    taskObjective(errorTask("mle", yErrorValues = c(0.5, Inf, 0.5))),
+    error = TRUE
+  )
+  expect_no_error(
+    taskObjective(errorTask("lsq", yErrorValues = c(0.5, Inf, 0.5)))
   )
   expect_no_error(
     taskObjective(errorTask(
