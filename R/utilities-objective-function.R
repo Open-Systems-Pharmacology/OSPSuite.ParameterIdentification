@@ -118,6 +118,11 @@
     stop(messages$errorNoDataForCost("observed"))
   }
 
+  # The data frame carries no data transformations, so the BLQ interval
+  # starts at zero
+  lloq <- observedData$lloq %||% rep(NA_real_, nrow(observedData))
+  censored <- .isBlqValues(observedData[["yValues"]], lloq)
+
   # Applying M3 method for censored error calculation
   censoredContribution <- 0
   if (blqMethod == "m3") {
@@ -125,13 +130,10 @@
       observed = observedData,
       simulated = simulatedData,
       scaling = scaling,
-      cv = cv
+      cv = cv,
+      censored = censored
     )
   }
-
-  # The data frame carries no data transformations, so the BLQ interval
-  # starts at zero
-  lloq <- observedData$lloq %||% rep(NA_real_, nrow(observedData))
   costTerms <- .costKernel(
     simulatedX = simulatedData[["xValues"]],
     simulatedY = simulatedData[["yValues"]],
@@ -150,7 +152,7 @@
     scaling = scaling,
     observedYLinear = observedData[["yValues"]],
     lloqLinear = lloq,
-    censored = .isBlqValues(observedData[["yValues"]], lloq),
+    censored = censored,
     lloqHalf = if (scaling == "log") lloq - log(2) else lloq / 2,
     lloqHalfLinear = lloq / 2
   )
@@ -408,7 +410,8 @@
         yValues = simulatedY
       ),
       scaling = costControl$scaling,
-      cv = costControl$cv
+      cv = costControl$cv,
+      censored = observed$censored[keepObserved]
     )
   }
 
@@ -584,9 +587,9 @@
 #'   `dataSetIndex` (the position of the observation in its data set, for the
 #'   data weights), `xValues`, `xDimension`, `yValues`, `yErrorValues`,
 #'   `yErrorType`, `lloq`, `censored` (`TRUE` for a value at or below its
-#'   LLOQ, the one test of censoring that removal and substitution read) and
-#'   `lloqHalf` (the midpoint of the BLQ interval,
-#'   which is half the LLOQ without a y offset), the log-transformed
+#'   LLOQ, the one test of censoring that removal, substitution and M3 read)
+#'   and `lloqHalf` (the midpoint of the BLQ interval, which is half the LLOQ
+#'   without a y offset), the log-transformed
 #'   `logYValues`, `logLloq` and `logLloqHalf`, and `logEpsilon` and `xUnit`,
 #'   the unit of the x values.
 #' @keywords internal
@@ -968,6 +971,8 @@ plot.modelCost <- function(x, legpos = "topright", ...) {
 #' @param cv Numeric, coefficient of variation of a measurement at the LLOQ.
 #'   The standard deviation of a censored observation is `cv` times its LLOQ
 #'   under linear scaling and `sqrt(log(1 + cv^2))` under logarithmic scaling.
+#' @param censored Logical vector, `TRUE` for each row of `observed` that is
+#'   BLQ. Defaults to `.isBlqValues()` on the `yValues` and `lloq` columns.
 #' @return Numeric value representing the sum of squared errors for censored
 #'   observations, contributing to the model's total cost.
 #' @keywords internal
@@ -979,7 +984,8 @@ plot.modelCost <- function(x, legpos = "topright", ...) {
   observed,
   simulated,
   scaling,
-  cv
+  cv,
+  censored = .isBlqValues(observed$yValues, observed$lloq)
 ) {
   ospsuite.utils::validateIsIncluded(c("lloq", "xValues"), colnames(observed))
   ospsuite.utils::validateIsNumeric(cv)
@@ -990,19 +996,9 @@ plot.modelCost <- function(x, legpos = "topright", ...) {
 
   if (length(lloq) == 0) {
     stop("LLOQ value not provided with the data.")
-  } else if (any(is.na(observed$lloq))) {
-    observed$lloq[is.na(observed$lloq)] <- min(lloq, na.rm = TRUE)
   }
 
-  # Identify censored and uncensored observations based on LLOQ
-  observedUncensored <- observed[
-    is.na(observed$lloq) |
-      (observed$yValues > observed$lloq),
-  ]
-  observedCensored <- observed[
-    !is.na(observed$lloq) &
-      (observed$yValues <= observed$lloq),
-  ]
+  observedCensored <- observed[censored, ]
   # Summed in time order, since without extended precision the sum depends on
   # the order of its terms in the last bit
   observedCensored <- observedCensored[order(observedCensored$xValues), ]

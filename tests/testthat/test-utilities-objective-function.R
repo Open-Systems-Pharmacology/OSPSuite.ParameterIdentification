@@ -133,6 +133,58 @@ test_that(".calculateCensoredContribution uses the LLOQ of each censored value",
   )
 })
 
+test_that(".calculateCensoredContribution scores only observations at or below their own LLOQ", {
+  # Data set A has an LLOQ of 1 and data set B none, so B's 0.5 is quantified
+  observed <- data.frame(
+    xValues = c(60, 120, 60, 120),
+    xUnit = "min",
+    xDimension = "Time",
+    yValues = c(5, 0.5, 3, 0.5),
+    lloq = c(1, 1, NA, NA)
+  )
+  simulated <- data.frame(
+    xValues = c(60, 120),
+    xUnit = "min",
+    xDimension = "Time",
+    yValues = c(4, 0.8)
+  )
+  expect_equal(
+    .calculateCensoredContribution(
+      observed = observed,
+      simulated = simulated,
+      scaling = "lin",
+      cv = 0.2
+    ),
+    -2 * log10(stats::pnorm((1 - 0.8) / (0.2 * 1)))
+  )
+})
+
+test_that(".calculateCensoredContribution scores the observations flagged in censored", {
+  observed <- data.frame(
+    xValues = c(60, 120),
+    xUnit = "min",
+    xDimension = "Time",
+    yValues = log(c(0.5, 0.5)),
+    lloq = log(c(1, 1))
+  )
+  simulated <- data.frame(
+    xValues = c(60, 120),
+    xUnit = "min",
+    xDimension = "Time",
+    yValues = log(c(1, 2))
+  )
+  expect_equal(
+    .calculateCensoredContribution(
+      observed = observed,
+      simulated = simulated,
+      scaling = "log",
+      cv = 0.2,
+      censored = c(FALSE, TRUE)
+    ),
+    -2 * log10(stats::pnorm((log(1) - log(2)) / sqrt(log(1 + 0.2^2))))
+  )
+})
+
 test_that(".calculateCensoredContribution keeps a positive log-scale SD for a tiny cv", {
   # 1 + cv^2 rounds to 1 for cv = 1e-9, so the SD must not be computed from it.
   # A prediction at the LLOQ then has probability 0.5 of lying below it.
