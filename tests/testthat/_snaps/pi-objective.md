@@ -114,6 +114,15 @@
       ! `objectiveType = "mle"` with `residualWeightingMethod = "error"` needs a usable error value for every observation, and "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)" has 2 observations without one.
       Supply the error values, or set `residualWeightingMethod = "none"` to estimate one residual standard deviation.
 
+---
+
+    Code
+      taskObjective(errorTask("mle", yErrorValues = c(0.5, Inf, 0.5)))
+    Condition
+      Error:
+      ! `objectiveType = "mle"` with `residualWeightingMethod = "error"` needs a usable error value for every observation, and "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)" has 1 observation without one.
+      Supply the error values, or set `residualWeightingMethod = "none"` to estimate one residual standard deviation.
+
 # mle checks the error values of BLQ observations after their substitution
 
     Code

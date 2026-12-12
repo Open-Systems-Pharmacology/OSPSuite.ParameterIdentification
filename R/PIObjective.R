@@ -68,12 +68,14 @@ PIObjective <- R6::R6Class(
           observed$censored,
           blqMethod
         )
+        # An infinite standard deviation gives a weight of zero
         usable <- .hasUsableErrorValue(
           yValues[scored],
           observed$yErrorValues[scored],
           observed$yErrorType[scored],
           mapping$scaling
-        )
+        ) &
+          is.finite(observed$yErrorValues[scored])
         if (!all(usable)) {
           stop(
             messages$errorUnusableErrorValues(
