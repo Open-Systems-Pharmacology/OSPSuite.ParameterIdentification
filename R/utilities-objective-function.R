@@ -269,8 +269,9 @@
   # Calculate raw residuals
   rawResiduals <- simulatedYApprox - observedY
 
-  # Scaling residuals by the number of observations if requested
-  scaleFactor <- if (scaleVar) 1 / length(observedY) else 1
+  # Scaling residuals by the number of observations if requested. The
+  # censored ones count, so a mapping without residuals keeps a factor.
+  scaleFactor <- if (scaleVar) 1 / length(scored) else 1
   normalizedResiduals <- rawResiduals * scaleFactor
 
   # Determining the method for residual weighting
@@ -730,7 +731,8 @@
 #' @param nObservations Number of observations entering the cost.
 #' @param weightedSSR Weighted sum of squared residuals.
 #' @param rawSSR Unweighted sum of squared residuals.
-#' @param M3Contribution Censored-data contribution to the cost.
+#' @param M3Contribution Sum of `-2 ln` of the censoring probabilities of
+#'   the censored observations, half of which is part of `negLogLikelihood`.
 #' @param sumLogSigma Negated sum of the log of the applied weights of the
 #'   observations with a positive weight.
 #' @param objectiveType Objective function type the cost belongs to.
@@ -1048,8 +1050,9 @@ plot.modelCost <- function(x, legpos = "topright", ...) {
 #'
 #' @description The M3 term: `-2 ln` of the probability that a value with
 #'   the simulated mean and the given standard deviation lies below the LLOQ,
-#'   summed over the censored observations. A probability of zero counts as
-#'   the smallest positive number, so the term stays finite.
+#'   summed over the censored observations. The logarithm is taken inside
+#'   `pnorm()`, so the term keeps growing where the probability itself is
+#'   zero in double precision.
 #'
 #' @param lloq,simulated LLOQ and simulated value of each censored
 #'   observation, on the scale of the residuals.
@@ -1059,8 +1062,7 @@ plot.modelCost <- function(x, legpos = "topright", ...) {
 #' @keywords internal
 #' @noRd
 .calculateCensoredContribution <- function(lloq, simulated, sigma) {
-  probabilities <- stats::pnorm((lloq - simulated) / sigma)
-  sum(-2 * log(pmax(probabilities, .Machine$double.xmin)))
+  sum(-2 * stats::pnorm((lloq - simulated) / sigma, log.p = TRUE))
 }
 
 #' Calculate Huber Weights for Residuals

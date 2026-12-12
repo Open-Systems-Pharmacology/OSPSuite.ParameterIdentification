@@ -114,7 +114,11 @@ a \code{modelCost} object: \code{modelCost} (the total cost),
 \code{negLogLikelihood} (the negative log-likelihood of the residuals as
 the cost weights them, on the scale of the output mapping. Compare
 it only between fits with the same scaling, weights and BLQ method,
-and not for a robust method or PK targets),
+and not for a robust method or PK targets. With \code{blqMethod = "m3"}
+\code{residualDetails} and the sums of squares hold the quantified
+observations only, \code{M3Contribution} is the sum of \verb{-2 ln}
+of the probabilities that the BLQ observations lie below their LLOQ,
+and half of it is part of \code{negLogLikelihood}),
 \code{objectiveType}, \code{costVariables} (one row with \code{nObservations},
 \code{M3Contribution}, \code{rawSSR}, \code{weightedSSR} and \code{sumLogSigma}) and
 \code{residualDetails}

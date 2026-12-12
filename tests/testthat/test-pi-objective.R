@@ -596,3 +596,26 @@ test_that("a bootstrap replicate under mle with m3 draws again without a quantif
   expect_identical(unique(replicate$observedData[[1]]$name), "quantified")
   expect_true(is.finite(replicate$evaluate(currStartValues(task))$modelCost))
 })
+
+test_that("the bootstrap of a task with m3 requires a quantified observation", {
+  mapping <- transformedLloqMapping(
+    c(censored = 0, quantified = 0),
+    yValues = list(c(1, 1, 1), c(10, 5, 4))
+  )
+  task <- ParameterIdentification$new(
+    simulations = testSimulation(),
+    parameters = testParameters(testSimulation()),
+    outputMappings = mapping
+  )
+  drawnNames <- function(seed) {
+    priv <- task$.__enclos_env__$private
+    priv$.batchInitialization()
+    priv$.objectiveFor()
+    unique(priv$.data$resample(seed)$observedData[[1]]$name)
+  }
+  # Seed 2 first draws only the censored data set
+  expect_identical(drawnNames(2), "censored")
+  task$configuration$objectiveType <- "mle"
+  task$configuration$blqMethod <- "m3"
+  expect_identical(drawnNames(2), "quantified")
+})

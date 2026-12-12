@@ -43,11 +43,14 @@ test_that(".calculateCensoredContribution is 0 without censored values", {
   )
 })
 
-test_that(".calculateCensoredContribution stays finite far above the LLOQ", {
-  expect_equal(
-    .calculateCensoredContribution(1, 1000, 0.2),
-    -2 * log(.Machine$double.xmin)
-  )
+test_that(".calculateCensoredContribution keeps growing far above the LLOQ", {
+  # 95 and 495 standard deviations above the LLOQ, where the probability
+  # itself is zero in double precision
+  far <- .calculateCensoredContribution(1, 20, 0.2)
+  farther <- .calculateCensoredContribution(1, 100, 0.2)
+  expect_equal(far, -2 * stats::pnorm(-95, log.p = TRUE))
+  expect_true(is.finite(farther))
+  expect_gt(farther, far)
 })
 
 
@@ -490,6 +493,18 @@ test_that("the standard deviation of a censored observation follows the error mo
   expect_equal(
     errorTerms(scaling = "log")$censoredSigmaShape,
     sqrt(log(1 + 0.3^2)) / 2
+  )
+})
+
+test_that("scaleVar counts the censored observations of a mapping", {
+  # Three observations, all censored: the factor is 1 / 3 and not 1 / 0
+  terms <- censoredTerms(censored = rep(TRUE, 3), scaleVar = TRUE)
+  expect_identical(terms$nObservations, 0L)
+  expect_equal(terms$censoredSigmaShape, rep(3, 3))
+  # Without censored observations the factor is as without m3
+  expect_identical(
+    censoredTerms(censored = rep(FALSE, 3), scaleVar = TRUE)$scaleFactor,
+    likelihoodTerms(scaleVar = TRUE)$scaleFactor
   )
 })
 
