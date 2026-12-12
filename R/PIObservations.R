@@ -119,7 +119,9 @@ PIObservations <- R6::R6Class(
     # sets of every output mapping resampled (see `.resampleDataSetWeights()`)
     # and the means of the aggregated data sets with a subject count redrawn,
     # all under `seed`. Aggregated data sets with error values keep their
-    # weights. The global random state is left as it was.
+    # weights. A data set that the replicate does not draw is left out, so
+    # that it does not count as observations. The global random state is left
+    # as it was.
     # @param seed Integer seed of the replicate.
     # @return A new `PIObservations` object.
     resample = function(seed) {
@@ -128,22 +130,51 @@ PIObservations <- R6::R6Class(
         mapping$clone()
       })
       .withSeed(seed, {
-        weights <- lapply(mappings, function(mapping) {
+        weights <- lapply(seq_along(mappings), function(idx) {
+          mapping <- mappings[[idx]]
           weights <- .completeDataWeights(mapping)
           isIndividual <- !vapply(
             mapping$observedDataSets,
             .isAggregatedWithErrors,
             logical(1)
           )
-          if (any(isIndividual)) {
-            weights[isIndividual] <- .resampleDataSetWeights(
-              weights[isIndividual]
-            )
+          if (!any(isIndividual)) {
+            return(weights)
           }
+          # `blqRemove` can leave a data set without observations. A draw of
+          # only such data sets is repeated, a few times at most because a
+          # mapping whose weights are all zero never has a drawn data set.
+          observedNames <- private$.observedData[[idx]]$name
+          for (attempt in 1:20) {
+            drawn <- .resampleDataSetWeights(weights[isIndividual])
+            isDrawn <- vapply(drawn, function(w) any(w != 0), logical(1))
+            if (
+              any(names(drawn)[isDrawn] %in% observedNames) ||
+                any(names(weights)[!isIndividual] %in% observedNames)
+            ) {
+              break
+            }
+          }
+          weights[isIndividual] <- drawn
           weights
         })
         for (idx in seq_along(mappings)) {
           mapping <- mappings[[idx]]
+          isUndrawn <- vapply(
+            weights[[idx]],
+            function(dataSetWeights) all(dataSetWeights == 0),
+            logical(1)
+          )
+          # The data sets that remain must hold an observation of the fit. They
+          # hold none when `blqRemove` removes all their values, or when the
+          # user set all weights of the mapping to zero.
+          drawnNames <- names(weights[[idx]])[!isUndrawn]
+          if (any(drawnNames %in% private$.observedData[[idx]]$name)) {
+            for (dataSetName in names(weights[[idx]])[isUndrawn]) {
+              mapping$removeObservedDataSet(dataSetName)
+            }
+            weights[[idx]] <- weights[[idx]][!isUndrawn]
+          }
           # Weights for every data set first, so that replacing a data set
           # below does not warn about weights of other data sets
           mapping$setDataWeights(weights[[idx]])

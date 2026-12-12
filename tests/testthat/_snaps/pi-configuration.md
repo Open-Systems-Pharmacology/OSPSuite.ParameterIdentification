@@ -6,12 +6,72 @@
       <PIConfiguration>
         * Optimization algorithm: BOBYQA
         * Confidence interval method: hessian
-        * Objective function type: lsq
+        * Objective type: lsq
         * Residual weighting method: none
         * Robust residual calculation method: none
         * BLQ removal mode: none
         * BLQ handling method: lloqHalf
         * Print feedback after each function evaluation: FALSE
+
+# objectiveType accepts mle and rejects other values
+
+    Code
+      piConfiguration$objectiveType <- "nll"
+    Condition
+      Error in `ospsuite.utils::validateEnumValue()`:
+      ! nll is not a valid value in `ObjectiveTypes`.
+      All valid values can be found using `ObjectiveTypes`
+      Did you mean one of these: mle ?
+
+# mle rejects robust weighting, whichever field is set second
+
+    Code
+      piConfiguration$objectiveType <- "mle"
+    Condition
+      Error:
+      ! `objectiveType = "mle"` cannot be combined with `robustMethod` "huber".
+      Robust weights change with the fit, so the weighted residuals are not a likelihood.
+      Set `robustMethod = "none"`, or use `objectiveType = "lsq"`.
+
+---
+
+    Code
+      piConfiguration$objectiveFunctionOptions <- list(robustMethod = "bisquare")
+    Condition
+      Error:
+      ! `objectiveType = "mle"` cannot be combined with `robustMethod` "bisquare".
+      Robust weights change with the fit, so the weighted residuals are not a likelihood.
+      Set `robustMethod = "none"`, or use `objectiveType = "lsq"`.
+
+# mle rejects scaleVar with error weighting, whichever field is set second
+
+    Code
+      piConfiguration$objectiveType <- "mle"
+    Condition
+      Error:
+      ! `objectiveType = "mle"` cannot be combined with `scaleVar = TRUE` while `residualWeightingMethod = "error"`.
+      A measured standard deviation cannot be rescaled by the number of observations.
+      Set `scaleVar = FALSE`, or use `residualWeightingMethod = "none"`.
+
+---
+
+    Code
+      piConfiguration$objectiveFunctionOptions <- list(residualWeightingMethod = "error")
+    Condition
+      Error:
+      ! `objectiveType = "mle"` cannot be combined with `scaleVar = TRUE` while `residualWeightingMethod = "error"`.
+      A measured standard deviation cannot be rescaled by the number of observations.
+      Set `scaleVar = FALSE`, or use `residualWeightingMethod = "none"`.
+
+---
+
+    Code
+      piConfiguration$objectiveFunctionOptions <- list(scaleVar = TRUE)
+    Condition
+      Error:
+      ! `objectiveType = "mle"` cannot be combined with `scaleVar = TRUE` while `residualWeightingMethod = "error"`.
+      A measured standard deviation cannot be rescaled by the number of observations.
+      Set `scaleVar = FALSE`, or use `residualWeightingMethod = "none"`.
 
 # objectiveFunctionOptions rejects invalid scaleVar
 
@@ -23,21 +83,25 @@
       
       scaleVar : `<caller>()`: argument "x" is of type <character>, but expected <logical>!
 
-# objectiveFunctionType m3 stops with an error naming blqMethod
+# objectiveFunctionType stops with an error naming objectiveType
 
     Code
       piConfiguration$objectiveFunctionOptions$objectiveFunctionType <- "m3"
     Condition
       Error:
-      ! "m3" is no longer an `objectiveFunctionType`. Set `blqMethod = "m3"` instead.
+      ! `objectiveFunctionType` has been removed from objectiveFunctionOptions.
+      Use `objectiveType` to select "lsq" or "mle" scoring.
+      For the M3 method set `blqMethod = "m3"`.
 
 ---
 
     Code
-      piConfiguration$objectiveFunctionOptions <- list(objectiveFunctionType = "m3")
+      piConfiguration$objectiveFunctionOptions <- list(objectiveFunctionType = "lsq")
     Condition
       Error:
-      ! "m3" is no longer an `objectiveFunctionType`. Set `blqMethod = "m3"` instead.
+      ! `objectiveFunctionType` has been removed from objectiveFunctionOptions.
+      Use `objectiveType` to select "lsq" or "mle" scoring.
+      For the M3 method set `blqMethod = "m3"`.
 
 # blqRemove accepts valid modes and rejects invalid ones
 

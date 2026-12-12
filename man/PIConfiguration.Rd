@@ -22,6 +22,14 @@ affecting error metrics and cost calculation. Defaults in
 \code{\link{ObjectiveFunctionOptions}}. Partial lists are merged with the current
 settings; only the provided keys are updated and validated.}
 
+    \item{\code{objectiveType}}{Whether the fit minimizes the weighted sum of
+squared residuals (\code{lsq}) or the negative log-likelihood (\code{mle}). See
+\code{\link{ObjectiveTypes}}. Defaults to
+\code{lsq}. \code{mle} cannot be combined with a \code{robustMethod} other than
+\code{none}, nor with \code{scaleVar = TRUE} together with
+\code{residualWeightingMethod = "error"}, and its confidence intervals need
+\code{ciMethod = "bootstrap"}.}
+
     \item{\code{blqRemove}}{Mode selecting which BLQ observations enter the
 objective. See \code{\link{BLQRemoveModes}}.
 Defaults to \code{none}.}
@@ -66,9 +74,6 @@ validated. Unknown keys produce a warning and are ignored. Set to
 automatically estimated after optimization. If \code{FALSE}, the step is
 skipped and can be triggered manually by calling the \code{estimateCI()}
 method on the \code{ParameterIdentification} object.}
-
-    \item{\code{modelCostField}}{Read-only field name in the cost object used as the
-optimization target. Currently, only \code{modelCost} is supported.}
   }
   \if{html}{\out{</div>}}
 }

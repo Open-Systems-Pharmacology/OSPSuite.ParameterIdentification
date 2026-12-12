@@ -675,7 +675,8 @@ taskObjective <- function(task, seed = NULL) {
     data = data,
     objectiveFunctionOptions = task$configuration$objectiveFunctionOptions,
     blqMethod = task$configuration$blqMethod,
-    blqOptions = task$configuration$blqOptions
+    blqOptions = task$configuration$blqOptions,
+    objectiveType = task$configuration$objectiveType
   )
 }
 
@@ -701,7 +702,8 @@ pkMapping <- function(simulation = testSimulation()) {
 # that version rounded the weights in `residualDetails` to two decimals and
 # counted one observation for each output mapping whose cost cannot be computed,
 # which has one row of `NA` values in `residualDetails`. It did not name the
-# data set of a residual.
+# data set of a residual. Its second scalar was a different quantity, so
+# `withoutLikelihood()` leaves the likelihood fields out of both sides.
 asFrozenCost <- function(cost) {
   details <- cost$residualDetails
   details$dataSet <- NA_character_
@@ -711,5 +713,12 @@ asFrozenCost <- function(cost) {
   cost$residualDetails <- details
   cost$costVariables$nObservations <- cost$costVariables$nObservations +
     sum(is.na(details$x))
+  withoutLikelihood(cost)
+}
+
+withoutLikelihood <- function(cost) {
+  cost$negLogLikelihood <- NULL
+  cost$objectiveType <- NULL
+  cost$costVariables$sumLogSigma <- NULL
   cost
 }

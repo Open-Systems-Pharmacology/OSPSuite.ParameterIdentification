@@ -120,6 +120,13 @@ ParameterIdentification <- R6::R6Class(
     #   `PIObjective` object.
     .objectiveFor = function() {
       if (is.null(private$.objective) && !is.null(private$.pkMappings)) {
+        objectiveType <- private$.configuration$objectiveType
+        if (objectiveType != "lsq") {
+          stop(
+            messages$errorObjectiveTypeInPKMode(objectiveType),
+            call. = FALSE
+          )
+        }
         private$.objective <- PKObjective$new(
           model = private$.model,
           pkMappings = private$.pkMappings
@@ -135,10 +142,22 @@ ParameterIdentification <- R6::R6Class(
           data = private$.data,
           objectiveFunctionOptions = private$.configuration$objectiveFunctionOptions,
           blqMethod = private$.configuration$blqMethod,
-          blqOptions = private$.configuration$blqOptions
+          blqOptions = private$.configuration$blqOptions,
+          objectiveType = private$.configuration$objectiveType
         )
       }
       private$.objective
+    },
+
+    # The Hessian and profile-likelihood intervals use least-squares formulas
+    .stopOnUnsupportedCI = function() {
+      ciMethod <- private$.configuration$ciMethod
+      if (
+        private$.configuration$objectiveType == "mle" &&
+          ciMethod %in% c("hessian", "PL")
+      ) {
+        stop(messages$errorCIMethodUnderMle(ciMethod), call. = FALSE)
+      }
     },
 
     .assertNotPKMode = function(methodName) {
@@ -192,9 +211,8 @@ ParameterIdentification <- R6::R6Class(
         private$.lastCostSummary <- runningCost
 
         # Evaluate running cost
-        costField <- private$.configuration$modelCostField
-        currCost <- runningCost[[costField]]
-        bestCost <- private$.bestCostSummary[[costField]] %||% Inf
+        currCost <- runningCost$modelCost
+        bestCost <- private$.bestCostSummary$modelCost %||% Inf
 
         # Only overwrite when strictly better
         if (is.finite(currCost) && currCost < bestCost) {
@@ -220,14 +238,13 @@ ParameterIdentification <- R6::R6Class(
     # evaluations from 1.
     #
     # @param objective A `PIObjective` object.
-    # @return `function(values)` that returns the configured cost field of the
+    # @return `function(values)` that returns the model cost of the
     #   evaluation, one numeric.
     .ofvFunction = function(objective) {
       private$.fnEvaluations <- 0
       private$.failedEvaluations <- 0
       evaluate <- private$.evaluationClosure(objective)
-      costField <- private$.configuration$modelCostField
-      function(values) evaluate(values)[[costField]]
+      function(values) evaluate(values)$modelCost
     },
 
     # Apply Identified Parameter Values
@@ -493,6 +510,11 @@ ParameterIdentification <- R6::R6Class(
     #' @return A [`PIResult`] object in standard mode, or a `PKResult` object
     #'   (internal) when `pkOutputMappings` was provided.
     run = function() {
+      if (
+        is.null(private$.pkMappings) && private$.configuration$autoEstimateCI
+      ) {
+        private$.stopOnUnsupportedCI()
+      }
       # A bootstrap after the run needs the subject counts of the aggregated
       # data: check them before the optimization and before the previous
       # results are cleared
@@ -598,6 +620,7 @@ ParameterIdentification <- R6::R6Class(
     #'   updated to include confidence interval estimates.
     estimateCI = function() {
       private$.assertNotPKMode("estimateCI")
+      private$.stopOnUnsupportedCI()
       if (is.null(private$.lastOptimResult)) {
         stop(messages$errorMissingOptimizationResult())
       }
