@@ -5,7 +5,7 @@
     Condition
       Error:
       ! `ciMethod` "PL" is not available with `objectiveType = "mle"`.
-      Use `ciMethod = "bootstrap"`, or set `autoEstimateCI = FALSE` to fit without confidence intervals.
+      Use `ciMethod = "hessian"` or `"bootstrap"`, or set `autoEstimateCI = FALSE` to fit without confidence intervals.
 
 # estimateCI() under mle stops for the PL intervals
 
@@ -14,5 +14,5 @@
     Condition
       Error:
       ! `ciMethod` "PL" is not available with `objectiveType = "mle"`.
-      Use `ciMethod = "bootstrap"`, or set `autoEstimateCI = FALSE` to fit without confidence intervals.
+      Use `ciMethod = "hessian"` or `"bootstrap"`, or set `autoEstimateCI = FALSE` to fit without confidence intervals.
 

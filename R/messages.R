@@ -552,7 +552,7 @@ messages$errorUnusableErrorValues <- function(quantityPath, nUnusable) {
 messages$errorCIMethodUnderMle <- function(ciMethod) {
   ospsuite.utils::cliFormat(
     "{.arg ciMethod} {.val {ciMethod}} is not available with {.code objectiveType = \"mle\"}.",
-    "Use {.code ciMethod = \"bootstrap\"}, or set {.code autoEstimateCI = FALSE} to fit without confidence intervals."
+    "Use {.code ciMethod = \"hessian\"} or {.code \"bootstrap\"}, or set {.code autoEstimateCI = FALSE} to fit without confidence intervals."
   )
 }
 
