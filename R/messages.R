@@ -422,7 +422,13 @@ messages$objectiveFnOutputError <- function(field) {
 
 messages$errorHessianCostVariables <- function(fields) {
   ospsuite.utils::cliFormat(
-    "The Hessian method needs {.field weightedSSR} and {.field nObservations} in {.field costVariables} of the objective function value, missing: {.val {fields}}. Return a value with these fields, for example a {.cls modelCost} object as {.cls ParameterIdentification} does, or use {.code ciMethod = \"PL\"}."
+    "The Hessian method needs {.field weightedSSR} and {.field nObservations} in {.field costVariables} of the objective function value, missing: {.val {fields}}. Return a value with these fields, for example a {.cls modelCost} object as {.cls ParameterIdentification} does."
+  )
+}
+
+messages$errorProfileLikelihoodCostVariables <- function() {
+  ospsuite.utils::cliFormat(
+    "The profile likelihood method needs {.field nObservations} in {.field costVariables} of the objective function value to estimate the residual spread. Return a value with this field, for example a {.cls modelCost} object as {.cls ParameterIdentification} does."
   )
 }
 

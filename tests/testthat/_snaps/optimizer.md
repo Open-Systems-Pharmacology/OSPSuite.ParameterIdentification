@@ -180,7 +180,7 @@
         0.8000, -1.500, 2.500
     Condition
       Error:
-      ! The Hessian method needs weightedSSR and nObservations in costVariables of the objective function value, missing: "weightedSSR" and "nObservations". Return a value with these fields, for example a <modelCost> object as <ParameterIdentification> does, or use `ciMethod = "PL"`.
+      ! The Hessian method needs weightedSSR and nObservations in costVariables of the objective function value, missing: "weightedSSR" and "nObservations". Return a value with these fields, for example a <modelCost> object as <ParameterIdentification> does.
 
 # Hessian CI for replicates reports too few time points
 
@@ -223,4 +223,12 @@
       ciResult$error
     Output
       [1] "Error during CI estimation step 'Covariance matrix validity check': Covariance matrix is not positive definite."
+
+# Profile likelihood CI stops when the objective function value has no observation count
+
+    Code
+      profileCI(parTest, fnScalar, epsilon = 0.1)
+    Condition
+      Error:
+      ! The profile likelihood method needs nObservations in costVariables of the objective function value to estimate the residual spread. Return a value with this field, for example a <modelCost> object as <ParameterIdentification> does.
 
