@@ -19,7 +19,7 @@
 
 ## Major changes
 
-- Maximum-likelihood estimation with `PIConfiguration$objectiveType <- "mle"`. Its confidence intervals need `ciMethod = "bootstrap"`. See `vignette("error-calculation")`.
+- Maximum-likelihood estimation with `PIConfiguration$objectiveType <- "mle"`. Its confidence intervals need `ciMethod = "hessian"` or `"bootstrap"`. See `vignette("error-calculation")`.
 - `PIConfiguration$blqRemove` now removes observations below the limit of quantification (BLQ) before the fit. `"always"` removes all of them, and `"trailingSingle"` keeps only the first observation of each data set's trailing BLQ run (#249).
 - `PIOutputMapping$setSubjectCount()` sets the number of subjects `n` behind aggregated data, as one number for all data sets of a mapping or a vector named by data set, and bootstrap confidence intervals redraw their means from the reported mean and `SD / sqrt(n)`. See `vignette("confidence-intervals")` (#203).
 - `PIOutputMapping$dataSetStructure` declares how several data sets on one output mapping relate to each other (`"independent"`, `"replicates"` or `"subjects"`), and the `hessian` confidence intervals account for it. See `vignette("confidence-intervals")` (#293).
@@ -27,6 +27,7 @@
 
 ## Minor improvements and bug fixes
 
+- `estimateCI()` with `ciMethod = "hessian"` uses the t quantile with the residual degrees of freedom instead of the normal quantile, so the intervals are wider for few observations per parameter. An interval edge no longer lies outside the parameter bounds, and the CV of an estimate of zero is `NA`. See `vignette("confidence-intervals")` (#289, #380).
 - With `residualWeightingMethod = "error"` and `scaling = "lin"`, observed values of zero or below with an arithmetic standard deviation are now weighted by `1 / SD` instead of 1 (#377).
 - `PIConfiguration$blqMethod = "lloqHalf"` substitutes the midpoint of the BLQ interval for data with a y offset, instead of half the transformed LLOQ.
 - Log scaling stops with an error when the LLOQ of a data set is not positive after the data transformations.

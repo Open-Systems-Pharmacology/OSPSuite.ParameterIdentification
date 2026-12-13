@@ -119,7 +119,9 @@ and not for a robust method or PK targets. With \code{blqMethod = "m3"}
 observations only, \code{M3Contribution} is the sum of \verb{-2 ln}
 of the probabilities that the BLQ observations lie below their LLOQ,
 and half of it is part of \code{negLogLikelihood}),
-\code{objectiveType}, \code{costVariables} (one row with \code{nObservations},
+\code{objectiveType}, \code{errorModel} (\code{constant} when the residual spread is
+estimated from the residuals, \code{dataError} when it is measured),
+\code{costVariables} (one row with \code{nObservations},
 \code{M3Contribution}, \code{rawSSR}, \code{weightedSSR} and \code{sumLogSigma}) and
 \code{residualDetails}
 (one row per observation with \code{index}, \code{dataSet}, \code{x}, \code{yObserved},

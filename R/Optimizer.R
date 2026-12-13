@@ -722,7 +722,8 @@ Optimizer <- R6::R6Class(
     #' @param fn Objective function used for parameter estimation. The
     #'   Hessian method needs a value with `costVariables$weightedSSR` and
     #'   `costVariables$nObservations`, as the objective function of
-    #'   `ParameterIdentification` returns, and stops otherwise.
+    #'   `ParameterIdentification` returns, and stops otherwise. Its formula
+    #'   follows the `objectiveType` and `errorModel` tags of that value.
     #' @param lower Numeric vector of lower parameter bounds.
     #' @param upper Numeric vector of upper parameter bounds.
     #' @param optimizer Optional instance of Optimizer used during profile
