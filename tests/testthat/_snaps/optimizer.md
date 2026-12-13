@@ -196,3 +196,10 @@
     Output
       [1] "Error during CI estimation step 'Covariance matrix calculation': The data set structure \"subjects\" does not support censored observations with the \"m3\" objective function. Remove the declaration to estimate the confidence intervals without it."
 
+# Hessian CI reports an infinite cost at the estimate
+
+    Code
+      ciResult$error
+    Output
+      [1] "Error during CI estimation step 'Covariance matrix validity check': Covariance matrix is not positive definite."
+

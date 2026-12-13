@@ -199,6 +199,7 @@ test_that(".newModelCost builds the canonical schema with index owned by the con
       "modelCost",
       "negLogLikelihood",
       "objectiveType",
+      "errorModel",
       "costVariables",
       "residualDetails"
     )
@@ -291,6 +292,17 @@ test_that("negLogLikelihood concentrates one sigma without error weights", {
   )
   expect_identical(cost$costVariables$sumLogSigma, 0)
   expect_identical(cost$objectiveType, "lsq")
+})
+
+test_that("the cost carries the error model of the residual weighting method", {
+  expect_identical(
+    .combineCostTerms(list(likelihoodTerms()), "none")$errorModel,
+    "constant"
+  )
+  expect_identical(
+    .combineCostTerms(list(likelihoodTerms()), "error")$errorModel,
+    "dataError"
+  )
 })
 
 test_that("negLogLikelihood concentrates one sigma over all output mappings", {

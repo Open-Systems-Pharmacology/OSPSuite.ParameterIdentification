@@ -141,9 +141,9 @@ Optimizer <- R6::R6Class(
         )
       )
 
-      # Cov(θ) = σ² * (H / 2)^(-1), with σ² = SSR / (n - p)
       cost <- fn(p = par, costOnly = FALSE)
       costVariables <- if (is.list(cost)) cost$costVariables else NULL
+      isMle <- is.list(cost) && identical(cost$objectiveType, "mle")
       missingFields <- setdiff(
         c("weightedSSR", "nObservations"),
         names(costVariables)
@@ -205,7 +205,19 @@ Optimizer <- R6::R6Class(
                 sigma2 <- variance$sigma2
                 quantile <- stats::qt(upperLevel, variance$dof)
               }
-              sigma2 * solve(hess / 2)
+              if (!isMle) {
+                # Cov(θ) = σ² * (H / 2)^(-1), with σ² = SSR / (n - p)
+                sigma2 * solve(hess / 2)
+              } else if (identical(cost$errorModel, "dataError")) {
+                # The standard deviations are measured, so the inverse
+                # Hessian of the likelihood is the covariance
+                quantile <- stats::qnorm(upperLevel)
+                solve(hess)
+              } else {
+                # The likelihood holds the concentrated σ² = SSR / n, so its
+                # inverse Hessian is (SSR / n) * (H_SSR / 2)^(-1)
+                nObs / dof * solve(hess)
+              }
             }
           },
           error = function(e) {

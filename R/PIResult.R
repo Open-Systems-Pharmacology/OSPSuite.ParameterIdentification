@@ -195,7 +195,9 @@ PIResult <- R6::R6Class(
     #'   observations only, `M3Contribution` is the sum of `-2 ln`
     #'   of the probabilities that the BLQ observations lie below their LLOQ,
     #'   and half of it is part of `negLogLikelihood`),
-    #'   `objectiveType`, `costVariables` (one row with `nObservations`,
+    #'   `objectiveType`, `errorModel` (`constant` when the residual spread is
+    #'   estimated from the residuals, `dataError` when it is measured),
+    #'   `costVariables` (one row with `nObservations`,
     #'   `M3Contribution`, `rawSSR`, `weightedSSR` and `sumLogSigma`) and
     #'   `residualDetails`
     #'   (one row per observation with `index`, `dataSet`, `x`, `yObserved`,

@@ -1092,3 +1092,88 @@ test_that("Hessian CI for subjects reports censored observations", {
   expect_snapshot(ciResult$error)
   expect_null(ciResult$sd)
 })
+
+# Hessian CI under maximum likelihood
+
+# The cost of `fn` as a maximum-likelihood objective would return it, with the
+# likelihood of the error model as the minimized quantity
+asMle <- function(fn, errorModel) {
+  function(p) {
+    cost <- fn(p)
+    n <- cost$costVariables$nObservations
+    ssr <- cost$costVariables$weightedSSR
+    cost$modelCost <- switch(
+      errorModel,
+      constant = n / 2 * log(ssr / n),
+      dataError = ssr / 2
+    )
+    cost$objectiveType <- "mle"
+    cost$errorModel <- errorModel
+    cost
+  }
+}
+
+# The default step of `numDeriv::hessian()` is too coarse for the logarithm in
+# the likelihood of the constant model
+fineStep <- list(d = 0.01)
+
+test_that("Hessian CI under mle with the constant model equals the least-squares interval", {
+  par <- unname(coef(pooledLineFit))
+  lsq <- hessianCI(par, fnLine)
+  mle <- hessianCI(par, asMle(fnLine, "constant"), ciOptions = fineStep)
+  expect_null(mle$error)
+  expect_equal(mle$details$covMat, lsq$details$covMat, tolerance = 1e-5)
+  expect_equal(mle$lowerCI, lsq$lowerCI, tolerance = 1e-5)
+  expect_equal(mle$upperCI, lsq$upperCI, tolerance = 1e-5)
+})
+
+test_that("Hessian CI under mle does not change with the unit of the data", {
+  fnScaled <- function(scale) {
+    function(p) {
+      cost <- fnLine(p / scale)
+      cost$costVariables$weightedSSR <- cost$costVariables$weightedSSR *
+        scale^2
+      cost
+    }
+  }
+  par <- unname(coef(pooledLineFit))
+  relativeWidth <- function(scale) {
+    ciResult <- hessianCI(
+      par * scale,
+      asMle(fnScaled(scale), "constant"),
+      lower = par * scale - 10 * scale,
+      upper = par * scale + 10 * scale,
+      ciOptions = fineStep
+    )
+    (ciResult$upperCI - ciResult$lowerCI) / (par * scale)
+  }
+  expect_equal(relativeWidth(1000), relativeWidth(1), tolerance = 1e-5)
+})
+
+test_that("Hessian CI under mle with measured errors is the inverse Hessian with the normal quantile", {
+  design <- cbind(1, rep(replicateTimes, times = nrow(replicateValues)))
+  par <- unname(coef(pooledLineFit))
+  ciResult <- hessianCI(par, asMle(fnLine, "dataError"))
+  expect_null(ciResult$error)
+  expect_equal(
+    ciResult$details$covMat,
+    solve(crossprod(design)),
+    tolerance = 1e-6
+  )
+  expect_equal(
+    ciResult$upperCI - par,
+    qnorm(0.975) * sqrt(diag(solve(crossprod(design)))),
+    tolerance = 1e-6
+  )
+})
+
+test_that("Hessian CI reports an infinite cost at the estimate", {
+  fnFailed <- function(p) {
+    cost <- asMle(fnLine, "constant")(p)
+    cost$modelCost <- Inf
+    cost
+  }
+  ciResult <- hessianCI(unname(coef(pooledLineFit)), fnFailed)
+  expect_snapshot(ciResult$error)
+  expect_null(ciResult$sd)
+})

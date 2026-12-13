@@ -107,26 +107,43 @@ test_that("run() under mle finds the least-squares estimate with one standard de
   )
 })
 
-# The Hessian and profile-likelihood intervals use least-squares formulas
+# The profile-likelihood intervals use a least-squares threshold
 
-test_that("run() under mle stops for the hessian and PL intervals before the fit", {
+test_that("run() under mle stops for the PL intervals before the fit", {
   task <- testPiTask()
   task$configuration$objectiveType <- "mle"
-  expect_snapshot(task$run(), error = TRUE)
   task$configuration$ciMethod <- "PL"
   expect_snapshot(task$run(), error = TRUE)
   expect_null(task$.__enclos_env__$private$.lastOptimResult)
 })
 
-test_that("estimateCI() under mle stops for the hessian and PL intervals", {
+test_that("estimateCI() under mle stops for the PL intervals", {
   task <- testPiTask()
   task$configuration$objectiveType <- "mle"
   task$configuration$autoEstimateCI <- FALSE
   task$configuration$algorithmOptions <- list(maxeval = 2)
   suppressMessages(task$run())
-  expect_snapshot(task$estimateCI(), error = TRUE)
   task$configuration$ciMethod <- "PL"
   expect_snapshot(task$estimateCI(), error = TRUE)
+})
+
+test_that("run() under mle estimates the Hessian intervals of least squares", {
+  hessianFit <- function(objectiveType) {
+    task <- testPiTask()
+    task$configuration$objectiveType <- objectiveType
+    # The default step is too coarse for the logarithm in the likelihood
+    task$configuration$ciOptions <- list(d = 0.01)
+    suppressMessages(task$run())
+  }
+  lsq <- hessianFit("lsq")
+  mle <- hessianFit("mle")
+  # The two fits stop at slightly different estimates
+  expect_equal(mle$toDataFrame()$sd, lsq$toDataFrame()$sd, tolerance = 2e-2)
+  expect_equal(
+    mle$toDataFrame()[c("lowerCI", "upperCI")],
+    lsq$toDataFrame()[c("lowerCI", "upperCI")],
+    tolerance = 2e-2
+  )
 })
 
 test_that("run() under mle estimates the bootstrap intervals of least squares", {

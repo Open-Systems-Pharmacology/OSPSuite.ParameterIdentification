@@ -720,6 +720,7 @@ asFrozenCost <- function(cost) {
 withoutLikelihood <- function(cost) {
   cost$negLogLikelihood <- NULL
   cost$objectiveType <- NULL
+  cost$errorModel <- NULL
   cost$costVariables$sumLogSigma <- NULL
   cost
 }
