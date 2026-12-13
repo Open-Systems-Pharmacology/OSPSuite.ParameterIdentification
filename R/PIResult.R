@@ -152,8 +152,8 @@ PIResult <- R6::R6Class(
     #' - `sd` and `cv`: Standard deviation and coefficient of variation of
     #'   the estimate, for the hessian and bootstrap methods
     #' - `se` and `rse`: Standard error, the half-width of the interval
-    #'   divided by the z-score of the confidence level, and relative standard
-    #'   error, for the profile likelihood method
+    #'   divided by the quantile that belongs to its boundary, and relative
+    #'   standard error, for the profile likelihood method
     #' - `lowerCI`: Lower confidence bound
     #' - `upperCI`: Upper confidence bound
     #' - `ciType`: Type of confidence interval ("two-sided", "one-sided", or "failed")

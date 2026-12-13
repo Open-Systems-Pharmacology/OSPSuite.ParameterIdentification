@@ -28,7 +28,7 @@
 ## Minor improvements and bug fixes
 
 - `estimateCI()` with `ciMethod = "hessian"` uses the t quantile with the residual degrees of freedom instead of the normal quantile, so the intervals are wider for few observations per parameter. An interval edge no longer lies outside the parameter bounds, and the CV of an estimate of zero is `NA`. See `vignette("confidence-intervals")` (#289, #380).
-- `estimateCI()` with `ciMethod = "PL"` ends each profile at an F-based boundary relative to the cost of the fit, so the intervals are narrower than before and no longer change with the unit of the data. A task with a single parameter can now be profiled. See `vignette("confidence-intervals")` (#306, #379).
+- `estimateCI()` with `ciMethod = "PL"` ends each profile at an F-based boundary relative to the cost of the fit, so the intervals differ from before and no longer change with the unit of the data. A task with a single parameter can now be profiled. See `vignette("confidence-intervals")` (#306, #379).
 - With `residualWeightingMethod = "error"` and `scaling = "lin"`, observed values of zero or below with an arithmetic standard deviation are now weighted by `1 / SD` instead of 1 (#377).
 - `PIConfiguration$blqMethod = "lloqHalf"` substitutes the midpoint of the BLQ interval for data with a y offset, instead of half the transformed LLOQ.
 - Log scaling stops with an error when the LLOQ of a data set is not positive after the data transformations.
