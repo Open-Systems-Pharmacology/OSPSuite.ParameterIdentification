@@ -555,13 +555,6 @@ messages$errorUnusableErrorValues <- function(quantityPath, nUnusable) {
   )
 }
 
-messages$errorCIMethodUnderMle <- function(ciMethod) {
-  ospsuite.utils::cliFormat(
-    "{.arg ciMethod} {.val {ciMethod}} is not available with {.code objectiveType = \"mle\"}.",
-    "Use {.code ciMethod = \"hessian\"} or {.code \"bootstrap\"}, or set {.code autoEstimateCI = FALSE} to fit without confidence intervals."
-  )
-}
-
 messages$errorMleRejectsRobust <- function(robustMethod) {
   ospsuite.utils::cliFormat(
     "{.code objectiveType = \"mle\"} cannot be combined with {.arg robustMethod} {.val {robustMethod}}.",

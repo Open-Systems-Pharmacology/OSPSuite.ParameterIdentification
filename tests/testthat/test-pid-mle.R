@@ -107,24 +107,23 @@ test_that("run() under mle finds the least-squares estimate with one standard de
   )
 })
 
-# The profile-likelihood intervals use a least-squares threshold
-
-test_that("run() under mle stops for the PL intervals before the fit", {
-  task <- testPiTask()
-  task$configuration$objectiveType <- "mle"
-  task$configuration$ciMethod <- "PL"
-  expect_snapshot(task$run(), error = TRUE)
-  expect_null(task$.__enclos_env__$private$.lastOptimResult)
-})
-
-test_that("estimateCI() under mle stops for the PL intervals", {
-  task <- testPiTask()
-  task$configuration$objectiveType <- "mle"
-  task$configuration$autoEstimateCI <- FALSE
-  task$configuration$algorithmOptions <- list(maxeval = 2)
-  suppressMessages(task$run())
-  task$configuration$ciMethod <- "PL"
-  expect_snapshot(task$estimateCI(), error = TRUE)
+test_that("run() under mle estimates the profile likelihood interval of least squares", {
+  # A quarter of the standard deviation of the estimate, about 0.2
+  epsilon <- 0.05
+  profileFit <- function(objectiveType) {
+    task <- testPiTask()
+    task$configuration$objectiveType <- objectiveType
+    task$configuration$ciMethod <- "PL"
+    task$configuration$ciOptions <- list(epsilon = epsilon, maxIter = 100)
+    suppressMessages(task$run())$toDataFrame()
+  }
+  lsq <- profileFit("lsq")
+  mle <- profileFit("mle")
+  expect_lt(mle$lowerCI, mle$estimate)
+  expect_gt(mle$upperCI, mle$estimate)
+  # The two fits stop at slightly different estimates, so their steps differ
+  expect_lte(abs(mle$lowerCI - lsq$lowerCI), 2 * epsilon)
+  expect_lte(abs(mle$upperCI - lsq$upperCI), 2 * epsilon)
 })
 
 test_that("run() under mle estimates the Hessian intervals of least squares", {
