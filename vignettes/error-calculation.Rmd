@@ -76,7 +76,6 @@ piConfiguration$objectiveType <- "mle"
 - Every data weight must be positive. A weight of zero would mean an infinite standard deviation, so remove the observation from the data set instead.
 - With `residualWeightingMethod = "error"`, every observation needs a usable error value: an arithmetic standard deviation above 0 or a geometric standard deviation above 1. Under `lsq` an observation without one gets the weight 1 and a warning.
 - PK parameter targets (`pkOutputMappings`) are scored by least squares only.
-- Confidence intervals need `ciMethod = "hessian"` or `"bootstrap"`. With `"PL"`, `run()` and `estimateCI()` stop.
 
 
 ## Handling Data Below the Quantification Limit (BLQ)
