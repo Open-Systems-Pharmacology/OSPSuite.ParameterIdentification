@@ -962,6 +962,13 @@ test_that("Hessian CI stays inside the parameter bounds", {
   expect_equal(ciResult$upperCI, par + 1e-3)
 })
 
+test_that("Hessian CI contains an estimate outside the parameter bounds", {
+  par <- unname(coef(pooledLineFit))
+  ciResult <- hessianCI(par, fnLine, lower = par - 10, upper = par - 1e-3)
+  expect_true(all(ciResult$lowerCI < par))
+  expect_equal(ciResult$upperCI, par)
+})
+
 test_that("Hessian CI reports no CV for an estimate of zero", {
   centered <- replicateValues - mean(replicateValues)
   fnCentered <- function(p) {
@@ -1113,14 +1120,10 @@ asMle <- function(fn, errorModel) {
   }
 }
 
-# The default step of `numDeriv::hessian()` is too coarse for the logarithm in
-# the likelihood of the constant model
-fineStep <- list(d = 0.01)
-
 test_that("Hessian CI under mle with the constant model equals the least-squares interval", {
   par <- unname(coef(pooledLineFit))
   lsq <- hessianCI(par, fnLine)
-  mle <- hessianCI(par, asMle(fnLine, "constant"), ciOptions = fineStep)
+  mle <- hessianCI(par, asMle(fnLine, "constant"))
   expect_null(mle$error)
   expect_equal(mle$details$covMat, lsq$details$covMat, tolerance = 1e-5)
   expect_equal(mle$lowerCI, lsq$lowerCI, tolerance = 1e-5)
@@ -1142,8 +1145,7 @@ test_that("Hessian CI under mle does not change with the unit of the data", {
       par * scale,
       asMle(fnScaled(scale), "constant"),
       lower = par * scale - 10 * scale,
-      upper = par * scale + 10 * scale,
-      ciOptions = fineStep
+      upper = par * scale + 10 * scale
     )
     (ciResult$upperCI - ciResult$lowerCI) / (par * scale)
   }
@@ -1171,6 +1173,7 @@ test_that("Hessian CI reports an infinite cost at the estimate", {
   fnFailed <- function(p) {
     cost <- asMle(fnLine, "constant")(p)
     cost$modelCost <- Inf
+    cost$costVariables$weightedSSR <- Inf
     cost
   }
   ciResult <- hessianCI(unname(coef(pooledLineFit)), fnFailed)
@@ -1197,7 +1200,9 @@ test_that("Hessian CI for replicates and subjects under mle equals the least-squ
 })
 
 test_that("Hessian CI for a declared structure under mle reports censored observations", {
+  evalCount <- 0L
   fnCensored <- function(p) {
+    evalCount <<- evalCount + 1L
     cost <- asMle(fnLine, "constant")(p)
     cost$costVariables$M3Contribution <- 1.5
     cost
@@ -1208,4 +1213,23 @@ test_that("Hessian CI for a declared structure under mle reports censored observ
     expect_snapshot(ciResult$error)
     expect_null(ciResult$sd)
   }
+  # Known from the cost at the estimate, before any derivative
+  expect_identical(evalCount, 2L)
+})
+
+test_that("Hessian CI for a declared structure does not report a failed cost as censored", {
+  fnFailed <- function(p) {
+    cost <- asMle(fnLine, "constant")(p)
+    cost$modelCost <- Inf
+    cost$costVariables$weightedSSR <- Inf
+    cost$costVariables$M3Contribution <- Inf
+    cost
+  }
+  ciResult <- hessianCI(
+    unname(coef(pooledLineFit)),
+    fnFailed,
+    dataSetStructure = "replicates"
+  )
+  expect_snapshot(ciResult$error)
+  expect_null(ciResult$sd)
 })

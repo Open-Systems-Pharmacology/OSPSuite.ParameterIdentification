@@ -131,8 +131,6 @@ test_that("run() under mle estimates the Hessian intervals of least squares", {
   hessianFit <- function(objectiveType) {
     task <- testPiTask()
     task$configuration$objectiveType <- objectiveType
-    # The default step is too coarse for the logarithm in the likelihood
-    task$configuration$ciOptions <- list(d = 0.01)
     suppressMessages(task$run())
   }
   lsq <- hessianFit("lsq")

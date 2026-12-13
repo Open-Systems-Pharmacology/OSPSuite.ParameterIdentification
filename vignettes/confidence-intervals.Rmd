@@ -104,7 +104,7 @@ How the quantile is chosen depends on whether the spread of the residuals is est
 
 An interval edge that would lie outside a parameter bound is set to the bound. An estimate of exactly zero has no coefficient of variation, which is then reported as `NA`.
 
-With `blqMethod = "m3"` and `residualWeightingMethod = "none"`, the interval is approximate. The BLQ observations are scored with the residual spread of the quantified observations, and $n$ counts the quantified observations only. Use `bootstrap` when a large share of the observations is BLQ.
+With `blqMethod = "m3"` and `residualWeightingMethod = "none"`, the interval is approximate. The BLQ observations are scored with the residual spread of the quantified observations, and $n$ counts the quantified observations only. Use `bootstrap` when a large share of the observations is BLQ. The curvature of this likelihood is taken with steps of 10 % of each parameter value by default, which is too coarse for a parameter that the data determine to within about 1 %. Set a smaller `d` in `ciOptions` for such a fit, for example `0.01`.
 
 ## Several Data Sets on One Output Mapping
 

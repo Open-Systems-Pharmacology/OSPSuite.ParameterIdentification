@@ -217,3 +217,10 @@
     Output
       [1] "Error during CI estimation step 'Covariance matrix calculation': The data set structure \"subjects\" does not support the censored observations of `blqMethod = \"m3\"`.\nRemove the declaration to estimate the confidence intervals without it, or use `ciMethod = \"bootstrap\"`."
 
+# Hessian CI for a declared structure does not report a failed cost as censored
+
+    Code
+      ciResult$error
+    Output
+      [1] "Error during CI estimation step 'Covariance matrix validity check': Covariance matrix is not positive definite."
+

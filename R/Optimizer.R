@@ -156,11 +156,31 @@ Optimizer <- R6::R6Class(
       sigma2 <- costVariables[["weightedSSR"]] / dof
       quantile <- stats::qt(upperLevel, dof)
 
-      # The variances of a declared structure are empirical and built on the
-      # sum of squares, whose Hessian the likelihood does not have
       structure <- intersect(c("replicates", "subjects"), dataSetStructure)
+      m3Contribution <- costVariables[["M3Contribution"]]
+      isCensored <- isTRUE(is.finite(m3Contribution) && m3Contribution != 0)
+      # The censored observations have no residuals, so the variance of a
+      # declared structure would miss them
+      if (length(structure) > 0 && isCensored) {
+        result$error <- messages$ciEstimationError(
+          "Covariance matrix calculation",
+          messages$errorDataSetStructureCensored(structure)
+        )
+        return(result)
+      }
+
+      # Under maximum likelihood the sum of squares is differentiated instead
+      # of the likelihood wherever both give the same covariance: for a
+      # declared structure, whose variance is empirical, and for an estimated
+      # residual spread without censored observations, where the likelihood
+      # is n / 2 * log(SSR / n). The logarithm is far from quadratic over the
+      # step of the numerical Hessian, the sum of squares is not.
+      isSpreadMeasured <- identical(cost$errorModel, "dataError")
+      useSumOfSquares <- !isMle ||
+        length(structure) > 0 ||
+        (!isSpreadMeasured && !isCensored)
       hessianFn <- fn
-      if (isMle && length(structure) > 0) {
+      if (isMle && useSumOfSquares) {
         hessianFn <- function(p) {
           fn(p, costOnly = FALSE)$costVariables$weightedSSR
         }
@@ -184,14 +204,6 @@ Optimizer <- R6::R6Class(
         # Invert Hessian to obtain covariance matrix
         covMat <- tryCatch(
           {
-            # The censored observations have no residuals, so the variance
-            # of a declared structure would miss them
-            if (
-              length(structure) > 0 &&
-                isTRUE(costVariables[["M3Contribution"]] != 0)
-            ) {
-              stop(messages$errorDataSetStructureCensored(structure))
-            }
             if ("subjects" %in% dataSetStructure) {
               jacobian <- numDeriv::jacobian(
                 function(p) {
@@ -218,17 +230,18 @@ Optimizer <- R6::R6Class(
                 sigma2 <- variance$sigma2
                 quantile <- stats::qt(upperLevel, variance$dof)
               }
-              if (!isMle || length(structure) > 0) {
+              if (useSumOfSquares) {
                 # Cov(θ) = σ² * (H / 2)^(-1), with σ² = SSR / (n - p)
                 sigma2 * solve(hess / 2)
-              } else if (identical(cost$errorModel, "dataError")) {
+              } else if (isSpreadMeasured) {
                 # The standard deviations are measured, so the inverse
                 # Hessian of the likelihood is the covariance
                 quantile <- stats::qnorm(upperLevel)
                 solve(hess)
               } else {
-                # The likelihood holds the concentrated σ² = SSR / n, so its
-                # inverse Hessian is (SSR / n) * (H_SSR / 2)^(-1)
+                # Censored observations under an estimated spread. The
+                # likelihood holds the concentrated σ² = SSR / n, so its
+                # inverse Hessian is scaled to n - p degrees of freedom.
                 nObs / dof * solve(hess)
               }
             }
@@ -264,8 +277,10 @@ Optimizer <- R6::R6Class(
 
             result$sd <- sqrt(diag(covMat))
             result$cv <- ifelse(par == 0, NA_real_, result$sd / abs(par))
-            result$lowerCI <- pmax(lower, par - quantile * result$sd)
-            result$upperCI <- pmin(upper, par + quantile * result$sd)
+            # An edge stops at a parameter bound, but never passes the
+            # estimate when a bound was moved after the fit
+            result$lowerCI <- pmax(pmin(lower, par), par - quantile * result$sd)
+            result$upperCI <- pmin(pmax(upper, par), par + quantile * result$sd)
 
             # Compute correlation matrix
             corMat <- tryCatch(
