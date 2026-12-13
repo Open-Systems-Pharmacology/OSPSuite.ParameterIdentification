@@ -466,6 +466,13 @@ messages$plMaxiterWarning <- function(index) {
   )
 }
 
+messages$plFirstStepWarning <- function(index, epsilon) {
+  ospsuite.utils::cliFormat(
+    "The first profile step of parameter {index} already passes the boundary of the confidence interval, so the bound is set to the estimate.",
+    "Set an {.field epsilon} below {.val {epsilon}} in {.arg ciOptions}."
+  )
+}
+
 messages$statusObservedDataClassification <- function(
   nIndividual,
   nAggregated

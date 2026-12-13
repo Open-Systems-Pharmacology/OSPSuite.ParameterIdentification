@@ -232,3 +232,27 @@
       Error:
       ! The profile likelihood method needs nObservations in costVariables of the objective function value to estimate the residual spread. Return a value with this field, for example a <modelCost> object as <ParameterIdentification> does.
 
+# Profile likelihood CI warns when the first step passes the boundary
+
+    Code
+      ciResult <- profileCI(10, fnKnownSpread, epsilon = 5)
+    Condition
+      Warning in `private$.computeProfileCI()`:
+      The first profile step of parameter 1 already passes the boundary of the confidence interval, so the bound is set to the estimate.
+      Set an epsilon below 5 in `ciOptions`.
+      Warning in `private$.computeProfileCI()`:
+      The first profile step of parameter 1 already passes the boundary of the confidence interval, so the bound is set to the estimate.
+      Set an epsilon below 5 in `ciOptions`.
+
+# Profile likelihood CI warns for a fit without residuals
+
+    Code
+      ciResult <- profileCI(3, fnPerfectFit, epsilon = 0.1)
+    Condition
+      Warning in `private$.computeProfileCI()`:
+      The first profile step of parameter 1 already passes the boundary of the confidence interval, so the bound is set to the estimate.
+      Set an epsilon below 0.1 in `ciOptions`.
+      Warning in `private$.computeProfileCI()`:
+      The first profile step of parameter 1 already passes the boundary of the confidence interval, so the bound is set to the estimate.
+      Set an epsilon below 0.1 in `ciOptions`.
+

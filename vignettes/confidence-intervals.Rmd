@@ -108,7 +108,7 @@ With `blqMethod = "m3"` and `residualWeightingMethod = "none"`, the interval is 
 
 ## How the Profile Likelihood Intervals Are Calculated
 
-The `PL` method moves one parameter away from its estimate in steps of `epsilon`, refits the other parameters at each step and records the cost. The interval ends at the last step before the cost passes a boundary, so each bound is found to within one `epsilon` and the interval can be asymmetric. It assumes independent, normally distributed errors.
+The `PL` method moves one parameter away from its estimate in steps of `epsilon`, refits the other parameters at each step and records the cost. The interval ends at the last step before the cost passes a boundary, so each bound is found to within one `epsilon` and the interval can be asymmetric. When the first step already passes the boundary, the bound is set to the estimate with a warning, and a smaller `epsilon` in `ciOptions` is needed. It assumes independent, normally distributed errors.
 
 As for the `hessian` method, the boundary depends on whether the spread of the residuals is estimated or measured:
 

@@ -1377,3 +1377,25 @@ test_that("Profile likelihood calls resetFn once per step with a single paramete
   expect_equal(resets, 4)
   expect_equal(nrow(ciResult$details$paramHistory), 4L)
 })
+
+test_that("Profile likelihood CI warns when the first step passes the boundary", {
+  # The boundary lies 1.96 from the estimate, closer than one step
+  expect_snapshot(
+    ciResult <- profileCI(10, fnKnownSpread, epsilon = 5)
+  )
+  expect_equal(c(ciResult$lowerCI, ciResult$upperCI), c(10, 10))
+})
+
+test_that("Profile likelihood CI warns for a fit without residuals", {
+  fnPerfectFit <- function(p) {
+    ssr <- (p - 3)^2
+    list(
+      modelCost = ssr,
+      costVariables = list(nObservations = 5, weightedSSR = ssr)
+    )
+  }
+  expect_snapshot(
+    ciResult <- profileCI(3, fnPerfectFit, epsilon = 0.1)
+  )
+  expect_equal(c(ciResult$lowerCI, ciResult$upperCI), c(3, 3))
+})

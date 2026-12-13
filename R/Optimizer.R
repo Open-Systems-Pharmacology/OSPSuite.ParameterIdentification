@@ -393,7 +393,7 @@ Optimizer <- R6::R6Class(
       controlCI,
       resetFn = NULL
     ) {
-      ci <- NA_real_
+      ci <- par[p]
 
       epsilon <- controlCI$epsilon
       if (is.null(epsilon)) {
@@ -437,6 +437,9 @@ Optimizer <- R6::R6Class(
 
         # Stop when cost threshold is crossed
         if (costNew > costThreshold) {
+          if (i == 1) {
+            warning(messages$plFirstStepWarning(p, epsilon))
+          }
           break
         }
         ci <- newPar[p]
