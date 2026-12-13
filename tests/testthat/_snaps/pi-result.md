@@ -77,10 +77,10 @@
       [1] NA
       
       $lowerCI
-      [1] 0.9071235
+      [1] 0.8515218
       
       $upperCI
-      [1] 1.719857
+      [1] 1.775458
       
       $ciType
       [1] NA
@@ -162,8 +162,8 @@
         * Elapsed (optimization): 0.00e+00 s
         * Elapsed (CI): 0.00e+00 s
       Parameter Estimates:
-        * Lipophilicity: Estimate = 1.313, SD = 0.2073, CV = 0.1578, CI = [0.9071,
-        1.720]
+        * Lipophilicity: Estimate = 1.313, SD = 0.2073, CV = 0.1578, CI = [0.8515,
+        1.775]
 
 # toDataFrame() produces expected output
 
@@ -173,7 +173,7 @@
         group          name                                   path      unit estimate
       1     1 Lipophilicity Vergin 1995 IV|Aciclovir|Lipophilicity Log Units  1.31349
                sd        cv   lowerCI  upperCI ciType initialValue
-      1 0.2073337 0.1578494 0.9071235 1.719857   <NA>       -0.097
+      1 0.2073337 0.1578494 0.8515218 1.775458   <NA>       -0.097
 
 # PIResult reports se and rse for profile likelihood intervals
 
