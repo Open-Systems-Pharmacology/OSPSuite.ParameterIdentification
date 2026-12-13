@@ -156,10 +156,20 @@ Optimizer <- R6::R6Class(
       sigma2 <- costVariables[["weightedSSR"]] / dof
       quantile <- stats::qt(upperLevel, dof)
 
+      # The variances of a declared structure are empirical and built on the
+      # sum of squares, whose Hessian the likelihood does not have
+      structure <- intersect(c("replicates", "subjects"), dataSetStructure)
+      hessianFn <- fn
+      if (isMle && length(structure) > 0) {
+        hessianFn <- function(p) {
+          fn(p, costOnly = FALSE)$costVariables$weightedSSR
+        }
+      }
+
       # Compute the Hessian matrix numerically
       hess <- tryCatch(
         {
-          numDeriv::hessian(fn, x = par, method.args = methodArgs)
+          numDeriv::hessian(hessianFn, x = par, method.args = methodArgs)
         },
         error = function(e) {
           result$error <<- messages$ciEstimationError(
@@ -174,12 +184,15 @@ Optimizer <- R6::R6Class(
         # Invert Hessian to obtain covariance matrix
         covMat <- tryCatch(
           {
+            # The censored observations have no residuals, so the variance
+            # of a declared structure would miss them
+            if (
+              length(structure) > 0 &&
+                isTRUE(costVariables[["M3Contribution"]] != 0)
+            ) {
+              stop(messages$errorDataSetStructureCensored(structure))
+            }
             if ("subjects" %in% dataSetStructure) {
-              # The censored contribution is part of the Hessian but has no
-              # residuals, so it would be missing in the scores
-              if (isTRUE(costVariables[["M3Contribution"]] != 0)) {
-                stop(messages$errorSubjectsCensored())
-              }
               jacobian <- numDeriv::jacobian(
                 function(p) {
                   fn(p, costOnly = FALSE)$residualDetails$weightedResiduals
@@ -205,7 +218,7 @@ Optimizer <- R6::R6Class(
                 sigma2 <- variance$sigma2
                 quantile <- stats::qt(upperLevel, variance$dof)
               }
-              if (!isMle) {
+              if (!isMle || length(structure) > 0) {
                 # Cov(θ) = σ² * (H / 2)^(-1), with σ² = SSR / (n - p)
                 sigma2 * solve(hess / 2)
               } else if (identical(cost$errorModel, "dataError")) {

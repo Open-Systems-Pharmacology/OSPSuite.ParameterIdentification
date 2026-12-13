@@ -118,9 +118,10 @@ messages$errorHessianNotPositiveDefinite <- function() {
   )
 }
 
-messages$errorSubjectsCensored <- function() {
+messages$errorDataSetStructureCensored <- function(structure) {
   ospsuite.utils::cliFormat(
-    "The data set structure {.val subjects} does not support censored observations with the {.val m3} objective function. Remove the declaration to estimate the confidence intervals without it."
+    "The data set structure {.val {structure}} does not support the censored observations of {.code blqMethod = \"m3\"}.",
+    "Remove the declaration to estimate the confidence intervals without it, or use {.code ciMethod = \"bootstrap\"}."
   )
 }
 

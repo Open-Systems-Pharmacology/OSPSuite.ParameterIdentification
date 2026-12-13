@@ -1177,3 +1177,35 @@ test_that("Hessian CI reports an infinite cost at the estimate", {
   expect_snapshot(ciResult$error)
   expect_null(ciResult$sd)
 })
+
+test_that("Hessian CI for replicates and subjects under mle equals the least-squares one", {
+  par <- unname(coef(pooledLineFit))
+  for (structure in c("replicates", "subjects")) {
+    lsq <- hessianCI(par, fnLine, dataSetStructure = structure)
+    for (errorModel in c("constant", "dataError")) {
+      mle <- hessianCI(
+        par,
+        asMle(fnLine, errorModel),
+        dataSetStructure = structure
+      )
+      expect_null(mle$error)
+      expect_equal(mle$details$covMat, lsq$details$covMat, tolerance = 1e-6)
+      expect_equal(mle$lowerCI, lsq$lowerCI, tolerance = 1e-6)
+      expect_equal(mle$upperCI, lsq$upperCI, tolerance = 1e-6)
+    }
+  }
+})
+
+test_that("Hessian CI for a declared structure under mle reports censored observations", {
+  fnCensored <- function(p) {
+    cost <- asMle(fnLine, "constant")(p)
+    cost$costVariables$M3Contribution <- 1.5
+    cost
+  }
+  par <- unname(coef(pooledLineFit))
+  for (structure in c("replicates", "subjects")) {
+    ciResult <- hessianCI(par, fnCensored, dataSetStructure = structure)
+    expect_snapshot(ciResult$error)
+    expect_null(ciResult$sd)
+  }
+})

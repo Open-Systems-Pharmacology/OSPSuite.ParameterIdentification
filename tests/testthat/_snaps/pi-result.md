@@ -98,6 +98,9 @@
       $objectiveType
       [1] "lsq"
       
+      $errorModel
+      [1] "constant"
+      
       $costVariables
         nObservations M3Contribution   rawSSR weightedSSR sumLogSigma
       1            11              0 156.2675    156.2675           0
