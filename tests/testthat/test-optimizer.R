@@ -902,16 +902,88 @@ fnReplicates <- function(predict, weights = rep(1, nrow(replicateValues))) {
   }
 }
 
-hessianCI <- function(par, fn, dataSetStructure = NULL) {
-  optimizer <- Optimizer$new(PIConfiguration$new())
+hessianCI <- function(
+  par,
+  fn,
+  dataSetStructure = NULL,
+  lower = par - 10,
+  upper = par + 10,
+  ciOptions = NULL
+) {
+  configuration <- PIConfiguration$new()
+  configuration$ciOptions <- ciOptions
+  optimizer <- Optimizer$new(configuration)
   suppressMessages(optimizer$estimateCI(
     par = par,
     fn = fn,
-    lower = par - 10,
-    upper = par + 10,
+    lower = lower,
+    upper = upper,
     dataSetStructure = dataSetStructure
   ))
 }
+
+pooledLineFit <- lm(
+  as.vector(t(replicateValues)) ~ rep(replicateTimes, times = 4)
+)
+fnLine <- fnReplicates(function(p) p[1] + p[2] * replicateTimes)
+
+test_that("Hessian CI under least squares equals the t interval of a linear fit", {
+  ciResult <- hessianCI(par = unname(coef(pooledLineFit)), fn = fnLine)
+  expect_null(ciResult$error)
+  expect_equal(
+    cbind(ciResult$lowerCI, ciResult$upperCI),
+    unname(confint(pooledLineFit)),
+    tolerance = 1e-6
+  )
+})
+
+test_that("Hessian CI keeps one degree of freedom with as many parameters as observations", {
+  # Two observations and two parameters, with residuals that leave no
+  # degree of freedom
+  fnTwoPoints <- function(p) {
+    residuals <- c(p[1] + p[2] - 2.6, p[1] + 2 * p[2] - 2.9) + c(0.1, -0.1)
+    list(
+      modelCost = sum(residuals^2),
+      costVariables = data.frame(
+        nObservations = 2,
+        weightedSSR = sum(residuals^2)
+      )
+    )
+  }
+  ciResult <- hessianCI(par = c(2.3, 0.3), fn = fnTwoPoints)
+  expect_null(ciResult$error)
+  expect_true(all(is.finite(c(ciResult$lowerCI, ciResult$upperCI))))
+})
+
+test_that("Hessian CI stays inside the parameter bounds", {
+  par <- unname(coef(pooledLineFit))
+  ciResult <- hessianCI(par, fnLine, lower = par - 1e-3, upper = par + 1e-3)
+  expect_equal(ciResult$lowerCI, par - 1e-3)
+  expect_equal(ciResult$upperCI, par + 1e-3)
+})
+
+test_that("Hessian CI reports no CV for an estimate of zero", {
+  centered <- replicateValues - mean(replicateValues)
+  fnCentered <- function(p) {
+    residuals <- as.vector(p[1] - centered)
+    list(
+      modelCost = sum(residuals^2),
+      costVariables = data.frame(
+        nObservations = length(residuals),
+        weightedSSR = sum(residuals^2)
+      )
+    )
+  }
+  # The default step of a parameter of zero is too small for a derivative
+  ciResult <- hessianCI(
+    par = 0,
+    fn = fnCentered,
+    ciOptions = list(epsilon = 1e-3)
+  )
+  expect_null(ciResult$error)
+  expect_true(is.na(ciResult$cv))
+  expect_true(all(is.finite(c(ciResult$lowerCI, ciResult$upperCI))))
+})
 
 test_that("Hessian CI for replicates equals the CI of a fit to the means", {
   meanFit <- lm(colMeans(replicateValues) ~ replicateTimes)

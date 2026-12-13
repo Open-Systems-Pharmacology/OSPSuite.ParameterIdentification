@@ -120,12 +120,18 @@ Optimizer <- R6::R6Class(
     },
 
     # Estimate confidence intervals using Hessian matrix approximation
-    .estimateHessianCI = function(par, fn, controlCI, dataSetStructure = NULL) {
+    .estimateHessianCI = function(
+      par,
+      fn,
+      lower,
+      upper,
+      controlCI,
+      dataSetStructure = NULL
+    ) {
       result <- private$.initializeCIResult()
 
       epsilon <- controlCI$epsilon %||% pmax(1e-8, pmin(1e-4, 0.1 * abs(par)))
       upperLevel <- 1 - (1 - controlCI$confLevel) / 2
-      zScore <- qnorm(upperLevel)
 
       methodArgs <- purrr::compact(
         list(
@@ -135,9 +141,7 @@ Optimizer <- R6::R6Class(
         )
       )
 
-      # Currently assumes SSR objective; extend with MLE logic as needed
-      # For SSR-based objective: Cov(θ) = σ² * (H / 2)^(-1), with σ² = SSR / (n - p)
-      # For MLE-based cost, use Cov(θ) = (H / 2)^(-1) without scaling
+      # Cov(θ) = σ² * (H / 2)^(-1), with σ² = SSR / (n - p)
       cost <- fn(p = par, costOnly = FALSE)
       costVariables <- if (is.list(cost)) cost$costVariables else NULL
       missingFields <- setdiff(
@@ -149,7 +153,8 @@ Optimizer <- R6::R6Class(
       }
       nObs <- costVariables[["nObservations"]]
       dof <- max(1, nObs - length(par)) # ensure DoF ≥ 1
-      sigma2 <- costVariables[["weightedSSR"]] / dof # for MLE use: sigma2 = 1
+      sigma2 <- costVariables[["weightedSSR"]] / dof
+      quantile <- stats::qt(upperLevel, dof)
 
       # Compute the Hessian matrix numerically
       hess <- tryCatch(
@@ -188,7 +193,7 @@ Optimizer <- R6::R6Class(
                 cost$residualDetails,
                 dataSetStructure
               )
-              zScore <- stats::qt(upperLevel, clustered$dof)
+              quantile <- stats::qt(upperLevel, clustered$dof)
               clustered$covMat
             } else {
               if ("replicates" %in% dataSetStructure) {
@@ -198,7 +203,7 @@ Optimizer <- R6::R6Class(
                   length(par)
                 )
                 sigma2 <- variance$sigma2
-                zScore <- stats::qt(upperLevel, variance$dof)
+                quantile <- stats::qt(upperLevel, variance$dof)
               }
               sigma2 * solve(hess / 2)
             }
@@ -233,9 +238,9 @@ Optimizer <- R6::R6Class(
             result$details$eigen <- eigenValues
 
             result$sd <- sqrt(diag(covMat))
-            result$cv <- result$sd / abs(par)
-            result$lowerCI <- par - zScore * result$sd
-            result$upperCI <- par + zScore * result$sd
+            result$cv <- ifelse(par == 0, NA_real_, result$sd / abs(par))
+            result$lowerCI <- pmax(lower, par - quantile * result$sd)
+            result$upperCI <- pmin(upper, par + quantile * result$sd)
 
             # Compute correlation matrix
             corMat <- tryCatch(
