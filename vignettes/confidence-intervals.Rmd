@@ -94,7 +94,8 @@ piResult <- piTask$estimateCI()
 
 ## Several Data Sets on One Output Mapping
 
-An output mapping can hold several data sets, and all their points enter one fit. The `hessian` method counts every point as an independent observation, which makes the intervals too narrow when the data sets are not independent. The package cannot see this in the data, so declare it on the output mapping:
+An output mapping can hold several data sets, and all their points enter one fit. The `hessian` method assumes that each point deviates from the simulated curve on its own. When points share a deviation, within one data set or across data sets, the intervals come out too narrow. The package cannot see this in the data, so declare the structure on the output mapping:
+
 
 ```{r}
 outputMapping$dataSetStructure <- "replicates"

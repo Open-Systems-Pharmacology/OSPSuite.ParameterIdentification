@@ -125,8 +125,7 @@ that time, on the scale of the output mapping (\code{lin} or \code{log}).
 \item \code{scaleFactor}: 1, or 1 divided by the number of observations of the
 output mapping when \code{scaleVar} in \code{objectiveFunctionOptions} is
 \code{TRUE}.
-\item \code{errorWeights}: 1 divided by the error of the observed value with
-\code{residualWeightingMethod = "error"}, otherwise 1.
+\item \code{errorWeights}: 1 divided by the standard deviation of the observed value on the scale of the output mapping, converted from the reported SD or GSD, with \code{residualWeightingMethod = "error"}, otherwise 1 (also for points without a usable error value).
 \item \code{userWeights}: the data weights of the output mapping (see
 \code{PIOutputMapping$setDataWeights()}), otherwise 1.
 \item \code{robustWeights}: the weights of the \code{robustMethod} (\code{"huber"} or

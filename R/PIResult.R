@@ -200,8 +200,7 @@ PIResult <- R6::R6Class(
     #'   - `scaleFactor`: 1, or 1 divided by the number of observations of the
     #'     output mapping when `scaleVar` in `objectiveFunctionOptions` is
     #'     `TRUE`.
-    #'   - `errorWeights`: 1 divided by the error of the observed value with
-    #'     `residualWeightingMethod = "error"`, otherwise 1.
+    #'   - `errorWeights`: 1 divided by the standard deviation of the observed value on the scale of the output mapping, converted from the reported SD or GSD, with `residualWeightingMethod = "error"`, otherwise 1 (also for points without a usable error value).
     #'   - `userWeights`: the data weights of the output mapping (see
     #'     `PIOutputMapping$setDataWeights()`), otherwise 1.
     #'   - `robustWeights`: the weights of the `robustMethod` (`"huber"` or
