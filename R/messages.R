@@ -524,6 +524,12 @@ messages$errorM3ObjectiveFunctionType <- function() {
   )
 }
 
+messages$errorUnknownErrorModelSource <- function(residualWeightingMethod) {
+  ospsuite.utils::cliFormat(
+    "No error model is defined for {.code residualWeightingMethod = {.val {residualWeightingMethod}}}."
+  )
+}
+
 messages$errorBlqRemoveEmptiesMapping <- function(quantityPath, blqRemove) {
   ospsuite.utils::cliFormat(
     "{.code blqRemove = {.val {blqRemove}}} removes every observed value of the output mapping for {.val {quantityPath}}, because all are below the LLOQ. Choose another {.arg blqRemove}."

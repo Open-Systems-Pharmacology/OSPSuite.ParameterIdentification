@@ -187,9 +187,13 @@ PIResult <- R6::R6Class(
     #' @description Returns the full internal result list.
     #' @return A named list containing all result values and `costDetails`,
     #'   a `modelCost` object: `modelCost` (the total cost),
-    #'   `minLogProbability`, `costVariables` (one row with `nObservations`,
-    #'   `M3Contribution`, `rawSSR` and `weightedSSR`) and `residualDetails`,
-    #'   a data frame with one row per observed point and these columns:
+    #'   `negLogLikelihood` (the negative log-likelihood of the residuals as
+    #'   the cost weights them, on the scale of the output mapping. Compare
+    #'   it only between fits with the same scaling, weights and BLQ method,
+    #'   and not for a robust method or PK targets),
+    #'   `objectiveType`, `costVariables` (one row with `nObservations`,
+    #'   `M3Contribution`, `rawSSR`, `weightedSSR` and `sumLogSigma`) and
+    #'   `residualDetails`, a data frame with one row per observed point and these columns:
     #'   - `index`: number of the output mapping, in the order of the output
     #'     mappings of the task.
     #'   - `dataSet`: name of the observed data set.

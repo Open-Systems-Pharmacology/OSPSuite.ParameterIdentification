@@ -16,6 +16,7 @@
 - `PIOutputMapping$setDataWeights()` stops for weights that are `NA`, infinite or negative and for a data set named twice.
 - `run()` and `estimateCI()` stop with an error when the data weights of a data set no longer match its number of values, for example after `DataSet$setValues()`. Set the weights again with `PIOutputMapping$setDataWeights()`.
 - `ospsuite` 13.0.1.9006 or later is required (#242).
+- `minLogProbability` in the cost details is renamed `negLogLikelihood`. It is now the negative log-likelihood of the fit and stays finite for observations with a weight of zero. With `blqMethod = "m3"` it adds the M3 term of the model cost and is not a likelihood yet (#378).
 
 ## Major changes
 
