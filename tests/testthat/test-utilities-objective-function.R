@@ -94,6 +94,13 @@ test_that("lloqHalf on log values substitutes the log of half the LLOQ", {
   expect_equal(cost$residualDetails$yObserved, log(c(5, 0.5, 4)))
 })
 
+test_that(".calculateCostMetrics() works without a weights column", {
+  df <- blqDf()
+  df$weights <- NULL
+  cost <- .calculateCostMetrics(df, blqMethod = "none")
+  expect_equal(cost$modelCost, (1.5 - 0.2)^2 + (3.5 - 4)^2)
+})
+
 test_that("BLQ substitution under log scaling gives error weights of the linear substituted value", {
   dataSet <- ospsuite::DataSet$new(name = "logError")
   dataSet$xUnit <- ospsuite::ospUnits$Time$min
@@ -2022,7 +2029,8 @@ test_that(".combineCostTerms equals the sum of the costs of 2.2.0.9009", {
       "scored",
       "censoredLloq",
       "censoredSimulated",
-      "censoredSigmaShape"
+      "censoredSigmaShape",
+      "censoredDrawCounts"
     )] <- NULL
     do.call(
       .newModelCost,
@@ -2503,4 +2511,42 @@ test_that("objective function weights arithmetic SDs by CV on the log scale", {
     1 / sqrt(log(1 + c(0.2, 0.3, 0.4, 0.5, 0.6)^2)),
     tolerance = 1e-6
   )
+})
+
+test_that("an observation drawn k times scores like k observations", {
+  # The quantified observation at 1 and the censored one at 2 are drawn twice,
+  # the one at 3 once
+  rows <- c(1, 1, 2, 2, 3)
+  observedY <- c(1.4, 0.5, 2.2)
+  for (method in c("none", "error")) {
+    score <- function(rows, ...) {
+      terms <- censoredTerms(
+        observedX = rows,
+        observedY = observedY[rows],
+        observedYLinear = observedY[rows],
+        censored = rows == 2,
+        lloq = rep(1, length(rows)),
+        lloqLinear = rep(1, length(rows)),
+        lloqHalf = rep(0.5, length(rows)),
+        lloqHalfLinear = rep(0.5, length(rows)),
+        residualWeightingMethod = method,
+        yErrorValues = rep(0.3, length(rows)),
+        yErrorType = rep("ArithmeticStdDev", length(rows)),
+        ...
+      )
+      .combineCostTerms(list(terms), method)
+    }
+    duplicated <- score(rows, userWeights = rep(3, 5))
+    # A draw multiplies the data weight of 3 by the square root of the count
+    drawn <- score(
+      1:3,
+      userWeights = 3 * sqrt(c(2, 2, 1)),
+      drawCounts = c(2, 2, 1)
+    )
+    expect_equal(drawn$negLogLikelihood, duplicated$negLogLikelihood)
+    expect_equal(
+      drawn$costVariables$M3Contribution,
+      duplicated$costVariables$M3Contribution
+    )
+  }
 })

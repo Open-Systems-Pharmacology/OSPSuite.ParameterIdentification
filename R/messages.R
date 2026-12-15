@@ -60,13 +60,13 @@ messages$warningDataSetStructureUndeclared <- function(paths, ciMethod) {
 
 messages$warningDataSetStructureIgnored <- function(structures) {
   ospsuite.utils::cliFormat(
-    "The {.val PL} confidence intervals ignore the declared data set structure {.val {structures}} and treat all observations as independent. Use {.code ciMethod = \"hessian\"} to account for it."
+    "The {.val PL} confidence intervals ignore the data set structure {.val {structures}} declared with {.field PIOutputMapping$dataSetStructure} and treat all observations as independent. Use {.code ciMethod = \"hessian\"} to account for it."
   )
 }
 
 messages$errorDataSetStructuresMixed <- function() {
   ospsuite.utils::cliFormat(
-    "The data set structures {.val replicates} and {.val subjects} cannot be combined in one task."
+    "The output mappings of one task cannot combine the data set structures {.val replicates} and {.val groups} in {.field PIOutputMapping$dataSetStructure}."
   )
 }
 
@@ -94,15 +94,15 @@ messages$errorDataSetStructureZeroWeights <- function(structure, path) {
   )
 }
 
-messages$errorSubjectsTooFew <- function(nSubjects, nPar) {
+messages$errorGroupsTooFew <- function(nGroups, nPar) {
   ospsuite.utils::cliFormat(
-    "The {.val subjects} confidence intervals need more subjects than fitted parameters, where every observation of an output mapping that is not declared as {.val subjects} counts like a subject. Found {.val {nSubjects}} for {.val {nPar}} fitted parameters."
+    "The {.val groups} confidence intervals need more groups than fitted parameters, where every observation of an output mapping that is not declared as {.val groups} counts as a group of its own. Found {.val {nGroups}} for {.val {nPar}} fitted parameters."
   )
 }
 
-messages$errorSubjectsWithoutResiduals <- function(nSubjects) {
+messages$errorGroupsWithoutResiduals <- function(nGroups) {
   ospsuite.utils::cliFormat(
-    "The {.val subjects} confidence intervals need at least two subjects with observations that enter the cost. Found {.val {nSubjects}}."
+    "The {.val groups} confidence intervals need at least two groups with observations that enter the cost. Found {.val {nGroups}}."
   )
 }
 
@@ -114,7 +114,7 @@ messages$errorReplicateTimePointsTooFew <- function(nTimePoints, nPar) {
 
 messages$errorHessianNotPositiveDefinite <- function() {
   ospsuite.utils::cliFormat(
-    "The Hessian is not positive definite, so the {.val subjects} confidence intervals cannot be calculated. The estimate may not be a minimum of the objective function, or a parameter may not be identifiable."
+    "The Hessian is not positive definite, so the {.val groups} confidence intervals cannot be calculated. The estimate may not be a minimum of the objective function, or a parameter may not be identifiable."
   )
 }
 
@@ -623,6 +623,22 @@ messages$errorNoQuantifiedObservations <- function() {
 messages$errorZeroLloqUnderM3 <- function(quantityPath) {
   ospsuite.utils::cliFormat(
     "{.code blqMethod = \"m3\"} with error weighting and linear scaling takes the standard deviation of a censored observation as {.code blqOptions$cv} times its LLOQ, but the output mapping for {.val {quantityPath}} has censored observations with an LLOQ of 0. Change the y offset or use {.code residualWeightingMethod = \"none\"}."
+  )
+}
+
+messages$warningReplicatesRedrawn <- function(
+  nRedrawn,
+  nReplicates,
+  quantityPaths,
+  blqRemove
+) {
+  if (blqRemove != "always") {
+    return(ospsuite.utils::cliFormat(
+      "The means of {nRedrawn} of {nReplicates} bootstrap replicates were drawn again for {.val {quantityPaths}}, because all of them were at or below the LLOQ and {.code blqMethod = \"m3\"} needs a quantified observation. The confidence intervals can be biased."
+    ))
+  }
+  ospsuite.utils::cliFormat(
+    "The means of {nRedrawn} of {nReplicates} bootstrap replicates were drawn again for {.val {quantityPaths}}, because {.code blqRemove = {.val {blqRemove}}} would have removed all of them. The confidence intervals can be biased. Consider another {.arg blqRemove}."
   )
 }
 

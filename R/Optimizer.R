@@ -156,7 +156,7 @@ Optimizer <- R6::R6Class(
       sigma2 <- costVariables[["weightedSSR"]] / dof
       quantile <- stats::qt(upperLevel, dof)
 
-      structure <- intersect(c("replicates", "subjects"), dataSetStructure)
+      structure <- intersect(c("replicates", "groups"), dataSetStructure)
       m3Contribution <- costVariables[["M3Contribution"]]
       isCensored <- isTRUE(is.finite(m3Contribution) && m3Contribution != 0)
       # The censored observations have no residuals, so the variance of a
@@ -204,7 +204,7 @@ Optimizer <- R6::R6Class(
         # Invert Hessian to obtain covariance matrix
         covMat <- tryCatch(
           {
-            if ("subjects" %in% dataSetStructure) {
+            if ("groups" %in% dataSetStructure) {
               jacobian <- numDeriv::jacobian(
                 function(p) {
                   fn(p, costOnly = FALSE)$residualDetails$weightedResiduals
@@ -750,9 +750,13 @@ Optimizer <- R6::R6Class(
     #'   profile likelihood step. Unused by the other CI methods.
     #' @param dataSetStructure `NULL` (default), or a character vector with the
     #'   data set structure of each output mapping (see [`DataSetStructures`]),
-    #'   `NA` where not declared. Used by the Hessian method, which then needs
-    #'   `residualDetails` with `index`, `x`, `dataSet`, `totalWeights` and
-    #'   `weightedResiduals` in the value of `fn`.
+    #'   `NA` where not declared. Used by the Hessian method, which then reads
+    #'   the `residualDetails` table of the `modelCost` object that `fn`
+    #'   returns (see `.calculateCostMetrics()`). The table has one row per
+    #'   observed point, and the method needs its columns `index` (the number
+    #'   of the output mapping), `dataSet` (the data set name), `x` (the time),
+    #'   `totalWeights` and `weightedResiduals` (the weighted differences
+    #'   between simulation and observation, whose sum of squares is the cost).
     #' @return List with confidence interval results including lower and upper
     #'   bounds, standard errors, coefficient of variation, and method details.
     estimateCI = function(

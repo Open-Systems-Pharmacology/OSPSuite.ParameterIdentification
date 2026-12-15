@@ -189,12 +189,12 @@
     Output
       [1] "Error during CI estimation step 'Covariance matrix calculation': The \"replicates\" confidence intervals need more time points than fitted parameters, where every observation of an output mapping that is not declared as \"replicates\" counts like a time point. Found 5 for 5 fitted parameters."
 
-# Hessian CI for subjects reports censored observations
+# Hessian CI for groups reports censored observations
 
     Code
       ciResult$error
     Output
-      [1] "Error during CI estimation step 'Covariance matrix calculation': The data set structure \"subjects\" does not support the censored observations of `blqMethod = \"m3\"`.\nRemove the declaration to estimate the confidence intervals without it, or use `ciMethod = \"bootstrap\"`."
+      [1] "Error during CI estimation step 'Covariance matrix calculation': The data set structure \"groups\" does not support the censored observations of `blqMethod = \"m3\"`.\nRemove the declaration to estimate the confidence intervals without it, or use `ciMethod = \"bootstrap\"`."
 
 # Hessian CI reports an infinite cost at the estimate
 
@@ -215,7 +215,7 @@
     Code
       ciResult$error
     Output
-      [1] "Error during CI estimation step 'Covariance matrix calculation': The data set structure \"subjects\" does not support the censored observations of `blqMethod = \"m3\"`.\nRemove the declaration to estimate the confidence intervals without it, or use `ciMethod = \"bootstrap\"`."
+      [1] "Error during CI estimation step 'Covariance matrix calculation': The data set structure \"groups\" does not support the censored observations of `blqMethod = \"m3\"`.\nRemove the declaration to estimate the confidence intervals without it, or use `ciMethod = \"bootstrap\"`."
 
 # Hessian CI for a declared structure does not report a failed cost as censored
 

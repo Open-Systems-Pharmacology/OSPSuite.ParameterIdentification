@@ -199,11 +199,25 @@ PIResult <- R6::R6Class(
     #'   estimated from the residuals, `dataError` when it is measured),
     #'   `costVariables` (one row with `nObservations`,
     #'   `M3Contribution`, `rawSSR`, `weightedSSR` and `sumLogSigma`) and
-    #'   `residualDetails`
-    #'   (one row per observation with `index`, `dataSet`, `x`, `yObserved`,
-    #'   `ySimulated`, `scaleFactor`, `errorWeights`, `robustWeights`,
-    #'   `userWeights`, `totalWeights`, `rawResiduals` and
-    #'   `weightedResiduals`).
+    #'   `residualDetails`, a data frame with one row per observed point and these columns:
+    #'   - `index`: number of the output mapping, in the order of the output
+    #'     mappings of the task.
+    #'   - `dataSet`: name of the observed data set.
+    #'   - `x`: time of the observation.
+    #'   - `yObserved`, `ySimulated`: observed value and simulated value at
+    #'     that time, on the scale of the output mapping (`lin` or `log`).
+    #'   - `rawResiduals`: `ySimulated - yObserved`.
+    #'   - `scaleFactor`: 1, or 1 divided by the number of observations of the
+    #'     output mapping when `scaleVar` in `objectiveFunctionOptions` is
+    #'     `TRUE`.
+    #'   - `errorWeights`: 1 divided by the standard deviation of the observed value on the scale of the output mapping, converted from the reported SD or GSD, with `residualWeightingMethod = "error"`, otherwise 1 (also for points without a usable error value).
+    #'   - `userWeights`: the data weights of the output mapping (see
+    #'     `PIOutputMapping$setDataWeights()`), otherwise 1.
+    #'   - `robustWeights`: the weights of the `robustMethod` (`"huber"` or
+    #'     `"bisquare"`), otherwise 1.
+    #'   - `totalWeights`: `errorWeights * userWeights * robustWeights`.
+    #'   - `weightedResiduals`: `rawResiduals * scaleFactor * totalWeights`.
+    #'     The sum of their squares is `weightedSSR`.
     toList = function() {
       c(
         private$.result,
