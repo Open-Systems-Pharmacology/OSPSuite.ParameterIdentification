@@ -255,6 +255,8 @@ print(piConfiguration)
 
 -   `simulationRunOptions`: Object of type [`SimulationRunOptions`](https://www.open-systems-pharmacology.org/OSPSuite-R/reference/SimulationRunOptions.html) that will be passed to simulation runs. If `NULL`, default options are used.
 
+-   `objectiveType` selects how the difference between observed data and simulated curve is scored: least squares (`"lsq"`, the default) or maximum likelihood (`"mle"`). See `vignette("error-calculation")` for more information.
+
 -   `objectiveFunctionOptions`: a list of options (listed in `ospsuite.parameteridentification::ObjectiveFunctionOptions`) for how the difference between observed data and simulated curve is calculated, such as residual weighting. See `vignette("error-calculation")` for more information.
 
 -   `blqRemove` and `blqMethod` control how observations at or below the lower limit of quantification (LLOQ) enter the fit. By default all are kept, and their values are replaced by half the LLOQ. See `vignette("error-calculation")` for the available methods.
