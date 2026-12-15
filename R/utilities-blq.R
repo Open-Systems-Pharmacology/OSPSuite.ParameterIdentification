@@ -1,7 +1,7 @@
 #' Test observed values against their LLOQ
 #'
 #' The single definition of "below the limit of quantification" (BLQ) in the
-#' package, used for removal, substitution and censoring. A value at the LLOQ
+#' package, used for removal and substitution. A value at the LLOQ
 #' counts as BLQ, because aggregated data commonly record a BLQ time point at
 #' the LLOQ itself.
 #'

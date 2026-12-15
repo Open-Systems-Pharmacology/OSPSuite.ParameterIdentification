@@ -23,10 +23,26 @@ PIObservations <- R6::R6Class(
     .limits = NULL,
     # `PIConfiguration$blqRemove`
     .blqRemove = NULL,
+    # See the active binding `redrawnPaths`
+    .redrawnPaths = NULL,
 
     # The prepared observed data `observed` of `mapping` without the
     # observations that `blqRemove` removes
     .selectObservations = function(mapping, observed) {
+      weights <- mapping$dataWeights
+      for (dataSet in names(weights)) {
+        nValues <- sum(observed$name == dataSet)
+        if (length(weights[[dataSet]]) != nValues) {
+          stop(
+            messages$errorWeightsVectorLengthMismatch(
+              dataSet,
+              nValues,
+              length(weights[[dataSet]])
+            ),
+            call. = FALSE
+          )
+        }
+      }
       keep <- .blqKeepMask(
         observed$name,
         observed$xValues,
@@ -49,7 +65,9 @@ PIObservations <- R6::R6Class(
     },
 
     # The means of an aggregated data set redrawn for `subjectCount` subjects
-    # (see `.resampleDataSetValues()`), the values of other data sets
+    # (see `.resampleDataSetValues()`), the values of other data sets. A BLQ
+    # mean records a convention and no measured mean, so it keeps its value and
+    # `blqRemove` and `blqMethod` treat it as in the fit.
     .redrawMeans = function(dataSet, subjectCount) {
       yErrorValues <- dataSet$yErrorValues
       # An arithmetic SD may be in another unit than the means
@@ -61,12 +79,31 @@ PIObservations <- R6::R6Class(
           sourceUnit = dataSet$yErrorUnit
         )
       }
-      .resampleDataSetValues(
+      yValues <- .resampleDataSetValues(
         dataSet$yValues,
         yErrorValues,
         dataSet$yErrorType,
         subjectCount
       )
+      isBlq <- .isBlqValues(dataSet$yValues, dataSet$LLOQ %||% NA_real_)
+      yValues[isBlq] <- dataSet$yValues[isBlq]
+      yValues
+    },
+
+    # Whether `blqRemove` removes all observations of `dataSets` when they
+    # have the values `yValues`, a list with one vector per data set
+    .isEmptied = function(dataSets, yValues) {
+      if (private$.blqRemove != "always") {
+        return(FALSE)
+      }
+      isBlq <- unlist(Map(
+        function(dataSet, values) {
+          .isBlqValues(values, dataSet$LLOQ %||% NA_real_)
+        },
+        dataSets,
+        yValues
+      ))
+      length(isBlq) > 0 && all(isBlq)
     }
   ),
   active = list(
@@ -95,17 +132,32 @@ PIObservations <- R6::R6Class(
       } else {
         stop(messages$errorPropertyReadOnly("observedData"))
       }
+    },
+    # The quantity paths of the output mappings whose means `resample()` drew
+    # again, because `blqRemove` would have removed all of them (read-only)
+    redrawnPaths = function(value) {
+      if (missing(value)) {
+        private$.redrawnPaths
+      } else {
+        stop(messages$errorPropertyReadOnly("redrawnPaths"))
+      }
     }
   ),
   public = list(
     # @param outputMappings List of `PIOutputMapping` objects.
     # @param blqRemove `PIConfiguration$blqRemove`, which BLQ observations are
     #   removed before the objective is evaluated.
-    initialize = function(outputMappings, blqRemove = "none") {
+    # @param redrawnPaths Set by `resample()`, see the active binding.
+    initialize = function(
+      outputMappings,
+      blqRemove = "none",
+      redrawnPaths = character()
+    ) {
       ospsuite.utils::validateIsOfType(outputMappings, "PIOutputMapping")
       ospsuite.utils::validateEnumValue(blqRemove, BLQRemoveModes)
       private$.outputMappings <- outputMappings
       private$.blqRemove <- blqRemove
+      private$.redrawnPaths <- redrawnPaths
       prepared <- lapply(outputMappings, .prepareObservedData)
       private$.limits <- lapply(prepared, `[`, c("name", "lloq", "lloqHalf"))
       private$.observedData <- Map(
@@ -119,7 +171,8 @@ PIObservations <- R6::R6Class(
     # sets of every output mapping resampled (see `.resampleDataSetWeights()`)
     # and the means of the aggregated data sets with a subject count redrawn,
     # all under `seed`. Aggregated data sets with error values keep their
-    # weights. The global random state is left as it was.
+    # weights. Means that `blqRemove` would all remove are drawn again. The
+    # global random state is left as it was.
     # @param seed Integer seed of the replicate.
     # @return A new `PIObservations` object.
     resample = function(seed) {
@@ -127,6 +180,7 @@ PIObservations <- R6::R6Class(
       mappings <- lapply(private$.outputMappings, function(mapping) {
         mapping$clone()
       })
+      redrawnPaths <- character()
       .withSeed(seed, {
         weights <- lapply(mappings, function(mapping) {
           weights <- .completeDataWeights(mapping)
@@ -148,15 +202,35 @@ PIObservations <- R6::R6Class(
           # below does not warn about weights of other data sets
           mapping$setDataWeights(weights[[idx]])
           subjectCounts <- mapping$subjectCount %||% integer()
-          for (dataSet in mapping$observedDataSets) {
-            subjectCount <- unname(subjectCounts[dataSet$name])
-            if (is.na(subjectCount)) {
-              next
+          dataSets <- mapping$observedDataSets
+          originalValues <- lapply(dataSets, `[[`, "yValues")
+          isCounted <- names(dataSets) %in% names(subjectCounts)
+          drawValues <- function() {
+            values <- originalValues
+            for (name in names(dataSets)[isCounted]) {
+              values[[name]] <- private$.redrawMeans(
+                dataSets[[name]],
+                subjectCounts[[name]]
+              )
             }
+            values
+          }
+          values <- drawValues()
+          # Ends, because a mean above the LLOQ can be drawn above it again
+          if (
+            private$.isEmptied(dataSets, values) &&
+              !private$.isEmptied(dataSets, originalValues)
+          ) {
+            redrawnPaths <- c(redrawnPaths, mapping$quantity$path)
+            while (private$.isEmptied(dataSets, values)) {
+              values <- drawValues()
+            }
+          }
+          for (name in names(dataSets)[isCounted]) {
             # Replacing the data set drops its count, restored below
             mapping$addObservedDataSets(.copyDataSet(
-              dataSet,
-              yValues = private$.redrawMeans(dataSet, subjectCount)
+              dataSets[[name]],
+              yValues = values[[name]]
             ))
           }
           if (length(subjectCounts) > 0) {
@@ -164,7 +238,7 @@ PIObservations <- R6::R6Class(
           }
         }
       })
-      PIObservations$new(mappings, private$.blqRemove)
+      PIObservations$new(mappings, private$.blqRemove, redrawnPaths)
     }
   )
 )

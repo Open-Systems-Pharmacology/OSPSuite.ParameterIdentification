@@ -54,6 +54,7 @@ simulations <- c(
     "Clarithromycin_Chu_1993_po_250mg_md.pkml",
     package = "ospsuite.parameteridentification"
   ))
+)
 ```
 
 and then change the doses of the 500 mg groups:
@@ -121,14 +122,22 @@ for (idx in seq_along(parameterInputData)) {
 Load the observed data
 
 ```{r loadDataSets}
-filePath <- system.file("extdata", "Clarithromycin_Profiles.xlsx", package = "ospsuite.parameteridentification")
+filePath <- system.file(
+  "extdata",
+  "Clarithromycin_Profiles.xlsx",
+  package = "ospsuite.parameteridentification"
+)
 
 # Create importer configuration for the file
 importConfig <- createImporterConfigurationForFile(filePath = filePath)
 # Set naming patter
 importConfig$namingPattern <- "{Source}.{Sheet}.{Dose}"
 # Import data sets
-obsData <- loadDataSetsFromExcel(xlsFilePath = filePath, importerConfigurationOrPath = importConfig, importAllSheets = TRUE)
+obsData <- loadDataSetsFromExcel(
+  xlsFilePath = filePath,
+  importerConfigurationOrPath = importConfig,
+  importAllSheets = TRUE
+)
 
 print(names(obsData))
 ```
@@ -183,7 +192,11 @@ We will first run the identification with the default local algorithm (BOBYQA) a
 
 
 ```{r}
-piTask <- ParameterIdentification$new( simulations = simulations, parameters = parameters, outputMappings = outputMappings)
+piTask <- ParameterIdentification$new(
+  simulations = simulations,
+  parameters = parameters,
+  outputMappings = outputMappings
+)
 piTask$run()
 ```
 

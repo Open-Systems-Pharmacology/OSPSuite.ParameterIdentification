@@ -38,3 +38,19 @@
       Error:
       ! `blqRemove = "always"` removes every observed value of the output mapping for "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)", because all are below the LLOQ. Choose another `blqRemove`.
 
+# estimateCI() stops on a mapping that blqRemove empties
+
+    Code
+      task$estimateCI()
+    Condition
+      Error:
+      ! `blqRemove = "always"` removes every observed value of the output mapping for "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)", because all are below the LLOQ. Choose another `blqRemove`.
+
+# data weights that no longer match their data set stop
+
+    Code
+      PIObservations$new(list(mapping), "none")
+    Condition
+      Error:
+      ! Weights for 'blq' must have length 6 matching y-values, but got 4.
+
