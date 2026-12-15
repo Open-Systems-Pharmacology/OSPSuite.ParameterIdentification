@@ -382,3 +382,27 @@ test_that("resample() keeps the BLQ means of the original data", {
     expect_false(any(redrawn[!isBlq] == original[!isBlq]))
   }
 })
+
+test_that("resample() draws a mapping again that blqRemove would empty", {
+  mapping <- aggregatedStudiesMapping()
+  mapping$setSubjectCount(2)
+  for (dataSet in mapping$observedDataSets) {
+    # Just below the highest mean of 20, so many draws fall below it
+    dataSet$LLOQ <- 19.6
+  }
+  data <- PIObservations$new(list(mapping), "always")
+  expect_identical(data$redrawnPaths, character())
+  replicates <- lapply(1:20, data$resample)
+  nObserved <- vapply(
+    replicates,
+    function(replicate) length(replicate$observedData[[1]]$yValues),
+    integer(1)
+  )
+  expect_true(all(nObserved > 0))
+  isRedrawn <- lengths(lapply(replicates, `[[`, "redrawnPaths")) > 0
+  expect_true(any(isRedrawn) && !all(isRedrawn))
+  expect_identical(
+    replicates[[which(isRedrawn)[1]]]$redrawnPaths,
+    mapping$quantity$path
+  )
+})

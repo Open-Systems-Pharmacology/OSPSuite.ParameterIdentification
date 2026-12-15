@@ -530,6 +530,17 @@ messages$errorBlqRemoveEmptiesMapping <- function(quantityPath, blqRemove) {
   )
 }
 
+messages$warningReplicatesRedrawn <- function(
+  nRedrawn,
+  nReplicates,
+  quantityPaths,
+  blqRemove
+) {
+  ospsuite.utils::cliFormat(
+    "The means of {nRedrawn} of {nReplicates} bootstrap replicates were drawn again for {.val {quantityPaths}}, because {.code blqRemove = {.val {blqRemove}}} would have removed all of them. The confidence intervals can be biased. Consider another {.arg blqRemove}."
+  )
+}
+
 messages$errorBlqRemoveWithM3 <- function() {
   ospsuite.utils::cliFormat(
     "{.code blqRemove = \"always\"} removes every BLQ observation, so {.code blqMethod = \"m3\"} has nothing to censor. Choose another {.arg blqRemove} or {.arg blqMethod}."
