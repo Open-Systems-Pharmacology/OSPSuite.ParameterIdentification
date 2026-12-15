@@ -92,10 +92,11 @@ PIObservations <- R6::R6Class(
       yValues
     },
 
-    # Whether `blqRemove` removes all observations of `dataSets` when they
-    # have the values `yValues`, a list with one vector per data set
+    # Whether `dataSets` with the values `yValues`, a list with one vector per
+    # data set, hold only BLQ observations although the fit needs a quantified
+    # one, because `blqRemove` removes the others or `requireQuantified` is set
     .isEmptied = function(dataSets, yValues) {
-      if (private$.blqRemove != "always") {
+      if (private$.blqRemove != "always" && !private$.requireQuantified) {
         return(FALSE)
       }
       isBlq <- unlist(Map(
@@ -136,7 +137,7 @@ PIObservations <- R6::R6Class(
       }
     },
     # The quantity paths of the output mappings whose means `resample()` drew
-    # again, because `blqRemove` would have removed all of them (read-only)
+    # again, because no quantified observation was left (read-only)
     redrawnPaths = function(value) {
       if (missing(value)) {
         private$.redrawnPaths
@@ -153,11 +154,15 @@ PIObservations <- R6::R6Class(
     #   quantified observation in every output mapping that has one, as
     #   `blqMethod = "m3"` needs to estimate the residual standard deviation.
     # @param redrawnPaths Set by `resample()`, see the active binding.
+    # @param drawCounts Set by `resample()`: for each output mapping, how often
+    #   each data set was drawn, relative to its share in the pool, as a vector
+    #   named by data set. Added to the prepared data as `drawCounts`.
     initialize = function(
       outputMappings,
       blqRemove = "none",
       requireQuantified = FALSE,
-      redrawnPaths = character()
+      redrawnPaths = character(),
+      drawCounts = NULL
     ) {
       ospsuite.utils::validateIsOfType(outputMappings, "PIOutputMapping")
       ospsuite.utils::validateEnumValue(blqRemove, BLQRemoveModes)
@@ -172,6 +177,11 @@ PIObservations <- R6::R6Class(
         outputMappings,
         prepared
       )
+      for (idx in seq_along(drawCounts)) {
+        names <- private$.observedData[[idx]]$name
+        private$.observedData[[idx]]$drawCounts <-
+          unname(drawCounts[[idx]][names])
+      }
     },
 
     # The data of one bootstrap replicate: the weights of the individual data
@@ -179,8 +189,8 @@ PIObservations <- R6::R6Class(
     # and the means of the aggregated data sets with a subject count redrawn,
     # all under `seed`. Aggregated data sets with error values keep their
     # weights. A data set that the replicate does not draw is left out, so
-    # that it does not count as observations. Means that `blqRemove` would all
-    # remove are drawn again. The global random state is left as it was.
+    # that it does not count as observations. Means that leave no quantified
+    # observation, although the fit needs one, are drawn again. The global random state is left as it was.
     # @param seed Integer seed of the replicate.
     # @return A new `PIObservations` object.
     resample = function(seed) {
@@ -189,6 +199,7 @@ PIObservations <- R6::R6Class(
         mapping$clone()
       })
       redrawnPaths <- character()
+      drawCounts <- vector("list", length(mappings))
       .withSeed(seed, {
         weights <- lapply(seq_along(mappings), function(idx) {
           mapping <- mappings[[idx]]
@@ -224,6 +235,14 @@ PIObservations <- R6::R6Class(
         })
         for (idx in seq_along(mappings)) {
           mapping <- mappings[[idx]]
+          # A draw multiplies all weights of a data set by one factor
+          drawCounts[[idx]] <- mapply(
+            function(drawn, original) {
+              if (any(original > 0)) max(drawn)^2 / max(original)^2 else 1
+            },
+            weights[[idx]],
+            .completeDataWeights(mapping)
+          )
           isUndrawn <- vapply(
             weights[[idx]],
             function(dataSetWeights) all(dataSetWeights == 0),
@@ -283,7 +302,8 @@ PIObservations <- R6::R6Class(
         mappings,
         private$.blqRemove,
         private$.requireQuantified,
-        redrawnPaths
+        redrawnPaths,
+        drawCounts
       )
     }
   )

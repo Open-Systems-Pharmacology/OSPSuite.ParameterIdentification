@@ -489,3 +489,45 @@ test_that("resample() draws a mapping again that blqRemove would empty", {
     mapping$quantity$path
   )
 })
+
+test_that("resample() reports how often each observation was drawn", {
+  mapping <- PIOutputMapping$new(quantity = testQuantity())
+  dataSets <- syntheticObservedData()
+  mapping$addObservedDataSets(dataSets)
+  # A data set with the weight 2 is in the pool twice
+  mapping$setDataWeights(stats::setNames(
+    list(rep(2, length(dataSets[[1]]$yValues))),
+    names(dataSets)[[1]]
+  ))
+  data <- PIObservations$new(list(mapping))
+  expect_null(data$observedData[[1]]$drawCounts)
+  resampled <- data$resample(3)
+  observed <- resampled$observedData[[1]]
+  weights <- resampled$outputMappings[[1]]$dataWeights
+  original <- .completeDataWeights(mapping)
+  for (name in names(weights)) {
+    expect_equal(
+      observed$drawCounts[observed$name == name],
+      (weights[[name]] / original[[name]])^2
+    )
+  }
+  expect_true(any(observed$drawCounts > 1))
+})
+
+test_that("resample() draws means again that leave m3 without a quantified one", {
+  mapping <- aggregatedStudiesMapping()
+  mapping$setSubjectCount(2)
+  for (dataSet in mapping$observedDataSets) {
+    dataSet$LLOQ <- 19.6
+  }
+  data <- PIObservations$new(list(mapping), requireQuantified = TRUE)
+  replicates <- lapply(1:20, data$resample)
+  allCensored <- vapply(
+    replicates,
+    function(replicate) all(replicate$observedData[[1]]$censored),
+    logical(1)
+  )
+  expect_false(any(allCensored))
+  expect_true(any(lengths(lapply(replicates, `[[`, "redrawnPaths")) > 0))
+  expect_snapshot(cat(messages$warningReplicatesRedrawn(2, 20, "path", "none")))
+})

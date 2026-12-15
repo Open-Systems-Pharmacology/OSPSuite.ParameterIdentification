@@ -631,6 +631,11 @@ messages$warningReplicatesRedrawn <- function(
   quantityPaths,
   blqRemove
 ) {
+  if (blqRemove != "always") {
+    return(ospsuite.utils::cliFormat(
+      "The means of {nRedrawn} of {nReplicates} bootstrap replicates were drawn again for {.val {quantityPaths}}, because all of them were at or below the LLOQ and {.code blqMethod = \"m3\"} needs a quantified observation. The confidence intervals can be biased."
+    ))
+  }
   ospsuite.utils::cliFormat(
     "The means of {nRedrawn} of {nReplicates} bootstrap replicates were drawn again for {.val {quantityPaths}}, because {.code blqRemove = {.val {blqRemove}}} would have removed all of them. The confidence intervals can be biased. Consider another {.arg blqRemove}."
   )
