@@ -1327,3 +1327,187 @@ test_that("Hessian CI for a declared structure does not report a failed cost as 
   expect_snapshot(ciResult$error)
   expect_null(ciResult$sd)
 })
+
+# Profile likelihood CI by objective type
+
+profileCI <- function(par, fn, epsilon, maxIter = 200, resetFn = NULL) {
+  configuration <- PIConfiguration$new()
+  configuration$ciMethod <- "PL"
+  configuration$ciOptions <- list(epsilon = epsilon, maxIter = maxIter)
+  optimizer <- Optimizer$new(configuration)
+  suppressMessages(optimizer$estimateCI(
+    par = par,
+    fn = fn,
+    lower = par - 10,
+    upper = par + 10,
+    resetFn = resetFn
+  ))
+}
+
+# A profile ends at its last step inside the boundary, so each bound lies up
+# to one step inside the exact one
+expect_within_one_step <- function(ciResult, lower, upper, epsilon) {
+  expect_true(all(ciResult$lowerCI - lower >= 0))
+  expect_true(all(ciResult$lowerCI - lower <= epsilon))
+  expect_true(all(upper - ciResult$upperCI >= 0))
+  expect_true(all(upper - ciResult$upperCI <= epsilon))
+}
+
+lineStandardErrors <- unname(summary(pooledLineFit)$coefficients[,
+  "Std. Error"
+])
+# A sixteenth puts the boundary, 2.1 standard errors out, between two steps
+lineEpsilon <- lineStandardErrors / 16
+
+test_that("Profile likelihood CI under least squares equals the t interval of a linear fit", {
+  ciResult <- profileCI(unname(coef(pooledLineFit)), fnLine, lineEpsilon)
+  expect_within_one_step(
+    ciResult,
+    unname(confint(pooledLineFit)[, 1]),
+    unname(confint(pooledLineFit)[, 2]),
+    lineEpsilon
+  )
+  expect_true(all(abs(ciResult$se - lineStandardErrors) <= lineEpsilon))
+})
+
+test_that("Profile likelihood CI does not count observations with a weight of zero", {
+  fn <- fnReplicates(
+    function(p) p[1] + p[2] * replicateTimes,
+    weights = c(1, 1, 1, 0)
+  )
+  lineFit <- lm(
+    as.vector(t(replicateValues[1:3, ])) ~ rep(replicateTimes, times = 3)
+  )
+  epsilon <- unname(summary(lineFit)$coefficients[, "Std. Error"]) / 16
+  ciResult <- profileCI(unname(coef(lineFit)), fn, epsilon)
+  expect_within_one_step(
+    ciResult,
+    unname(confint(lineFit)[, 1]),
+    unname(confint(lineFit)[, 2]),
+    epsilon
+  )
+})
+
+test_that("Profile likelihood CI under mle with the constant model equals the least-squares interval", {
+  par <- unname(coef(pooledLineFit))
+  lsq <- profileCI(par, fnLine, lineEpsilon)
+  mle <- profileCI(par, asMle(fnLine, "constant"), lineEpsilon)
+  expect_equal(mle$lowerCI, lsq$lowerCI)
+  expect_equal(mle$upperCI, lsq$upperCI)
+  expect_equal(mle$se, lsq$se)
+})
+
+test_that("Profile likelihood CI does not change with the unit of the data", {
+  fnScaled <- function(scale) {
+    function(p) {
+      cost <- fnLine(p / scale)
+      cost$modelCost <- cost$modelCost * scale^2
+      cost$costVariables$weightedSSR <- cost$modelCost
+      cost
+    }
+  }
+  par <- unname(coef(pooledLineFit))
+  width <- function(scale, asObjective) {
+    ciResult <- profileCI(
+      par * scale,
+      asObjective(fnScaled(scale)),
+      lineEpsilon * scale
+    )
+    (ciResult$upperCI - ciResult$lowerCI) / scale
+  }
+  expect_equal(width(1000, identity), width(1, identity))
+  asConstantMle <- function(fn) asMle(fn, "constant")
+  expect_equal(width(1000, asConstantMle), width(1, asConstantMle))
+})
+
+# Half the squared distance to 10 in units of a known standard deviation of 1
+fnKnownSpread <- function(p) {
+  list(
+    modelCost = 0.5 * (p - 10)^2,
+    objectiveType = "mle",
+    errorModel = "dataError"
+  )
+}
+
+test_that("Profile likelihood CI under mle with measured errors ends at a rise of half the chi-square quantile", {
+  ciResult <- profileCI(10, fnKnownSpread, epsilon = 0.01, maxIter = 300)
+  expect_within_one_step(
+    ciResult,
+    10 - qnorm(0.975),
+    10 + qnorm(0.975),
+    epsilon = 0.01
+  )
+  expect_equal(ciResult$se, 1, tolerance = 0.01)
+})
+
+test_that("Profile likelihood CI profiles a single parameter under least squares", {
+  meanFit <- lm(as.vector(replicateValues) ~ 1)
+  epsilon <- unname(summary(meanFit)$coefficients[, "Std. Error"]) / 16
+  ciResult <- profileCI(
+    unname(coef(meanFit)),
+    fnReplicates(function(p) rep(p[1], 5)),
+    epsilon
+  )
+  expect_within_one_step(
+    ciResult,
+    confint(meanFit)[1],
+    confint(meanFit)[2],
+    epsilon
+  )
+})
+
+test_that("Profile likelihood CI keeps one degree of freedom with as many parameters as observations", {
+  # One observation of 3 and one parameter, with a residual of 0.2 that
+  # leaves no degree of freedom
+  fnOnePoint <- function(p) {
+    ssr <- (p - 3)^2 + 0.2^2
+    list(
+      modelCost = ssr,
+      costVariables = list(nObservations = 1, weightedSSR = ssr)
+    )
+  }
+  halfWidth <- 0.2 * sqrt(qf(0.95, 1, 1))
+  ciResult <- profileCI(3, fnOnePoint, epsilon = 0.1)
+  expect_within_one_step(ciResult, 3 - halfWidth, 3 + halfWidth, epsilon = 0.1)
+})
+
+test_that("Profile likelihood CI stops when the objective function value has no observation count", {
+  fnScalar <- function(p) fnObjective(p)$modelCost
+  expect_snapshot(profileCI(parTest, fnScalar, epsilon = 0.1), error = TRUE)
+})
+
+test_that("Profile likelihood calls resetFn once per step with a single parameter", {
+  resets <- 0
+  # Two steps do not cross the cost threshold, so maxIter warnings are expected
+  ciResult <- suppressWarnings(profileCI(
+    10,
+    fnKnownSpread,
+    epsilon = 0.01,
+    maxIter = 2,
+    resetFn = function() resets <<- resets + 1
+  ))
+  expect_equal(resets, 4)
+  expect_equal(nrow(ciResult$details$paramHistory), 4L)
+})
+
+test_that("Profile likelihood CI warns when the first step passes the boundary", {
+  # The boundary lies 1.96 from the estimate, closer than one step
+  expect_snapshot(
+    ciResult <- profileCI(10, fnKnownSpread, epsilon = 5)
+  )
+  expect_equal(c(ciResult$lowerCI, ciResult$upperCI), c(10, 10))
+})
+
+test_that("Profile likelihood CI warns for a fit without residuals", {
+  fnPerfectFit <- function(p) {
+    ssr <- (p - 3)^2
+    list(
+      modelCost = ssr,
+      costVariables = list(nObservations = 5, weightedSSR = ssr)
+    )
+  }
+  expect_snapshot(
+    ciResult <- profileCI(3, fnPerfectFit, epsilon = 0.1)
+  )
+  expect_equal(c(ciResult$lowerCI, ciResult$upperCI), c(3, 3))
+})

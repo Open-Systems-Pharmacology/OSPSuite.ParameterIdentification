@@ -31,7 +31,7 @@ The examples use `piTask`, a `ParameterIdentification` object, and `outputMappin
 
 -   **`hessian`** is the default method. It estimates confidence intervals from the curvature of the objective function at the optimum. This approach is fast and works well when the problem is well-behaved and the objective function is approximately quadratic. When an output mapping holds several data sets, it needs to know which of their points share a deviation from the simulated curve, see [Several Data Sets on One Output Mapping](#several-data-sets-on-one-output-mapping).
 
--   **`PL`** (profile likelihood) computes confidence intervals by scanning the likelihood along each parameter. It is more robust for parameters near bounds or in situations where the likelihood is not well approximated by a quadratic shape, but it is slower.
+-   **`PL`** (profile likelihood) computes confidence intervals by scanning the likelihood along each parameter. It is more robust when the likelihood is not well approximated by a quadratic shape, but it is slower and does not apply the parameter bounds. See [How the Profile Likelihood Intervals Are Calculated](#how-the-profile-likelihood-intervals-are-calculated).
 
 -   **`bootstrap`** generates confidence intervals by repeatedly refitting the model to new versions of the observed data. It makes no assumption about the shape of the likelihood, but it assumes that the individual data sets are exchangeable and, for aggregated data, that the means follow a lognormal distribution with the spread given by the reported SD and the number of subjects. It is computationally more intensive than the other methods. The section [Bootstrap Resampling](#bootstrap-resampling) describes how the data are resampled.
 
@@ -53,7 +53,7 @@ Additional options for the Hessian method:
 
 Additional options for profile likelihood (PL):
 
-- `epsilon`: step size of the profile
+- `epsilon`: step size of the profile, 1 % of the estimate by default
 - `maxIter`: maximum number of iterations
 
 Additional options for bootstrap:
@@ -109,6 +109,22 @@ An interval edge that would lie outside a parameter bound is set to the bound. A
 
 With `blqMethod = "m3"` and `residualWeightingMethod = "none"`, the interval is approximate. The BLQ observations are scored with the residual spread of the quantified observations, and $n$ counts the quantified observations only. Use `bootstrap` when a large share of the observations is BLQ. The curvature of this likelihood is taken with steps of 10 % of each parameter value by default, which is too coarse for a parameter that the data determine to within about 1 %. Set a smaller `d` in `ciOptions` for such a fit, for example `0.01`.
 
+## How the Profile Likelihood Intervals Are Calculated
+
+The `PL` method moves one parameter away from its estimate in steps of `epsilon`, refits the other parameters at each step and records the cost. The interval ends at the last step before the cost passes a boundary, so each bound is found to within one `epsilon` and the interval can be asymmetric. A bound that is not reached within `maxIter` steps is reported as infinite, with a warning. The other parameters are refitted within `maxIter + 1` steps of `epsilon` around their estimates. When the parameters differ by orders of magnitude, this range can be too narrow for the larger ones, and the interval of a small parameter then comes out too narrow. Compare it with the `hessian` interval in that case. When the first step already passes the boundary, the bound is set to the estimate with a warning, and a smaller `epsilon` in `ciOptions` is needed. It assumes independent, normally distributed errors.
+
+As for the `hessian` method, the boundary depends on whether the spread of the residuals is estimated or measured:
+
+-   **Estimated spread.** With `objectiveType = "lsq"`, and with `objectiveType = "mle"` and `residualWeightingMethod = "none"`, the profile ends where the weighted sum of squared residuals has risen to
+
+    $$\mathrm{SSR} = \mathrm{SSR}_{\min} \left(1 + \frac{F_{1,\,n-p}}{n-p}\right)$$
+
+    Here $\mathrm{SSR}_{\min}$ is the sum of squares of the fit, $n$ the number of observations with a weight above zero, $p$ the number of fitted parameters and $F_{1,\,n-p}$ the quantile of the F distribution with 1 and $n - p$ degrees of freedom at the confidence level. The boundary is relative to the fit, so the interval does not change with the unit of the data, and both objective types give the same interval for the same fit.
+
+-   **Measured spread.** With `objectiveType = "mle"` and `residualWeightingMethod = "error"`, the profile ends where twice the negative log-likelihood has risen by the quantile of the chi-square distribution with one degree of freedom, which is 3.84 at a confidence level of 95 %. As for the `hessian` method, the interval is about $\sqrt{n}$ times too wide when the error values of means are the SD between $n$ subjects.
+
+The F boundary accounts for the residual spread being estimated from the same data. The chi-square boundary that is often used instead is its limit for many observations and gives intervals that are too narrow when there are few observations per parameter. Both boundaries are exact only for a model that is linear in its parameters, and the F boundary is approximate with `blqMethod = "m3"`, where $n$ counts the quantified observations only.
+
 ## Several Data Sets on One Output Mapping
 
 An output mapping can hold several data sets, and all their points enter one fit. The `hessian` method assumes that each point deviates from the simulated curve on its own. When points share a deviation, within one data set or across data sets, the intervals come out too narrow. The package cannot see this in the data, so declare the structure on the output mapping:
@@ -161,11 +177,11 @@ The part of the interval width that comes from the redrawn means scales roughly 
 
 ## Reading CI Results
 
-The printout of a `PIResult` object shows the main outcomes of a parameter identification run, including parameter estimates, their uncertainty and confidence intervals (if available). The `hessian` and `bootstrap` methods report the standard deviation and the coefficient of variation of each estimate. The `PL` method reports the standard error instead, which is the half-width of the interval divided by the z-score of the confidence level, and the relative standard error, which is the standard error divided by the absolute estimate. This equals the standard error of a symmetric normal interval of the same width.
+The printout of a `PIResult` object shows the main outcomes of a parameter identification run, including parameter estimates, their uncertainty and confidence intervals (if available). The `hessian` and `bootstrap` methods report the standard deviation and the coefficient of variation of each estimate. The `PL` method reports the standard error instead, which is the half-width of the interval divided by the quantile that belongs to its boundary, and the relative standard error, which is the standard error divided by the absolute estimate. This equals the standard error of a symmetric interval of the same width.
 
-$$\mathrm{SE} = \frac{\theta_U - \theta_L}{2\,z_{1-\alpha/2}}, \qquad \mathrm{RSE} = \frac{\mathrm{SE}}{|\hat\theta|}$$
+$$\mathrm{SE} = \frac{\theta_U - \theta_L}{2\,q}, \qquad \mathrm{RSE} = \frac{\mathrm{SE}}{|\hat\theta|}$$
 
-Here $\theta_L$ and $\theta_U$ are the bounds of the interval, $z_{1-\alpha/2}$ is the z-score of the confidence level and $\hat\theta$ is the estimate.
+Here $\theta_L$ and $\theta_U$ are the bounds of the interval, $\hat\theta$ is the estimate and $q$ is the quantile of the confidence level. With an estimated spread $q$ is the quantile of the t distribution with $n - p$ degrees of freedom, which is the square root of the F quantile of the boundary. With a measured spread it is the z-score.
 
 For programmatic access, the results can be exported as a data frame or as a list. The data frame has one row per parameter, with the estimate, its uncertainty (`sd` and `cv` for `hessian` and `bootstrap`, `se` and `rse` for `PL`), the confidence bounds and `ciType`, which only `bootstrap` sets. The list holds all details of the run, including the cost.
 

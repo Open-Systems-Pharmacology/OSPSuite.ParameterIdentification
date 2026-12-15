@@ -422,7 +422,13 @@ messages$objectiveFnOutputError <- function(field) {
 
 messages$errorHessianCostVariables <- function(fields) {
   ospsuite.utils::cliFormat(
-    "The Hessian method needs {.field weightedSSR} and {.field nObservations} in {.field costVariables} of the objective function value, missing: {.val {fields}}. Return a value with these fields, for example a {.cls modelCost} object as {.cls ParameterIdentification} does, or use {.code ciMethod = \"PL\"}."
+    "The Hessian method needs {.field weightedSSR} and {.field nObservations} in {.field costVariables} of the objective function value, missing: {.val {fields}}. Return a value with these fields, for example a {.cls modelCost} object as {.cls ParameterIdentification} does."
+  )
+}
+
+messages$errorProfileLikelihoodCostVariables <- function() {
+  ospsuite.utils::cliFormat(
+    "The profile likelihood method needs {.field nObservations} in {.field costVariables} of the objective function value to estimate the residual spread. Return a value with this field, for example a {.cls modelCost} object as {.cls ParameterIdentification} does."
   )
 }
 
@@ -457,6 +463,13 @@ messages$plMaxiterWarning <- function(index) {
     "maxIter reached for parameter ",
     index,
     " without meeting cost threshold. Setting CI to Inf."
+  )
+}
+
+messages$plFirstStepWarning <- function(index, epsilon) {
+  ospsuite.utils::cliFormat(
+    "The first profile step of parameter {index} already passes the boundary of the confidence interval, so the bound is set to the estimate.",
+    "Set an {.field epsilon} below {.val {epsilon}} in {.arg ciOptions}."
   )
 }
 
@@ -546,13 +559,6 @@ messages$errorUnusableErrorValues <- function(quantityPath, nUnusable) {
   ospsuite.utils::cliFormat(
     "{.code objectiveType = \"mle\"} with {.code residualWeightingMethod = \"error\"} needs a usable error value for every observation, and {.val {quantityPath}} has {nUnusable} observation{?s} without one.",
     "Supply the error values, or set {.code residualWeightingMethod = \"none\"} to estimate one residual standard deviation."
-  )
-}
-
-messages$errorCIMethodUnderMle <- function(ciMethod) {
-  ospsuite.utils::cliFormat(
-    "{.arg ciMethod} {.val {ciMethod}} is not available with {.code objectiveType = \"mle\"}.",
-    "Use {.code ciMethod = \"hessian\"} or {.code \"bootstrap\"}, or set {.code autoEstimateCI = FALSE} to fit without confidence intervals."
   )
 }
 

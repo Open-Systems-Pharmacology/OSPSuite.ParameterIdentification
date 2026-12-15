@@ -111,16 +111,16 @@
 
 # Optimizer estimates confidence intervals using profile likelihood method
 
-    list(se = c(0.0356652410156552, 0.0955810593651919, 0.468322484431836
-    ), rse = c(0.0357149419847258, 0.0459192111232189, 0.173472575354382
-    ), lowerCI = c(0.928705810546875, -2.2688402557373, 1.78179656982422
-    ), upperCI = c(1.06851098632813, -1.89416938781738, 3.61758697509766
+    list(se = c(0.0236657746044094, 0.0690606985061921, 0.332692519770227
+    ), rse = c(0.0236987538272647, 0.0331782553581706, 0.123233519901776
+    ), lowerCI = c(0.948677978515625, -2.22721015930176, 1.99777191162109
+    ), upperCI = c(1.04853881835938, -1.93579948425293, 3.40161163330078
     ), error = NULL, method = "PL", elapsed = NA_real_, details = list(
         paramHistory = structure(list(Parameter = c(1, 1, 1, 1, 1
         ), Iteration = c(1, 2, 3, 4, 5), Value = c(0.988622314453125, 
         0.97863623046875, 0.968650146484375, 0.9586640625, 0.948677978515625
-        ), Cost = c(8.86783708548332, 9.06938641054093, 9.4052745765092, 
-        9.87550158336852, 10.4800674310877)), row.names = c(NA, 5L
+        ), Cost = c(17.7356741709666, 18.1387728210819, 18.8105491530184, 
+        19.751003166737, 20.9601348621754)), row.names = c(NA, 5L
         ), class = "data.frame")))
 
 # Optimizer estimates confidence intervals using bootstrap method
@@ -180,7 +180,7 @@
         0.8000, -1.500, 2.500
     Condition
       Error:
-      ! The Hessian method needs weightedSSR and nObservations in costVariables of the objective function value, missing: "weightedSSR" and "nObservations". Return a value with these fields, for example a <modelCost> object as <ParameterIdentification> does, or use `ciMethod = "PL"`.
+      ! The Hessian method needs weightedSSR and nObservations in costVariables of the objective function value, missing: "weightedSSR" and "nObservations". Return a value with these fields, for example a <modelCost> object as <ParameterIdentification> does.
 
 # Hessian CI for replicates reports too few time points
 
@@ -223,4 +223,36 @@
       ciResult$error
     Output
       [1] "Error during CI estimation step 'Covariance matrix validity check': Covariance matrix is not positive definite."
+
+# Profile likelihood CI stops when the objective function value has no observation count
+
+    Code
+      profileCI(parTest, fnScalar, epsilon = 0.1)
+    Condition
+      Error:
+      ! The profile likelihood method needs nObservations in costVariables of the objective function value to estimate the residual spread. Return a value with this field, for example a <modelCost> object as <ParameterIdentification> does.
+
+# Profile likelihood CI warns when the first step passes the boundary
+
+    Code
+      ciResult <- profileCI(10, fnKnownSpread, epsilon = 5)
+    Condition
+      Warning in `private$.computeProfileCI()`:
+      The first profile step of parameter 1 already passes the boundary of the confidence interval, so the bound is set to the estimate.
+      Set an epsilon below 5 in `ciOptions`.
+      Warning in `private$.computeProfileCI()`:
+      The first profile step of parameter 1 already passes the boundary of the confidence interval, so the bound is set to the estimate.
+      Set an epsilon below 5 in `ciOptions`.
+
+# Profile likelihood CI warns for a fit without residuals
+
+    Code
+      ciResult <- profileCI(3, fnPerfectFit, epsilon = 0.1)
+    Condition
+      Warning in `private$.computeProfileCI()`:
+      The first profile step of parameter 1 already passes the boundary of the confidence interval, so the bound is set to the estimate.
+      Set an epsilon below 0.1 in `ciOptions`.
+      Warning in `private$.computeProfileCI()`:
+      The first profile step of parameter 1 already passes the boundary of the confidence interval, so the bound is set to the estimate.
+      Set an epsilon below 0.1 in `ciOptions`.
 

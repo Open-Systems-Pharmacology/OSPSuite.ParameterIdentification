@@ -305,12 +305,35 @@ Optimizer <- R6::R6Class(
     ) {
       result <- private$.initializeCIResult()
 
-      # Calculate cost threshold based on confidence level (chi-sq criterion)
-      controlCI$costThreshold <- 0.5 *
-        fn(par) +
-        qchisq(controlCI$confLevel, df = 1)
+      cost <- fn(p = par, costOnly = FALSE)
+      costAtEstimate <- if (is.list(cost)) cost$modelCost else cost
+      isMle <- is.list(cost) && identical(cost$objectiveType, "mle")
+      confLevel <- controlCI$confLevel
 
-      zScore <- qnorm(1 - (1 - controlCI$confLevel) / 2)
+      if (isMle && identical(cost$errorModel, "dataError")) {
+        # The standard deviations are measured, so the likelihood ratio
+        # follows the chi-square distribution
+        controlCI$costThreshold <- costAtEstimate +
+          stats::qchisq(confLevel, df = 1) / 2
+        quantile <- stats::qnorm(1 - (1 - confLevel) / 2)
+      } else {
+        nObs <- if (is.list(cost)) cost$costVariables[["nObservations"]]
+        if (is.null(nObs)) {
+          stop(messages$errorProfileLikelihoodCostVariables())
+        }
+        nObs <- .nWeightedObservations(cost)
+        # The residual spread is estimated, so the sum of squares may rise
+        # by the factor 1 + F / (n - p), which the likelihood holds as
+        # n / 2 * log(SSR / n)
+        dof <- max(1, nObs - length(par))
+        fQuantile <- stats::qf(confLevel, 1, dof)
+        controlCI$costThreshold <- if (isMle) {
+          costAtEstimate + nObs / 2 * log1p(fQuantile / dof)
+        } else {
+          costAtEstimate * (1 + fQuantile / dof)
+        }
+        quantile <- sqrt(fQuantile)
+      }
 
       lowerCI <- rep(NA_real_, length(par))
       upperCI <- rep(NA_real_, length(par))
@@ -319,8 +342,6 @@ Optimizer <- R6::R6Class(
       # Loop over each parameter for profiling
       for (p in seq_along(par)) {
         message(messages$statusProfileLikelihood(p, par[p]))
-
-        epsilon <- controlCI$epsilon %||% pmax(1e-8, 0.01 * abs(par[p]))
 
         lowerResult <- private$.computeProfileCI(
           par,
@@ -356,7 +377,7 @@ Optimizer <- R6::R6Class(
       names(result)[names(result) == "cv"] <- "rse"
       result$lowerCI <- lowerCI
       result$upperCI <- upperCI
-      result$se <- (upperCI - lowerCI) / (2 * zScore)
+      result$se <- (upperCI - lowerCI) / (2 * quantile)
       result$rse <- result$se / abs(par)
       result$details$paramHistory <- as.data.frame(paramHistory)
 
@@ -373,7 +394,7 @@ Optimizer <- R6::R6Class(
       controlCI,
       resetFn = NULL
     ) {
-      ci <- NA_real_
+      ci <- par[p]
 
       epsilon <- controlCI$epsilon
       if (is.null(epsilon)) {
@@ -401,20 +422,25 @@ Optimizer <- R6::R6Class(
           resetFn()
         }
 
-        # Run optimization with current fixed parameter
-        optimResult <- optimizer$run(
-          par = newPar,
-          fn = fn,
-          lower = lower,
-          upper = upper,
-          fixedParams = fixedParams
-        )
-
-        costNew <- 0.5 * optimResult$value # fn(optimResult$par)
+        # A single parameter leaves nothing to re-optimize
+        costNew <- if (length(par) == 1) {
+          fn(newPar)
+        } else {
+          optimizer$run(
+            par = newPar,
+            fn = fn,
+            lower = lower,
+            upper = upper,
+            fixedParams = fixedParams
+          )$value
+        }
         paramHistory[[i]] <- c(p, i, newPar[p], costNew)
 
         # Stop when cost threshold is crossed
         if (costNew > costThreshold) {
+          if (i == 1) {
+            warning(messages$plFirstStepWarning(p, epsilon))
+          }
           break
         }
         ci <- newPar[p]
@@ -738,7 +764,10 @@ Optimizer <- R6::R6Class(
     #'   Hessian method needs a value with `costVariables$weightedSSR` and
     #'   `costVariables$nObservations`, as the objective function of
     #'   `ParameterIdentification` returns, and stops otherwise. Its formula
-    #'   follows the `objectiveType` and `errorModel` tags of that value.
+    #'   follows the `objectiveType` and `errorModel` tags of that value. So
+    #'   does the boundary of the profile likelihood method, which needs
+    #'   `costVariables$nObservations` unless the value is tagged `mle` with
+    #'   the error model `dataError`.
     #' @param lower Numeric vector of lower parameter bounds.
     #' @param upper Numeric vector of upper parameter bounds.
     #' @param optimizer Optional instance of Optimizer used during profile
