@@ -84,3 +84,60 @@
       Error:
       ! `blqMethod = "lloqHalf"` with log scaling needs a positive midpoint of the BLQ interval, but it is not positive for data set "removed" of the output mapping for "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)". Change the LLOQ or the y offset, choose another `blqMethod` or use linear scaling.
 
+# mle stops for a data weight of zero and lsq does not
+
+    Code
+      taskObjective(errorTask("mle", dataWeights = c(1, 0, 1)))
+    Condition
+      Error:
+      ! "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)" has a data weight of zero or less, which `objectiveType = "mle"` cannot represent.
+      A weight of zero means an infinite residual standard deviation, not an excluded observation.
+      Remove the observation from the data set instead.
+
+---
+
+    Code
+      taskObjective(errorTask("mle", dataWeights = c(1, 0, 1),
+      residualWeightingMethod = "none"))
+    Condition
+      Error:
+      ! "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)" has a data weight of zero or less, which `objectiveType = "mle"` cannot represent.
+      A weight of zero means an infinite residual standard deviation, not an excluded observation.
+      Remove the observation from the data set instead.
+
+# mle with error weighting stops for observations without a usable error value
+
+    Code
+      taskObjective(errorTask("mle", yErrorValues = c(0.5, 0, 0)))
+    Condition
+      Error:
+      ! `objectiveType = "mle"` with `residualWeightingMethod = "error"` needs a usable error value for every observation, and "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)" has 2 observations without one.
+      Supply the error values, or set `residualWeightingMethod = "none"` to estimate one residual standard deviation.
+
+---
+
+    Code
+      taskObjective(errorTask("mle", yErrorValues = c(0.5, Inf, 0.5)))
+    Condition
+      Error:
+      ! `objectiveType = "mle"` with `residualWeightingMethod = "error"` needs a usable error value for every observation, and "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)" has 1 observation without one.
+      Supply the error values, or set `residualWeightingMethod = "none"` to estimate one residual standard deviation.
+
+# mle checks the error values of BLQ observations after their substitution
+
+    Code
+      taskObjective(task)
+    Condition
+      Error:
+      ! `objectiveType = "mle"` with `residualWeightingMethod = "error"` needs a usable error value for every observation, and "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)" has 1 observation without one.
+      Supply the error values, or set `residualWeightingMethod = "none"` to estimate one residual standard deviation.
+
+# mle with error weighting stops for values of zero or below on the log scale
+
+    Code
+      suppressWarnings(taskObjective(errorTask("mle", yOffset = -5, scaling = "log")))
+    Condition
+      Error:
+      ! `objectiveType = "mle"` with `residualWeightingMethod = "error"` needs a usable error value for every observation, and "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)" has 2 observations without one.
+      Supply the error values, or set `residualWeightingMethod = "none"` to estimate one residual standard deviation.
+

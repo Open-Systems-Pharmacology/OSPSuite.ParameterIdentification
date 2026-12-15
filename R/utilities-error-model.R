@@ -60,3 +60,24 @@
     "dataError" = gaussianConstant + sumLogSigma + weightedSSR / 2
   )
 }
+
+#' Write the minimized quantity of the objective type into the cost
+#'
+#' The only place that reads the objective type. Least squares minimizes the
+#' weighted sum of squared residuals that the cost already holds, and maximum
+#' likelihood minimizes its negative log-likelihood.
+#'
+#' @param cost A `modelCost` object.
+#' @param objectiveType An `ObjectiveTypes` value.
+#' @return The `modelCost` object, under `mle` with `negLogLikelihood` as
+#'   `modelCost` and the `objectiveType` tag `"mle"`.
+#' @keywords internal
+#' @noRd
+.finalizeObjective <- function(cost, objectiveType) {
+  ospsuite.utils::validateEnumValue(objectiveType, ObjectiveTypes)
+  if (objectiveType == "mle") {
+    cost$modelCost <- cost$negLogLikelihood
+    cost$objectiveType <- objectiveType
+  }
+  cost
+}

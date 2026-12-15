@@ -20,16 +20,16 @@ knitr::opts_knit$set(
 
 ## Introduction
 
-In the parameter identification (PI) process, measuring the discrepancy between simulated results and observed data is crucial. `ospsuite.parameteridentification` controls this through settings on `PIConfiguration`: `objectiveFunctionType` selects the error model that scores the fit, while `blqMethod` and `blqRemove` control how measurements below the limit of quantification (BLQ) contribute to that score. The error calculation runs within each `PIOutputMapping` and is aggregated across all mappings to drive the optimization.
+In the parameter identification (PI) process, measuring the discrepancy between simulated results and observed data is crucial. `ospsuite.parameteridentification` controls this through settings on `PIConfiguration`: `objectiveType` selects how the fit is scored, while `blqMethod` and `blqRemove` control how measurements below the limit of quantification (BLQ) contribute to that score. The error calculation runs within each `PIOutputMapping` and is aggregated across all mappings to drive the optimization.
 
 
 ## Error Model
 
-The error model scores how far the simulation is from the observed data.
+The error model scores how far the simulation is from the observed data. `PIConfiguration$objectiveType` selects least squares (`lsq`, the default) or maximum likelihood (`mle`).
 
 ### LSQ - Least Squares Error
 
-The `lsq` method minimizes the sum of the squared differences between observed and simulated values. It is a widely used, straightforward, and intuitive error calculation for pharmacokinetic modeling, and is currently the only available `objectiveFunctionType`.
+The `lsq` method minimizes the sum of the squared differences between observed and simulated values. It is a widely used, straightforward, and intuitive error calculation for pharmacokinetic modeling, and is the default `objectiveType`.
 
 For a single `PIOutputMapping` with observations $y_i$ measured at times $t_i$ ($i = 1, \dots, n$), the cost is
 
@@ -39,14 +39,44 @@ $$
 
 where $\hat{y}(t_i)$ is the simulated value interpolated to the observation time $t_i$. The total objective driving the optimization is the sum of $E$ over all mappings. Residual weighting and robust adjustment (described below) multiply each residual before it is squared. Under logarithmic scaling the residual is formed between log-transformed values, so it becomes $\log \hat{y}(t_i) - \log y_i$, and BLQ handling can substitute $y_i$ before the difference is taken. The simulated value is never changed.
 
-Set it via the `objectiveFunctionType` attribute in `objectiveFunctionOptions`:
+Set it via the `objectiveType` field of the `PIConfiguration` object:
 
 ```{r, eval=FALSE}
 library(ospsuite.parameteridentification)
 
 piConfiguration <- PIConfiguration$new()
-piConfiguration$objectiveFunctionOptions$objectiveFunctionType <- "lsq"
+piConfiguration$objectiveType <- "lsq"
 ```
+
+### MLE - Maximum Likelihood
+
+The `mle` method minimizes the negative log-likelihood of the observed data. Each observation is taken as normally distributed around the simulated value, with a standard deviation $\sigma_i$:
+
+$$
+\text{NLL} = \sum_{i=1}^{n} \left[ \frac{1}{2} \ln(2\pi) + \ln \sigma_i + \frac{\left( \hat{y}(t_i) - y_i \right)^2}{2 \sigma_i^2} \right] .
+$$
+
+The last term is the squared residual in units of the standard deviation, and the first two terms account for how wide the assumed distribution is. The sum runs over the observations of all output mappings. Under logarithmic scaling the residuals and the standard deviations are those of the log values.
+
+Where $\sigma_i$ comes from depends on `residualWeightingMethod` (see Residual Weighting below):
+
+- **`none`**: one standard deviation is shared by all observations of all output mappings and is estimated from the fit as $\hat{\sigma}^2 = E / n$, the weighted sum of squared residuals over all mappings divided by the number of observations. This assumes that the residuals of all mappings have a similar spread. A data weight divides the standard deviation, so an observation with a weight of 2 is taken to have half of it. With `scaleVar = TRUE`, the standard deviation of each mapping is also multiplied by its number of observations.
+- **`error`**: $\sigma_i$ is the standard deviation given by the error value of the observation, divided by its data weight. The likelihood takes it as the standard deviation of the observed value itself. If the data are means and the error values are the SD between subjects, the means are therefore treated as less precise than they are.
+
+For the same `residualWeightingMethod`, `mle` finds the same parameter estimates as `lsq`, because the likelihood improves whenever the weighted sum of squares does. The objective values differ: `lsq` reports a sum of squares and `mle` a negative log-likelihood. The cost details of every fit also hold this value as `negLogLikelihood`.
+
+```{r, eval=FALSE}
+piConfiguration$objectiveType <- "mle"
+```
+
+`mle` needs data and options that define a likelihood, and stops with an error otherwise:
+
+- `robustMethod` must be `"none"`, because robust weights change with the fit.
+- `scaleVar = TRUE` cannot be combined with `residualWeightingMethod = "error"`, because a measured standard deviation cannot be rescaled by the number of observations.
+- Every data weight must be positive. A weight of zero would mean an infinite standard deviation, so remove the observation from the data set instead.
+- With `residualWeightingMethod = "error"`, every observation needs a usable error value: an arithmetic standard deviation above 0 or a geometric standard deviation above 1. With a geometric standard deviation or log scaling, the observed value must also be positive. Under `lsq` an observation without a usable error value gets the weight 1.
+- PK parameter targets (`pkOutputMappings`) are scored by least squares only.
+- Confidence intervals need `ciMethod = "bootstrap"`. With `"hessian"` or `"PL"`, `run()` and `estimateCI()` stop, so set `autoEstimateCI = FALSE` to fit without intervals.
 
 
 ## Handling Data Below the Quantification Limit (BLQ)
@@ -91,7 +121,7 @@ The method numbers refer to the strategies catalogued by Beal (2001), listed in 
 
 - **`none`** (default): No residual weighting.
 - **`error`**: Requires both `yErrorValues` and `yErrorType` to be provided in the observed data `DataSet`. Ideal when individual data points come with variance estimates, allowing for weighting by the inverse of these variances. The `yErrorType` must be a supported OSP Suite error type: `ArithmeticStdDev` or `GeometricStdDev`.
-  *Limitation:* When the error field holds population SD for group means, the correct weight is `n / SD²`, not `1 / SD` (where `n` is the group size). Because `DataSet` does not store `n` per time point, this cannot be corrected automatically. Group mean observations will be under-weighted by `1 / √n` relative to the optimal value.
+  *Limitation:* When the data are means of `n` subjects and the error values are the SD between these subjects, the ideal weight of a residual is `√n / SD`, not `1 / SD`. Because `DataSet` does not store `n` per time point, this is not corrected. Under `lsq` it matters only when `n` differs between the observations.
 
   The weight is `1 / SD`, with the SD on the scale of the residuals. On the linear scale, an observed value `y` with a geometric SD is the geometric mean of a log-normal distribution, so its SD is `y * exp(log(GSD)^2 / 2) * sqrt(exp(log(GSD)^2) - 1)`. With `outputMapping$scaling = "log"`, the residuals are differences of log values, so the SD of the log values is used: `log(GSD)` for a geometric SD, and `sqrt(log(1 + (SD / y)^2))` for an arithmetic SD `SD` of an observed value `y`. For a small coefficient of variation, the latter is close to `SD / y`.
 

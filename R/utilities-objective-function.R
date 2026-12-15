@@ -830,10 +830,9 @@
   ospsuite.utils::validateIsSameLength(yValues, yErrorType)
 
   weights <- rep(defaultWeight, length(yValues))
+  usable <- .hasUsableErrorValue(yValues, yErrorValues, yErrorType, scaling)
 
-  idxArith <- which(
-    yErrorType == "ArithmeticStdDev" & yValues > 0 & yErrorValues > 0
-  )
+  idxArith <- which(usable & yErrorType == "ArithmeticStdDev")
   if (length(idxArith) > 0) {
     stDev <- yErrorValues[idxArith]
     if (scaling == "log") {
@@ -843,9 +842,7 @@
     weights[idxArith] <- 1 / stDev
   }
 
-  idxGSD <- which(
-    yErrorType == "GeometricStdDev" & yValues > 0 & yErrorValues > 1
-  )
+  idxGSD <- which(usable & yErrorType == "GeometricStdDev")
   if (length(idxGSD) > 0) {
     sigma <- log(yErrorValues[idxGSD])
     # y is the geometric mean exp(mu), so the SD on the linear scale is
@@ -858,14 +855,37 @@
     weights[idxGSD] <- 1 / stDev
   }
 
+  # An arithmetic SD on the linear scale holds for any value
   nEligible <- sum(
-    yErrorType %in% c("ArithmeticStdDev", "GeometricStdDev") & yValues > 0
+    (yErrorType == "ArithmeticStdDev" & scaling == "lin") |
+      (yErrorType %in% c("ArithmeticStdDev", "GeometricStdDev") & yValues > 0),
+    na.rm = TRUE
   )
-  if (length(idxArith) + length(idxGSD) < nEligible) {
+  if (sum(usable) < nEligible) {
     warning(messages$warningNoValidErrorValues())
   }
 
   return(weights)
+}
+
+#' Whether an error value gives an error weight
+#'
+#' @param yValues,yErrorValues,yErrorType,scaling As in
+#'   `.computeErrorWeights()`.
+#' @return A logical vector, `TRUE` for an arithmetic SD above 0 and for a
+#'   geometric SD above 1. A geometric SD, and an arithmetic SD on the log
+#'   scale, also need a positive y-value, because their SD is derived from
+#'   it. `FALSE` for missing values and other error types.
+#' @keywords internal
+#' @noRd
+.hasUsableErrorValue <- function(yValues, yErrorValues, yErrorType, scaling) {
+  arithmetic <- yErrorType == "ArithmeticStdDev" &
+    yErrorValues > 0 &
+    (scaling == "lin" | yValues > 0)
+  geometric <- yErrorType == "GeometricStdDev" &
+    yErrorValues > 1 &
+    yValues > 0
+  (arithmetic | geometric) %in% TRUE
 }
 
 #' Plot Model Cost Residuals

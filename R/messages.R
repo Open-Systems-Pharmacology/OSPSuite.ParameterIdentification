@@ -518,9 +518,56 @@ messages$errorUnnamedOptions <- function(fieldName) {
   )
 }
 
-messages$errorM3ObjectiveFunctionType <- function() {
+messages$errorObjectiveFunctionTypeRemoved <- function() {
   ospsuite.utils::cliFormat(
-    "{.val m3} is no longer an {.arg objectiveFunctionType}. Set {.code blqMethod = \"m3\"} instead."
+    "{.arg objectiveFunctionType} has been removed from {.field objectiveFunctionOptions}.",
+    "Use {.arg objectiveType} to select {.val lsq} or {.val mle} scoring.",
+    "For the M3 method set {.code blqMethod = \"m3\"}."
+  )
+}
+
+messages$errorObjectiveTypeInPKMode <- function(objectiveType) {
+  ospsuite.utils::cliFormat(
+    "PK metric targets are scored by least squares, but {.arg objectiveType} is {.val {objectiveType}}.",
+    "Set {.code objectiveType = \"lsq\"}, or use {.arg outputMappings} instead of {.arg pkOutputMappings}."
+  )
+}
+
+messages$errorNonPositiveWeightsUnderMle <- function(quantityPath) {
+  ospsuite.utils::cliFormat(
+    "{.val {quantityPath}} has a data weight of zero or less, which {.code objectiveType = \"mle\"} cannot represent.",
+    "A weight of zero means an infinite residual standard deviation, not an excluded observation.",
+    "Remove the observation from the data set instead."
+  )
+}
+
+messages$errorUnusableErrorValues <- function(quantityPath, nUnusable) {
+  ospsuite.utils::cliFormat(
+    "{.code objectiveType = \"mle\"} with {.code residualWeightingMethod = \"error\"} needs a usable error value for every observation, and {.val {quantityPath}} has {nUnusable} observation{?s} without one.",
+    "Supply the error values, or set {.code residualWeightingMethod = \"none\"} to estimate one residual standard deviation."
+  )
+}
+
+messages$errorCIMethodUnderMle <- function(ciMethod) {
+  ospsuite.utils::cliFormat(
+    "{.arg ciMethod} {.val {ciMethod}} is not available with {.code objectiveType = \"mle\"}.",
+    "Use {.code ciMethod = \"bootstrap\"}, or set {.code autoEstimateCI = FALSE} to fit without confidence intervals."
+  )
+}
+
+messages$errorMleRejectsRobust <- function(robustMethod) {
+  ospsuite.utils::cliFormat(
+    "{.code objectiveType = \"mle\"} cannot be combined with {.arg robustMethod} {.val {robustMethod}}.",
+    "Robust weights change with the fit, so the weighted residuals are not a likelihood.",
+    "Set {.code robustMethod = \"none\"}, or use {.code objectiveType = \"lsq\"}."
+  )
+}
+
+messages$errorMleRejectsScaleVar <- function() {
+  ospsuite.utils::cliFormat(
+    "{.code objectiveType = \"mle\"} cannot be combined with {.code scaleVar = TRUE} while {.code residualWeightingMethod = \"error\"}.",
+    "A measured standard deviation cannot be rescaled by the number of observations.",
+    "Set {.code scaleVar = FALSE}, or use {.code residualWeightingMethod = \"none\"}."
   )
 }
 

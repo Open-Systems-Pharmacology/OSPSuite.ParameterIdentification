@@ -16,3 +16,13 @@
       ! proportional is not a valid value in `ErrorModels`.
       All valid values can be found using `ErrorModels`
 
+# .finalizeObjective rejects an unknown objective type
+
+    Code
+      .finalizeObjective(leastSquaresCost(), "nll")
+    Condition
+      Error in `ospsuite.utils::validateEnumValue()`:
+      ! nll is not a valid value in `ObjectiveTypes`.
+      All valid values can be found using `ObjectiveTypes`
+      Did you mean one of these: mle ?
+

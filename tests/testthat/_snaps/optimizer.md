@@ -9,7 +9,6 @@
           ciMethod: active binding
           estimateCI: function (par, fn, lower, upper, optimizer = NULL, replicate = NULL, 
           initialize: function (configuration) 
-          modelCostField: active binding
           run: function (par, fn, lower, upper, fixedParams = NULL) 
         Private:
           .computeProfileCI: function (par, fn, optimizer, p, direction, controlCI, resetFn = NULL) 

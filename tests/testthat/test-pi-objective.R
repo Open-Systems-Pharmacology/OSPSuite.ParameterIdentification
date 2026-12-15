@@ -10,6 +10,73 @@ test_that("evaluate() returns the modelCost of the frozen objective function", {
   )
 })
 
+test_that("evaluate() under mle minimizes the likelihood of the least-squares cost", {
+  task <- testPiTask()
+  currVals <- currStartValues(task)
+  lsqCost <- taskObjective(task)$evaluate(currVals)
+  task$configuration$objectiveType <- "mle"
+  mleCost <- taskObjective(task)$evaluate(currVals)
+  expect_identical(mleCost$modelCost, lsqCost$negLogLikelihood)
+  expect_false(isTRUE(all.equal(mleCost$modelCost, lsqCost$modelCost)))
+  expect_identical(mleCost$objectiveType, "mle")
+  expect_identical(mleCost$costVariables, lsqCost$costVariables)
+  expect_identical(mleCost$residualDetails, lsqCost$residualDetails)
+})
+
+test_that("the objective of a task and its bootstrap replicates use objectiveType", {
+  task <- testPiTask()
+  task$configuration$objectiveType <- "mle"
+  values <- currStartValues(task)
+  priv <- task$.__enclos_env__$private
+  priv$.batchInitialization()
+  objective <- priv$.objectiveFor()
+  expect_identical(objective$evaluate(values)$objectiveType, "mle")
+  replicate <- objective$withData(PIObservations$new(priv$.outputMappings))
+  expect_identical(replicate$evaluate(values), objective$evaluate(values))
+})
+
+test_that("a bootstrap replicate under mle has a finite likelihood", {
+  task <- testPiTask()
+  task$outputMappings[[1]]$addObservedDataSets(syntheticObservedData())
+  task$configuration$objectiveType <- "mle"
+  # Seed 2 leaves out at least one data set
+  replicate <- taskObjective(task, seed = 2)
+  expect_lt(
+    length(unique(replicate$observedData[[1]]$name)),
+    length(task$outputMappings[[1]]$observedDataSets)
+  )
+  expect_true(is.finite(replicate$evaluate(currStartValues(task))$modelCost))
+})
+
+test_that("a bootstrap replicate under mle draws again when its data sets have no observations", {
+  # blqRemove removes every value of "removed", and seed 2 first draws only
+  # that data set
+  mapping <- transformedLloqMapping(
+    c(removed = 0, quantified = 0),
+    yValues = list(c(1, 1, 1), c(10, 5, 4))
+  )
+  task <- ParameterIdentification$new(
+    simulations = testSimulation(),
+    parameters = testParameters(testSimulation()),
+    outputMappings = mapping
+  )
+  task$configuration$blqRemove <- "always"
+  task$configuration$objectiveType <- "mle"
+  replicate <- taskObjective(task, seed = 2)
+  expect_identical(unique(replicate$observedData[[1]]$name), "quantified")
+  expect_true(is.finite(replicate$evaluate(currStartValues(task))$modelCost))
+})
+
+test_that("a failed simulation under mle gives the infinite error cost", {
+  task <- testModifiedTask()
+  task$configuration$objectiveType <- "mle"
+  suppressMessages(
+    cost <- taskObjective(task)$evaluate(currStartValues(task))
+  )
+  expect_identical(cost$modelCost, Inf)
+  expect_identical(cost$negLogLikelihood, Inf)
+})
+
 # The task with an LLOQ of 2.5 on its first observed data set
 lloqTask <- function(blqMethod = "lloqHalf") {
   task <- testPiTask()
@@ -308,4 +375,134 @@ test_that("log scaling accepts data sets without an LLOQ", {
   expect_no_error(lloqObjective(mixed, "lloqHalf"))
   none <- transformedLloqMapping(c(withoutLloq = 0), lloq = NA)
   expect_no_error(lloqObjective(none, "lloqHalf"))
+})
+
+# Preconditions of maximum likelihood
+
+# A task with one data set "study" with the values `yValues` in µmol/l
+# shifted by `yOffset` and the arithmetic SDs `yErrorValues`, or geometric SDs
+# with `geometric = TRUE`
+errorTask <- function(
+  objectiveType,
+  yErrorValues = c(0.5, 0.5, 0.5),
+  yOffset = 0,
+  residualWeightingMethod = "error",
+  dataWeights = NULL,
+  scaling = "lin",
+  yValues = c(10, 5, 1),
+  lloq = NA,
+  geometric = FALSE
+) {
+  mapping <- transformedLloqMapping(
+    c(study = yOffset),
+    lloq = lloq,
+    yValues = yValues,
+    yErrorValues = yErrorValues
+  )
+  if (geometric) {
+    dataSet <- mapping$observedDataSets$study
+    dataSet$yErrorType <- ospsuite::DataErrorType$GeometricStdDev
+  }
+  mapping$scaling <- scaling
+  if (!is.null(dataWeights)) {
+    mapping$setDataWeights(list(study = dataWeights))
+  }
+  task <- ParameterIdentification$new(
+    simulations = testSimulation(),
+    parameters = testParameters(testSimulation()),
+    outputMappings = mapping
+  )
+  task$configuration$objectiveFunctionOptions <- list(
+    residualWeightingMethod = residualWeightingMethod
+  )
+  task$configuration$objectiveType <- objectiveType
+  task
+}
+
+test_that("mle stops for a data weight of zero and lsq does not", {
+  expect_no_error(taskObjective(errorTask("lsq", dataWeights = c(1, 0, 1))))
+  expect_snapshot(
+    taskObjective(errorTask("mle", dataWeights = c(1, 0, 1))),
+    error = TRUE
+  )
+  expect_snapshot(
+    taskObjective(errorTask(
+      "mle",
+      dataWeights = c(1, 0, 1),
+      residualWeightingMethod = "none"
+    )),
+    error = TRUE
+  )
+})
+
+test_that("mle with error weighting stops for observations without a usable error value", {
+  # An arithmetic SD of 0 gives no weight
+  expect_snapshot(
+    taskObjective(errorTask("mle", yErrorValues = c(0.5, 0, 0))),
+    error = TRUE
+  )
+  expect_no_error(
+    taskObjective(errorTask("lsq", yErrorValues = c(0.5, 0, 0)))
+  )
+  # An infinite SD gives a weight of zero
+  expect_snapshot(
+    taskObjective(errorTask("mle", yErrorValues = c(0.5, Inf, 0.5))),
+    error = TRUE
+  )
+  expect_no_error(
+    taskObjective(errorTask("lsq", yErrorValues = c(0.5, Inf, 0.5)))
+  )
+  expect_no_error(
+    taskObjective(errorTask(
+      "mle",
+      yErrorValues = c(0.5, 0, 0),
+      residualWeightingMethod = "none"
+    ))
+  )
+})
+
+test_that("mle with error weighting scores values of zero or below on the linear scale", {
+  # Values 5 / 0 / -4 µmol/l with an SD of 0.5 µmol/l
+  task <- errorTask("mle", yOffset = -5)
+  cost <- taskObjective(task)$evaluate(currStartValues(task))
+  expect_equal(cost$residualDetails$errorWeights, c(2, 2, 2))
+  expect_true(is.finite(cost$modelCost))
+})
+
+test_that("mle checks the error values of BLQ observations after their substitution", {
+  # The BLQ value 0 has no geometric SD, the substituted half LLOQ of 1 has
+  task <- errorTask(
+    "mle",
+    yValues = c(10, 5, 0),
+    yErrorValues = c(1.5, 1.5, 1.5),
+    lloq = 2,
+    geometric = TRUE
+  )
+  cost <- taskObjective(task)$evaluate(currStartValues(task))
+  expect_true(all(cost$residualDetails$errorWeights != 1))
+  expect_true(is.finite(cost$modelCost))
+  task$configuration$blqMethod <- "none"
+  expect_snapshot(taskObjective(task), error = TRUE)
+})
+
+test_that("mle does not check observations that the cost leaves out", {
+  # An x offset of -90 moves the first of the times 60 / 120 / 180 below
+  # zero, where the cost has no observation
+  task <- errorTask(
+    "mle",
+    yErrorValues = c(0, 0.5, 0.5),
+    dataWeights = c(0, 1, 1)
+  )
+  task$outputMappings[[1]]$setDataTransformations(xOffsets = -90)
+  cost <- taskObjective(task)$evaluate(currStartValues(task))
+  expect_identical(cost$costVariables$nObservations, 2L)
+})
+
+test_that("mle with error weighting stops for values of zero or below on the log scale", {
+  expect_snapshot(
+    suppressWarnings(
+      taskObjective(errorTask("mle", yOffset = -5, scaling = "log"))
+    ),
+    error = TRUE
+  )
 })

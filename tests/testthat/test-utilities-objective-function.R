@@ -2161,6 +2161,61 @@ test_that(".computeErrorWeights warns when some GSD error values are invalid", {
   )
 })
 
+test_that(".computeErrorWeights weights values of zero or below by an arithmetic SD on the linear scale", {
+  expect_no_warning(
+    weights <- .computeErrorWeights(
+      yValues = c(-1, 0, 2),
+      yErrorValues = c(0.5, 0.25, 0.1),
+      yErrorType = rep("ArithmeticStdDev", 3),
+      scaling = "lin"
+    )
+  )
+  expect_equal(weights, c(2, 4, 10))
+})
+
+test_that(".computeErrorWeights warns for an SD of zero at a value of zero or below", {
+  expect_warning(
+    weights <- .computeErrorWeights(
+      yValues = c(-1, 2),
+      yErrorValues = c(0, 0.1),
+      yErrorType = rep("ArithmeticStdDev", 2),
+      scaling = "lin"
+    ),
+    regexp = "unit weights"
+  )
+  expect_equal(weights, c(1, 10))
+})
+
+test_that(".computeErrorWeights keeps the default weight for values of zero or below on the log scale", {
+  expect_no_warning(
+    weights <- .computeErrorWeights(
+      yValues = c(-1, 2),
+      yErrorValues = c(0.5, 0.1),
+      yErrorType = rep("ArithmeticStdDev", 2),
+      scaling = "log"
+    )
+  )
+  expect_equal(weights, c(1, 1 / sqrt(log(1 + 0.05^2))))
+})
+
+test_that(".hasUsableErrorValue follows the weight formulas", {
+  yValues <- c(-1, 2, 2, 2, -1, 2)
+  yErrorValues <- c(0.5, 0, NA, 1.5, 1.5, 1)
+  yErrorType <- c(rep("ArithmeticStdDev", 3), rep("GeometricStdDev", 3))
+  expect_identical(
+    .hasUsableErrorValue(yValues, yErrorValues, yErrorType, "lin"),
+    c(TRUE, FALSE, FALSE, TRUE, FALSE, FALSE)
+  )
+  expect_identical(
+    .hasUsableErrorValue(yValues, yErrorValues, yErrorType, "log"),
+    c(FALSE, FALSE, FALSE, TRUE, FALSE, FALSE)
+  )
+  expect_identical(
+    .hasUsableErrorValue(2, 0.5, NA_character_, "lin"),
+    FALSE
+  )
+})
+
 test_that(".computeErrorWeights uses log(GSD) as the SD on the log scale", {
   # The SD of the log of a log-normal value is log(GSD), whatever the value,
   # also for values below 1: 1 / log(1.5) = 2.466303, 1 / log(2) = 1.442695

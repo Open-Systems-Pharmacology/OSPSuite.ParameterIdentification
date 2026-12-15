@@ -30,15 +30,6 @@ Optimizer <- R6::R6Class(
       } else {
         stop(messages$errorPropertyReadOnly("ciMethod"))
       }
-    },
-    #' @field modelCostField Name of the cost field returned in optimization.
-    #' Read only,
-    modelCostField = function(value) {
-      if (missing(value)) {
-        private$.configuration$modelCostField
-      } else {
-        stop(messages$errorPropertyReadOnly("modelCostField"))
-      }
     }
   ),
   private = list(
@@ -147,7 +138,7 @@ Optimizer <- R6::R6Class(
       # Currently assumes SSR objective; extend with MLE logic as needed
       # For SSR-based objective: Cov(θ) = σ² * (H / 2)^(-1), with σ² = SSR / (n - p)
       # For MLE-based cost, use Cov(θ) = (H / 2)^(-1) without scaling
-      cost <- fn(p = par, modelCostField = NULL)
+      cost <- fn(p = par, costOnly = FALSE)
       costVariables <- if (is.list(cost)) cost$costVariables else NULL
       missingFields <- setdiff(
         c("weightedSSR", "nObservations"),
@@ -186,7 +177,7 @@ Optimizer <- R6::R6Class(
               }
               jacobian <- numDeriv::jacobian(
                 function(p) {
-                  fn(p, modelCostField = NULL)$residualDetails$weightedResiduals
+                  fn(p, costOnly = FALSE)$residualDetails$weightedResiduals
                 },
                 x = par,
                 method.args = methodArgs
@@ -502,30 +493,26 @@ Optimizer <- R6::R6Class(
       return(par)
     },
 
-    # Converts the objective function to handle fixed parameters and extract
-    # modelCost with dynamic overrides
+    # Wraps the objective function so that it returns `modelCost`, or the whole
+    # cost object with `costOnly = FALSE`
     .preprocessFn = function(fn, fixedParams) {
       # If fn is already pre-processed, return it to prevent infinite recursion
       if (inherits(fn, "preprocessedFn")) {
         return(fn)
       }
 
-      wrappedFn <- function(p, ..., modelCostField) {
+      wrappedFn <- function(p, ..., costOnly = TRUE) {
         result <- fn(p, ...)
 
-        if (missing(modelCostField)) {
-          modelCostField <- private$.configuration$modelCostField
-        }
-
-        if (is.null(modelCostField) || !is.list(result)) {
+        if (!costOnly || !is.list(result)) {
           return(result)
         }
 
-        if (!modelCostField %in% names(result)) {
-          stop(messages$objectiveFnOutputError(modelCostField))
+        if (!"modelCost" %in% names(result)) {
+          stop(messages$objectiveFnOutputError("modelCost"))
         }
 
-        return(purrr::pluck(result, modelCostField))
+        return(result$modelCost)
       }
 
       class(wrappedFn) <- "preprocessedFn"
