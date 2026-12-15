@@ -162,6 +162,33 @@ test_that("resample() keeps the data sets of a mapping whose drawn data sets hav
   }
 })
 
+test_that("resample() draws a quantified observation only when it is required", {
+  # Every value of "censored" is below the LLOQ of 2
+  mapping <- transformedLloqMapping(
+    c(censored = 0, quantified = 0),
+    yValues = list(c(1, 1, 1), c(10, 5, 4))
+  )
+  drawnNames <- function(requireQuantified, seed) {
+    data <- PIObservations$new(
+      list(mapping),
+      requireQuantified = requireQuantified
+    )
+    unique(data$resample(seed)$observedData[[1]]$name)
+  }
+  onlyCensored <- vapply(
+    1:20,
+    function(seed) identical(drawnNames(FALSE, seed), "censored"),
+    logical(1)
+  )
+  expect_true(any(onlyCensored))
+  for (seed in which(onlyCensored)) {
+    expect_true("quantified" %in% drawnNames(TRUE, seed))
+  }
+  # Other replicates are the same with and without the requirement
+  seed <- which(!onlyCensored)[[1]]
+  expect_identical(drawnNames(TRUE, seed), drawnNames(FALSE, seed))
+})
+
 test_that("resample() keeps a mapping whose weights are all zero", {
   mapping <- PIOutputMapping$new(quantity = testQuantity())
   mapping$addObservedDataSets(syntheticObservedData())
@@ -461,4 +488,46 @@ test_that("resample() draws a mapping again that blqRemove would empty", {
     replicates[[which(isRedrawn)[1]]]$redrawnPaths,
     mapping$quantity$path
   )
+})
+
+test_that("resample() reports how often each observation was drawn", {
+  mapping <- PIOutputMapping$new(quantity = testQuantity())
+  dataSets <- syntheticObservedData()
+  mapping$addObservedDataSets(dataSets)
+  # A data set with the weight 2 is in the pool twice
+  mapping$setDataWeights(stats::setNames(
+    list(rep(2, length(dataSets[[1]]$yValues))),
+    names(dataSets)[[1]]
+  ))
+  data <- PIObservations$new(list(mapping))
+  expect_null(data$observedData[[1]]$drawCounts)
+  resampled <- data$resample(3)
+  observed <- resampled$observedData[[1]]
+  weights <- resampled$outputMappings[[1]]$dataWeights
+  original <- .completeDataWeights(mapping)
+  for (name in names(weights)) {
+    expect_equal(
+      observed$drawCounts[observed$name == name],
+      (weights[[name]] / original[[name]])^2
+    )
+  }
+  expect_true(any(observed$drawCounts > 1))
+})
+
+test_that("resample() draws means again that leave m3 without a quantified one", {
+  mapping <- aggregatedStudiesMapping()
+  mapping$setSubjectCount(2)
+  for (dataSet in mapping$observedDataSets) {
+    dataSet$LLOQ <- 19.6
+  }
+  data <- PIObservations$new(list(mapping), requireQuantified = TRUE)
+  replicates <- lapply(1:20, data$resample)
+  allCensored <- vapply(
+    replicates,
+    function(replicate) all(replicate$observedData[[1]]$censored),
+    logical(1)
+  )
+  expect_false(any(allCensored))
+  expect_true(any(lengths(lapply(replicates, `[[`, "redrawnPaths")) > 0))
+  expect_snapshot(cat(messages$warningReplicatesRedrawn(2, 20, "path", "none")))
 })

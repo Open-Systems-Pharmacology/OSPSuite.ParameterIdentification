@@ -18,7 +18,9 @@ PK-Sim default, simulated values below the LLOQ are not changed.
 \item \strong{\code{lloqHalf}}: Substitute the observed value with half the LLOQ (Beal M5).
 For a data set with a y offset, this is the midpoint between the
 transformed value of zero and the transformed LLOQ.
-\item \strong{\code{m3}}: Add the censored-likelihood contribution (Beal M3).
+\item \strong{\code{m3}}: Treat the BLQ observation as censored (Beal M3). It has no
+residual and contributes the probability that the value lies below its
+LLOQ to the likelihood. Needs \code{objectiveType = "mle"}.
 }
 }
 \seealso{

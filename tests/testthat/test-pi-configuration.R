@@ -435,6 +435,7 @@ test_that("blqRemove and blqMethod reject more than one value", {
 
 test_that("blqMethod accepts all four methods and rejects invalid ones", {
   piConfiguration <- PIConfiguration$new()
+  piConfiguration$objectiveType <- "mle"
   for (method in c("none", "lloq", "lloqHalf", "m3")) {
     piConfiguration$blqMethod <- method
     expect_equal(piConfiguration$blqMethod, method)
@@ -501,18 +502,36 @@ test_that("blqOptions and objectiveFunctionOptions stop on elements without a na
 
 test_that("blqRemove always and blqMethod m3 are rejected in either order", {
   piConfiguration <- PIConfiguration$new()
+  piConfiguration$objectiveType <- "mle"
   piConfiguration$blqRemove <- "always"
   expect_snapshot(piConfiguration$blqMethod <- "m3", error = TRUE)
   expect_equal(piConfiguration$blqMethod, "lloqHalf")
 
   piConfiguration <- PIConfiguration$new()
+  piConfiguration$objectiveType <- "mle"
   piConfiguration$blqMethod <- "m3"
   expect_snapshot(piConfiguration$blqRemove <- "always", error = TRUE)
   expect_equal(piConfiguration$blqRemove, "none")
 })
 
+test_that("blqMethod m3 needs objectiveType mle in either order", {
+  piConfiguration <- PIConfiguration$new()
+  expect_snapshot(piConfiguration$blqMethod <- "m3", error = TRUE)
+  expect_identical(piConfiguration$blqMethod, "lloqHalf")
+
+  piConfiguration$objectiveType <- "mle"
+  piConfiguration$blqMethod <- "m3"
+  expect_snapshot(piConfiguration$objectiveType <- "lsq", error = TRUE)
+  expect_identical(piConfiguration$objectiveType, "mle")
+
+  piConfiguration$blqMethod <- "none"
+  piConfiguration$objectiveType <- "lsq"
+  expect_identical(piConfiguration$objectiveType, "lsq")
+})
+
 test_that("blqRemove trailingSingle is allowed with blqMethod m3", {
   piConfiguration <- PIConfiguration$new()
+  piConfiguration$objectiveType <- "mle"
   piConfiguration$blqMethod <- "m3"
   expect_silent(piConfiguration$blqRemove <- "trailingSingle")
   expect_equal(piConfiguration$blqRemove, "trailingSingle")

@@ -141,3 +141,28 @@
       ! `objectiveType = "mle"` with `residualWeightingMethod = "error"` needs a usable error value for every observation, and "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)" has 2 observations without one.
       Supply the error values, or set `residualWeightingMethod = "none"` to estimate one residual standard deviation.
 
+# mle with m3 and error weighting needs no error value for censored observations
+
+    Code
+      taskObjective(task)
+    Condition
+      Error:
+      ! `objectiveType = "mle"` with `residualWeightingMethod = "error"` needs a usable error value for every observation, and "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)" has 1 observation without one.
+      Supply the error values, or set `residualWeightingMethod = "none"` to estimate one residual standard deviation.
+
+# mle with m3 and error weighting stops for a censored observation with an LLOQ of zero
+
+    Code
+      suppressWarnings(taskObjective(task))
+    Condition
+      Error:
+      ! `blqMethod = "m3"` with error weighting and linear scaling takes the standard deviation of a censored observation as `blqOptions$cv` times its LLOQ, but the output mapping for "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)" has censored observations with an LLOQ of 0. Change the y offset or use `residualWeightingMethod = "none"`.
+
+# mle with m3 without error weighting needs a quantified observation
+
+    Code
+      taskObjective(censoredTask(c(1, 1, 1)))
+    Condition
+      Error:
+      ! `blqMethod = "m3"` without error weighting estimates the residual standard deviation from the quantified observations, but every observation is below its LLOQ. Use `residualWeightingMethod = "error"` or another `blqMethod`.
+

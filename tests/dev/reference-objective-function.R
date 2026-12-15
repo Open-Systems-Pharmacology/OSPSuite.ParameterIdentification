@@ -174,6 +174,10 @@ piConfiguration <- function(
     configuration$objectiveFunctionOptions <- objectiveFunctionOptions
   }
   if (!is.null(m3Cv) && "blqMethod" %in% names(PIConfiguration$active)) {
+    # m3 needs maximum likelihood where the package has `objectiveType`
+    if ("objectiveType" %in% names(PIConfiguration$active)) {
+      configuration$objectiveType <- "mle"
+    }
     configuration$blqMethod <- "m3"
     configuration$blqOptions <- list(cv = m3Cv)
   } else if (!is.null(m3Cv)) {
@@ -391,6 +395,7 @@ cases$lloqM3Lin <- function() {
     lipophilicitySets
   )
 }
+attr(cases$lloqM3Lin, "expectChange") <- TRUE
 cases$lloqM3Log <- function() {
   evaluateObjective(
     # The CV whose log-scale SD sqrt(log(1 + cv^2)) is 0.086

@@ -82,6 +82,9 @@ lloqTask <- function(blqMethod = "lloqHalf") {
   task <- testPiTask()
   dataSet <- task$outputMappings[[1]]$observedDataSets[[1]]
   dataSet$LLOQ <- 2.5
+  if (blqMethod == "m3") {
+    task$configuration$objectiveType <- "mle"
+  }
   task$configuration$blqMethod <- blqMethod
   task
 }
@@ -91,7 +94,7 @@ test_that("evaluate() with an LLOQ gives the recorded cost of each blqMethod", {
     none = 778.1292477241019,
     lloq = 1113.5973312932574,
     lloqHalf = 1174.3753775817763,
-    m3 = 843.05727080080896
+    m3 = 34.291437810367164
   )
   for (blqMethod in names(recorded)) {
     task <- lloqTask(blqMethod)
@@ -100,6 +103,20 @@ test_that("evaluate() with an LLOQ gives the recorded cost of each blqMethod", {
       recorded[[blqMethod]]
     )
   }
+})
+
+test_that("the m3 likelihood is that of the quantified observations plus the censored term", {
+  task <- lloqTask("m3")
+  cost <- taskObjective(task)$evaluate(currStartValues(task))
+  quantified <- lloqTask("none")
+  quantified$configuration$objectiveType <- "mle"
+  quantified$configuration$blqRemove <- "always"
+  expect_gt(cost$costVariables$M3Contribution, 0)
+  expect_equal(
+    cost$modelCost,
+    taskObjective(quantified)$evaluate(currStartValues(quantified))$modelCost +
+      cost$costVariables$M3Contribution / 2
+  )
 })
 
 test_that("the objective of a task leaves out the BLQ observations removed by blqRemove", {
@@ -142,19 +159,28 @@ test_that("the objective of a task uses blqMethod and cv of its configuration", 
   expect_gt(cost$costVariables$M3Contribution, 0)
 })
 
-test_that("evaluate() with m3 gives a mapping without an LLOQ no censored term", {
-  # Both mappings have the same model and data, so each one costs half of
-  # the total when they are alike
-  m3Cost <- function(withLloq) {
+test_that("evaluate() with m3 censors nothing in a mapping without an LLOQ", {
+  m3Cost <- function(withLloq, blqMethod = "m3") {
     task <- testTwoSimulationsTask()
     for (idx in withLloq) {
       dataSet <- task$outputMappings[[idx]]$observedDataSets[[1]]
       dataSet$LLOQ <- 2.5
     }
-    task$configuration$blqMethod <- "m3"
-    taskObjective(task)$evaluate(currStartValues(task))$modelCost
+    task$configuration$objectiveType <- "mle"
+    task$configuration$blqMethod <- blqMethod
+    taskObjective(task)$evaluate(currStartValues(task))
   }
-  expect_equal(m3Cost(1), (m3Cost(1:2) + m3Cost(integer())) / 2)
+  rowsOfMapping <- function(cost, idx) sum(cost$residualDetails$index == idx)
+  withoutLloq <- m3Cost(integer())
+  expect_identical(withoutLloq$costVariables$M3Contribution, 0)
+  expect_identical(
+    withoutLloq$modelCost,
+    m3Cost(integer(), blqMethod = "none")$modelCost
+  )
+  firstOnly <- m3Cost(1)
+  expect_gt(firstOnly$costVariables$M3Contribution, 0)
+  expect_lt(rowsOfMapping(firstOnly, 1), rowsOfMapping(withoutLloq, 1))
+  expect_identical(rowsOfMapping(firstOnly, 2), rowsOfMapping(withoutLloq, 2))
 })
 
 test_that("evaluate() names the data set of every residual", {
@@ -505,4 +531,91 @@ test_that("mle with error weighting stops for values of zero or below on the log
     ),
     error = TRUE
   )
+})
+
+test_that("mle with m3 and error weighting needs no error value for censored observations", {
+  # The value 1 is below the LLOQ of 2 and has no usable error value
+  task <- errorTask("mle", yErrorValues = c(0.5, 0.5, 0), lloq = 2)
+  task$configuration$blqMethod <- "m3"
+  cost <- taskObjective(task)$evaluate(currStartValues(task))
+  expect_identical(cost$costVariables$nObservations, 2L)
+  expect_true(is.finite(cost$modelCost))
+  # The quantified value 5 still needs one
+  task <- errorTask("mle", yErrorValues = c(0.5, 0, 0), lloq = 2)
+  task$configuration$blqMethod <- "m3"
+  expect_snapshot(taskObjective(task), error = TRUE)
+})
+
+test_that("mle with m3 and error weighting stops for a censored observation with an LLOQ of zero", {
+  # LLOQ 2 with a y offset of -2 gives an LLOQ of 0
+  task <- errorTask("mle", yOffset = -2, lloq = 2)
+  task$configuration$blqMethod <- "m3"
+  expect_snapshot(suppressWarnings(taskObjective(task)), error = TRUE)
+  task$configuration$objectiveFunctionOptions <- list(
+    residualWeightingMethod = "none"
+  )
+  expect_no_error(suppressWarnings(taskObjective(task)))
+})
+
+test_that("mle with m3 without error weighting needs a quantified observation", {
+  censoredTask <- function(yValues) {
+    task <- errorTask(
+      "mle",
+      residualWeightingMethod = "none",
+      yValues = yValues,
+      lloq = 2
+    )
+    task$configuration$blqMethod <- "m3"
+    task
+  }
+  expect_snapshot(taskObjective(censoredTask(c(1, 1, 1))), error = TRUE)
+  expect_no_error(taskObjective(censoredTask(c(5, 1, 1))))
+  # With error weighting the censored observations have a likelihood alone
+  task <- censoredTask(c(1, 1, 1))
+  task$configuration$objectiveFunctionOptions <- list(
+    residualWeightingMethod = "error"
+  )
+  expect_no_error(taskObjective(task))
+})
+
+test_that("a bootstrap replicate under mle with m3 draws again without a quantified observation", {
+  # Every value of "censored" is below the LLOQ of 2, and seed 2 first draws
+  # only that data set
+  mapping <- transformedLloqMapping(
+    c(censored = 0, quantified = 0),
+    yValues = list(c(1, 1, 1), c(10, 5, 4))
+  )
+  task <- ParameterIdentification$new(
+    simulations = testSimulation(),
+    parameters = testParameters(testSimulation()),
+    outputMappings = mapping
+  )
+  task$configuration$objectiveType <- "mle"
+  task$configuration$blqMethod <- "m3"
+  replicate <- taskObjective(task, seed = 2)
+  expect_identical(unique(replicate$observedData[[1]]$name), "quantified")
+  expect_true(is.finite(replicate$evaluate(currStartValues(task))$modelCost))
+})
+
+test_that("the bootstrap of a task with m3 requires a quantified observation", {
+  mapping <- transformedLloqMapping(
+    c(censored = 0, quantified = 0),
+    yValues = list(c(1, 1, 1), c(10, 5, 4))
+  )
+  task <- ParameterIdentification$new(
+    simulations = testSimulation(),
+    parameters = testParameters(testSimulation()),
+    outputMappings = mapping
+  )
+  drawnNames <- function(seed) {
+    priv <- task$.__enclos_env__$private
+    priv$.batchInitialization()
+    priv$.objectiveFor()
+    unique(priv$.data$resample(seed)$observedData[[1]]$name)
+  }
+  # Seed 2 first draws only the censored data set
+  expect_identical(drawnNames(2), "censored")
+  task$configuration$objectiveType <- "mle"
+  task$configuration$blqMethod <- "m3"
+  expect_identical(drawnNames(2), "quantified")
 })

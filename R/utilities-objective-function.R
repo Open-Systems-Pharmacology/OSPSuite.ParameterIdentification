@@ -17,7 +17,8 @@
 #'   `"ArithmeticStdDev"`, `"GeometricStdDev"`.
 #' @param blqMethod A `BLQMethods` value selecting how observations at or
 #'   below their LLOQ (column `lloq`) contribute to the cost. Defaults to
-#'   `"none"`.
+#'   `"none"`. With `"m3"` they leave the residuals and the model cost, and
+#'   enter `negLogLikelihood` as censored observations.
 #' @param residualWeightingMethod A string indicating the method to weight the
 #'   residuals. Options include `"none"` (default) and `"error"`.
 #' @param robustMethod A string indicating the robust method to apply to the
@@ -32,7 +33,8 @@
 #'   frame on the log scale does not carry, so error weighting is meant for
 #'   `"lin"` only.
 #' @param cv Coefficient of variation of a measurement at the LLOQ, for
-#'   `blqMethod = "m3"`. Defaults to that of `BLQOptions`.
+#'   `blqMethod = "m3"` with `residualWeightingMethod = "error"`. Defaults to
+#'   that of `BLQOptions`.
 #'
 #' @details The function calculates the residuals between the simulated and
 #' observed values, applies the specified weighting method, and computes the
@@ -120,20 +122,11 @@
     stop(messages$errorNoDataForCost("observed"))
   }
 
-  # Applying M3 method for censored error calculation
-  censoredContribution <- 0
-  if (blqMethod == "m3") {
-    censoredContribution <- .calculateCensoredContribution(
-      observed = observedData,
-      simulated = simulatedData,
-      scaling = scaling,
-      cv = cv
-    )
-  }
-
   # The data frame carries no data transformations, so the BLQ interval
   # starts at zero
   lloq <- observedData$lloq %||% rep(NA_real_, nrow(observedData))
+  censored <- .isBlqValues(observedData[["yValues"]], lloq)
+
   costTerms <- .costKernel(
     simulatedX = simulatedData[["xValues"]],
     simulatedY = simulatedData[["yValues"]],
@@ -146,14 +139,14 @@
     residualWeightingMethod = residualWeightingMethod,
     robustMethod = robustMethod,
     scaleVar = scaleVar,
-    censoredContribution = censoredContribution,
     index = index,
     lloq = lloq,
     blqMethod = blqMethod,
     scaling = scaling,
+    cv = cv,
     observedYLinear = observedData[["yValues"]],
     lloqLinear = lloq,
-    censored = .isBlqValues(observedData[["yValues"]], lloq),
+    censored = censored,
     lloqHalf = if (scaling == "log") lloq - log(2) else lloq / 2,
     lloqHalfLinear = lloq / 2
   )
@@ -175,25 +168,38 @@
 #'   observations, used when `residualWeightingMethod` is `"error"`.
 #' @param residualWeightingMethod,robustMethod,scaleVar Options of the
 #'   objective function, see `.calculateCostMetrics()`.
-#' @param censoredContribution Contribution of the censored observations
-#'   (M3 method), 0 otherwise.
 #' @param index Output-mapping index stored on every `residualDetails` row.
 #' @param lloq LLOQ of the observations on the scale of `observedY`, `NA` for
 #'   none.
 #' @param blqMethod A `BLQMethods` value. `lloq` and `lloqHalf` substitute the
-#'   observed values flagged in `censored`, `none` and `m3` keep them.
+#'   observed values flagged in `censored`, `none` keeps them, and `m3` takes
+#'   the flagged observations out of the residuals and returns them as censored
+#'   observations.
 #' @param scaling Scale of `simulatedY` and `observedY`, `"lin"` or `"log"`.
+#' @param cv Coefficient of variation of a measurement at the LLOQ, the
+#'   standard deviation of a censored observation with error weighting.
 #' @param observedYLinear,lloqLinear Observed values and LLOQ on the linear
 #'   scale, for the error weights. The same as `observedY` and `lloq` for
 #'   `scaling = "lin"`.
-#' @param censored Logical vector, `TRUE` for a BLQ observation, whose
-#'   observed value `blqMethod` substitutes.
+#' @param censored Logical vector, `TRUE` for a BLQ observation, which
+#'   `blqMethod` substitutes or censors.
 #' @param lloqHalf,lloqHalfLinear Midpoint of the BLQ interval of the
 #'   observations on the scale of `observedY` and on the linear scale, `NA`
 #'   for none.
+#' @param drawCounts How often a bootstrap replicate drew each observation.
+#'   `userWeights` already holds its square root as a factor, which counts a
+#'   squared residual that often. The likelihood counts every other term by it,
+#'   because there a data weight divides the standard deviation.
 #'
-#' @return A list of cost terms for `.combineCostTerms()`. When the model cost
-#'   is `NA`, a warning and the terms of `.createErrorCostStructure()`.
+#' @return A list of cost terms for `.combineCostTerms()`. `scored` flags the
+#'   observations that kept a residual. For the censored observations,
+#'   `censoredLloq`, `censoredSimulated`, `censoredSigmaShape` and
+#'   `censoredDrawCounts` hold the LLOQ, the simulated value, the standard
+#'   deviation and the draw count. Without error
+#'   weighting the standard deviation is given up to the residual scale that
+#'   `.combineCostTerms()` concentrates, like that of a residual. When the
+#'   model cost is `NA`, a warning and the terms of
+#'   `.createErrorCostStructure()`.
 #' @keywords internal
 #' @noRd
 .costKernel <- function(
@@ -207,16 +213,17 @@
   residualWeightingMethod,
   robustMethod,
   scaleVar,
-  censoredContribution,
   index,
   lloq,
   blqMethod,
   scaling,
+  cv,
   observedYLinear,
   lloqLinear,
   censored,
   lloqHalf,
-  lloqHalfLinear
+  lloqHalfLinear,
+  drawCounts = rep(1, length(observedX))
 ) {
   # Interpolating simulated Y values based on observed X values if applicable
   if (length(unique(simulatedX)) > 1) {
@@ -228,6 +235,29 @@
   } else {
     simulatedYApprox <- simulatedY[match(observedX, simulatedX)]
   }
+
+  userWeights[is.na(userWeights)] <- 1
+
+  # Censored observations leave the residuals
+  scored <- !(censored & blqMethod == "m3")
+  censoredDrawCounts <- drawCounts[!scored]
+  drawCounts <- drawCounts[scored]
+  censoredLloq <- lloq[!scored]
+  censoredLloqLinear <- lloqLinear[!scored]
+  censoredSimulated <- simulatedYApprox[!scored]
+  censoredUserWeights <- userWeights[!scored] / sqrt(censoredDrawCounts)
+  simulatedYApprox <- simulatedYApprox[scored]
+  observedX <- observedX[scored]
+  observedY <- observedY[scored]
+  observedYLinear <- observedYLinear[scored]
+  userWeights <- userWeights[scored]
+  yErrorValues <- yErrorValues[scored]
+  yErrorType <- yErrorType[scored]
+  lloq <- lloq[scored]
+  lloqLinear <- lloqLinear[scored]
+  lloqHalf <- lloqHalf[scored]
+  lloqHalfLinear <- lloqHalfLinear[scored]
+  censored <- censored[scored]
 
   # Substitute on both scales. The linear values give the error weights
   observedYLinear <- .applyBlqSubstitution(
@@ -248,12 +278,10 @@
   # Calculate raw residuals
   rawResiduals <- simulatedYApprox - observedY
 
-  # Scaling residuals by the number of observations if requested
-  scaleFactor <- if (scaleVar) 1 / length(observedY) else 1
+  # Scaling residuals by the number of observations if requested. The
+  # censored ones count, so a mapping without residuals keeps a factor.
+  scaleFactor <- if (scaleVar) 1 / length(scored) else 1
   normalizedResiduals <- rawResiduals * scaleFactor
-
-  # Compute user-defined weights if available
-  userWeights[is.na(userWeights)] <- 1
 
   # Determining the method for residual weighting
   errorWeights <-
@@ -287,8 +315,20 @@
   appliedWeights <- scaleFactor * totalWeights
   hasWeight <- appliedWeights > 0
 
+  # A censored observation has no measured standard deviation. With error
+  # weighting it is that of a measurement at the LLOQ.
+  censoredSigmaShape <- switch(
+    residualWeightingMethod,
+    "none" = 1 / (scaleFactor * censoredUserWeights),
+    "error" = if (scaling == "lin") {
+      abs(cv * censoredLloqLinear) / censoredUserWeights
+    } else {
+      sqrt(log1p(cv^2)) / censoredUserWeights
+    }
+  )
+
   # Ensure that the modelCost calculation does not result in NA
-  if (is.na(weightedSSR + censoredContribution)) {
+  if (is.na(weightedSSR) || anyNA(censoredSimulated)) {
     warning(
       "Invalid model cost detected (NA). ",
       "Returning infinite error cost structure."
@@ -297,11 +337,17 @@
   }
 
   list(
-    modelCost = weightedSSR + censoredContribution,
+    modelCost = weightedSSR,
     nObservations = length(rawResiduals),
-    nPositiveWeights = sum(hasWeight),
-    sumLogSigma = -sum(log(appliedWeights[hasWeight])),
-    M3Contribution = censoredContribution,
+    nPositiveWeights = sum(drawCounts[hasWeight]),
+    sumLogSigma = -sum(
+      (drawCounts * log(appliedWeights / sqrt(drawCounts)))[hasWeight]
+    ),
+    scored = scored,
+    censoredLloq = censoredLloq,
+    censoredSimulated = censoredSimulated,
+    censoredSigmaShape = censoredSigmaShape,
+    censoredDrawCounts = censoredDrawCounts,
     rawSSR = sum(rawResiduals^2),
     weightedSSR = weightedSSR,
     x = observedX,
@@ -391,28 +437,6 @@
     )
   }
 
-  # Applying M3 method for censored error calculation
-  censoredContribution <- 0
-  if (costControl$blqMethod == "m3" && any(is.finite(observed$lloq))) {
-    censoredContribution <- .calculateCensoredContribution(
-      observed = data.frame(
-        xValues = observedX,
-        xUnit = observed$xUnit,
-        xDimension = observed$xDimension[keepObserved],
-        yValues = observedY,
-        lloq = lloq[keepObserved]
-      ),
-      simulated = data.frame(
-        xValues = simulatedX,
-        xUnit = observed$xUnit,
-        xDimension = ospsuite::ospDimensions$Time,
-        yValues = simulatedY
-      ),
-      scaling = costControl$scaling,
-      cv = costControl$cv
-    )
-  }
-
   costTerms <- .costKernel(
     simulatedX = simulatedX,
     simulatedY = simulatedY,
@@ -424,20 +448,22 @@
     residualWeightingMethod = costControl$residualWeightingMethod,
     robustMethod = costControl$robustMethod,
     scaleVar = costControl$scaleVar,
-    censoredContribution = censoredContribution,
     index = index,
     lloq = lloq[keepObserved],
     blqMethod = costControl$blqMethod,
     scaling = costControl$scaling,
+    cv = costControl$cv,
     observedYLinear = observed$yValues[keepObserved],
     lloqLinear = observed$lloq[keepObserved],
     censored = observed$censored[keepObserved],
     lloqHalf = lloqHalf[keepObserved],
-    lloqHalfLinear = observed$lloqHalf[keepObserved]
+    lloqHalfLinear = observed$lloqHalf[keepObserved],
+    drawCounts = (observed$drawCounts %||%
+      rep(1, length(keepObserved)))[keepObserved]
   )
   # The error cost terms have one row of `NA` values and no data set
   if (is.finite(costTerms$modelCost)) {
-    costTerms$dataSet <- observed$name[keepObserved]
+    costTerms$dataSet <- observed$name[keepObserved][costTerms$scored]
   }
   costTerms
 }
@@ -479,9 +505,16 @@
 #'   also with error weights. With a robust method the weights depend on the
 #'   residuals, and the values of two fits cannot be compared. The residuals
 #'   are on the scale of the cost, so values with linear and with log scaling
-#'   cannot be compared either. With `blqMethod = "m3"` a BLQ observation
-#'   contributes its residual and its censored contribution, as in the model
-#'   cost and with the scale of the model cost.
+#'   cannot be compared either.
+#'
+#'   With `blqMethod = "m3"` the censored observations of all output mappings
+#'   are scored here, with the standard deviation of the same error model as
+#'   the residuals: `M3Contribution` is the sum of `-2 ln` of the probability
+#'   that the value lies below the LLOQ, and half of it enters the negative
+#'   log-likelihood. Without error weighting the residual scale is the one
+#'   concentrated from the residuals, so the censored observations do not
+#'   inform it. Without any residual there is no scale, and the likelihood is
+#'   infinite.
 #'
 #' @param costTerms A list of results of `.costKernel()`, one per output
 #'   mapping.
@@ -523,16 +556,34 @@
 
   weightedSSR <- sumOf("weightedSSR")
   sumLogSigma <- sumOf("sumLogSigma")
-  M3Contribution <- sumOf("M3Contribution")
+  M3Contribution <- Inf
   negLogLikelihood <- Inf
   if (is.finite(weightedSSR)) {
+    censoredOf <- function(field) {
+      unlist(lapply(costTerms, `[[`, field), use.names = FALSE)
+    }
+    nPositiveWeights <- sumOf("nPositiveWeights")
+    errorModel <- .errorModelFor(residualWeightingMethod)
+    sigma <- censoredOf("censoredSigmaShape")
+    if (errorModel == ErrorModels$constant) {
+      sigma <- sigma *
+        sqrt(max(weightedSSR / nPositiveWeights, .Machine$double.xmin))
+    }
+    if (!anyNA(sigma)) {
+      M3Contribution <- .calculateCensoredContribution(
+        lloq = censoredOf("censoredLloq"),
+        simulated = censoredOf("censoredSimulated"),
+        sigma = sigma,
+        drawCounts = censoredOf("censoredDrawCounts")
+      )
+    }
     negLogLikelihood <- .negLogLikelihood(
       weightedSSR = weightedSSR,
-      nObservations = sumOf("nPositiveWeights"),
+      nObservations = nPositiveWeights,
       sumLogSigma = sumLogSigma,
-      errorModel = .errorModelFor(residualWeightingMethod)
+      errorModel = errorModel
     ) +
-      M3Contribution
+      M3Contribution / 2
   }
 
   do.call(
@@ -618,9 +669,9 @@
 #'   `dataSetIndex` (the position of the observation in its data set, for the
 #'   data weights), `xValues`, `xDimension`, `yValues`, `yErrorValues`,
 #'   `yErrorType`, `lloq`, `censored` (`TRUE` for a value at or below its
-#'   LLOQ, the one test of censoring that removal and substitution read) and
-#'   `lloqHalf` (the midpoint of the BLQ interval,
-#'   which is half the LLOQ without a y offset), the log-transformed
+#'   LLOQ, the one test of censoring that removal, substitution and M3 read)
+#'   and `lloqHalf` (the midpoint of the BLQ interval, which is half the LLOQ
+#'   without a y offset), the log-transformed
 #'   `logYValues`, `logLloq` and `logLloqHalf`, and `logEpsilon` and `xUnit`,
 #'   the unit of the x values.
 #' @keywords internal
@@ -695,7 +746,8 @@
 #' @param nObservations Number of observations entering the cost.
 #' @param weightedSSR Weighted sum of squared residuals.
 #' @param rawSSR Unweighted sum of squared residuals.
-#' @param M3Contribution Censored-data contribution to the cost.
+#' @param M3Contribution Sum of `-2 ln` of the censoring probabilities of
+#'   the censored observations, half of which is part of `negLogLikelihood`.
 #' @param sumLogSigma Negated sum of the log of the applied weights of the
 #'   observations with a positive weight.
 #' @param objectiveType Objective function type the cost belongs to.
@@ -995,7 +1047,6 @@ plot.modelCost <- function(x, legpos = "topright", ...) {
     sumLogSigma = 0,
     weightedSSR = Inf,
     rawSSR = Inf,
-    M3Contribution = Inf,
     x = NA_real_,
     yObserved = NA_real_,
     ySimulated = NA_real_,
@@ -1010,96 +1061,30 @@ plot.modelCost <- function(x, legpos = "topright", ...) {
   )
 }
 
-#' Calculate Contribution of Censored Data
+#' Contribution of the censored observations to the cost
 #'
+#' @description The M3 term: `-2 ln` of the probability that a value with
+#'   the simulated mean and the given standard deviation lies below the LLOQ,
+#'   summed over the censored observations. The logarithm is taken inside
+#'   `pnorm()`, so the term keeps growing where the probability itself is
+#'   zero in double precision.
 #'
-#' Evaluates the impact of censored data (below quantification limit, BQL) on
-#' model cost, employing maximum likelihood estimation to integrate BQL
-#' observations effectively. By acknowledging BQL data as censored observations,
-#' this method ensures such data contribute to model accuracy without
-#' misrepresenting actual concentrations. It applies linear or logarithmic
-#' scaling to calculate standard deviations for censored probabilities,
-#' enhancing overall model cost assessment with respect to detection limits.
-#'
-#' @param observed Data frame containing observed data, must include 'lloq',
-#'   'xValues', 'xUnit', 'xDimension', and 'yValues' columns.
-#' @param simulated Data frame containing simulated data, must include
-#'   'xValues', 'xUnit', 'xDimension', and 'yValues' columns.
-#' @param scaling Character string specifying the scaling method; should be one
-#'   of the predefined scaling options.
-#' @param cv Numeric, coefficient of variation of a measurement at the LLOQ.
-#'   The standard deviation of a censored observation is `cv` times its LLOQ
-#'   under linear scaling and `sqrt(log(1 + cv^2))` under logarithmic scaling.
-#' @return Numeric value representing the sum of squared errors for censored
-#'   observations, contributing to the model's total cost.
+#' @param lloq,simulated LLOQ and simulated value of each censored
+#'   observation, on the scale of the residuals.
+#' @param sigma Standard deviation of each censored observation, or one for
+#'   all.
+#' @return A numeric scalar, 0 without censored observations.
 #' @keywords internal
-#' @examples
-#' \dontrun{
-#' .calculateCensoredContribution(observedData, simulatedData, scaling = "lin", cv = 0.2)
-#' }
+#' @noRd
 .calculateCensoredContribution <- function(
-  observed,
+  lloq,
   simulated,
-  scaling,
-  cv
+  sigma,
+  drawCounts = 1
 ) {
-  ospsuite.utils::validateIsIncluded(c("lloq", "xValues"), colnames(observed))
-  ospsuite.utils::validateIsNumeric(cv)
-  ospsuite.utils::validateEnumValue(scaling, ScalingOptions)
-
-  lloq <- unique(stats::na.omit(observed$lloq))
-  ospsuite.utils::validateIsNumeric(lloq)
-
-  if (length(lloq) == 0) {
-    stop("LLOQ value not provided with the data.")
-  } else if (any(is.na(observed$lloq))) {
-    observed$lloq[is.na(observed$lloq)] <- min(lloq, na.rm = TRUE)
-  }
-
-  # Identify censored and uncensored observations based on LLOQ
-  observedUncensored <- observed[
-    is.na(observed$lloq) |
-      (observed$yValues > observed$lloq),
-  ]
-  observedCensored <- observed[
-    !is.na(observed$lloq) &
-      (observed$yValues <= observed$lloq),
-  ]
-  # Summed in time order, since without extended precision the sum depends on
-  # the order of its terms in the last bit
-  observedCensored <- observedCensored[order(observedCensored$xValues), ]
-  # No censored data to process
-  if (nrow(observedCensored) == 0) {
-    return(0)
-  }
-
-  # Interpolated as in `.costKernel()`, since an observed time can differ from
-  # the simulated time it lies on in the last bit
-  simulatedCensored <- observedCensored["lloq"]
-  simulatedCensored$yValues <- if (length(unique(simulated$xValues)) > 1) {
-    stats::approx(
-      simulated$xValues,
-      simulated$yValues,
-      xout = observedCensored$xValues
-    )$y
-  } else {
-    simulated$yValues[match(observedCensored$xValues, simulated$xValues)]
-  }
-
-  stDev <- if (scaling == "lin") {
-    abs(cv * simulatedCensored$lloq)
-  } else {
-    sqrt(log1p(cv^2))
-  }
-
-  censoredProbabilities <- stats::pnorm(
-    (simulatedCensored$lloq - simulatedCensored$yValues) / stDev
+  sum(
+    -2 * drawCounts * stats::pnorm((lloq - simulated) / sigma, log.p = TRUE)
   )
-  censoredProbabilities[censoredProbabilities == 0] <- .Machine$double.xmin
-  censoredErrorVector <- -2 * log(censoredProbabilities, base = 10)
-  censoredErrorVector <- sqrt(censoredErrorVector)
-
-  return(sum(censoredErrorVector^2))
 }
 
 #' Calculate Huber Weights for Residuals

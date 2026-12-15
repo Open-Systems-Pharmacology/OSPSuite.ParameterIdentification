@@ -28,7 +28,8 @@ squared residuals (\code{lsq}) or the negative log-likelihood (\code{mle}). See
 \code{lsq}. \code{mle} cannot be combined with a \code{robustMethod} other than
 \code{none}, nor with \code{scaleVar = TRUE} together with
 \code{residualWeightingMethod = "error"}, and its confidence intervals need
-\code{ciMethod = "bootstrap"}.}
+\code{ciMethod = "bootstrap"}. \code{lsq} cannot be combined with
+\code{blqMethod = "m3"}.}
 
     \item{\code{blqRemove}}{Mode selecting which BLQ observations enter the
 objective. See \code{\link{BLQRemoveModes}}.
@@ -37,10 +38,12 @@ Defaults to \code{none}.}
     \item{\code{blqMethod}}{Method selecting how retained BLQ observations
 contribute to the cost. See
 \code{\link{BLQMethods}}. Defaults to
-\code{lloqHalf}.}
+\code{lloqHalf}. \code{m3} needs \code{objectiveType = "mle"}, so set \code{objectiveType}
+first.}
 
     \item{\code{blqOptions}}{Named list of parameters consumed by the \code{m3} BLQ
-method. Defaults in \code{\link{BLQOptions}}.
+method with \code{residualWeightingMethod = "error"}. Defaults in
+\code{\link{BLQOptions}}.
 Partial lists are merged with the current settings. Only the provided
 keys are updated and validated. Unknown keys produce a warning and are
 ignored.}

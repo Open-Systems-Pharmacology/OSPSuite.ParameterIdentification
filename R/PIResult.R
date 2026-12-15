@@ -190,7 +190,11 @@ PIResult <- R6::R6Class(
     #'   `negLogLikelihood` (the negative log-likelihood of the residuals as
     #'   the cost weights them, on the scale of the output mapping. Compare
     #'   it only between fits with the same scaling, weights and BLQ method,
-    #'   and not for a robust method or PK targets),
+    #'   and not for a robust method or PK targets. With `blqMethod = "m3"`
+    #'   `residualDetails` and the sums of squares hold the quantified
+    #'   observations only, `M3Contribution` is the sum of `-2 ln`
+    #'   of the probabilities that the BLQ observations lie below their LLOQ,
+    #'   and half of it is part of `negLogLikelihood`),
     #'   `objectiveType`, `costVariables` (one row with `nObservations`,
     #'   `M3Contribution`, `rawSSR`, `weightedSSR` and `sumLogSigma`) and
     #'   `residualDetails`, a data frame with one row per observed point and these columns:

@@ -1,3 +1,12 @@
+# a missing simulated value at a censored time gives the error cost
+
+    Code
+      terms <- likelihoodTerms(blqMethod = "m3", observedX = c(1, 2, 5), censored = c(
+        FALSE, FALSE, TRUE), lloq = rep(1, 3), lloqLinear = rep(1, 3))
+    Condition
+      Warning:
+      Invalid model cost detected (NA). Returning infinite error cost structure.
+
 # .validateModelCost stops on an object that is not a modelCost
 
     Code

@@ -1,11 +1,10 @@
 #' Test observed values against their LLOQ
 #'
-#' The definition of "below the limit of quantification" (BLQ) for removal and
-#' substitution. `.prepareObservedData()` reads it once for the censored flag
-#' of each observation, `.calculateCostMetrics()` for its data frame and
-#' `PIObservations$resample()` for the means it redraws. The M3 contribution
-#' (`.calculateCensoredContribution()`) still applies its own rule. A value at
-#' the LLOQ counts as BLQ, because aggregated data commonly record a BLQ time
+#' The definition of "below the limit of quantification" (BLQ) for removal,
+#' substitution and the M3 contribution. `.prepareObservedData()` reads it once
+#' for the censored flag of each observation, `.calculateCostMetrics()` for its
+#' data frame and `PIObservations$resample()` for the means it redraws. A value
+#' at the LLOQ counts as BLQ, because aggregated data commonly record a BLQ time
 #' point at the LLOQ itself.
 #'
 #' @param yValues Numeric vector of observed values.
