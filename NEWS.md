@@ -9,6 +9,7 @@
 - The M3 method for data below the limit of quantification (BLQ) is set with `PIConfiguration$blqMethod <- "m3"`, and `objectiveFunctionOptions$objectiveFunctionType = "m3"` stops with an error (#248).
 - `PIConfiguration$blqOptions$cv` replaces `linScaleCV` and `logScaleSD` of `objectiveFunctionOptions`, which now stop with an error. `cv` is at most 1, which limits the M3 standard deviation under log scaling to about 0.83 (#375).
 - M3 costs with log scaling change at the default `cv`, because the standard deviation is now derived from `cv` in natural logarithms (#333).
+- Log scaling stops with an error when the LLOQ of a data set is not positive after the data transformations. With `blqMethod = "lloqHalf"`, the default, the value that replaces BLQ observations must be positive as well.
 - `PIOutputMapping$setDataTransformations()` no longer has a `labels` argument. Each of `xOffsets`, `yOffsets`, `xFactors` and `yFactors` takes one number for all data sets or a vector named by data set, and `dataTransformations` holds one value per data set (#311).
 - `PIOutputMapping$setDataTransformations()` with one unnamed number reaches only the data sets present at the call. `addObservedDataSets()` warns when a data set is added afterwards.
 - `PIOutputMapping$observedDataSets` stops with an error when a data set was renamed after it was added, instead of silently dropping its weights and transformations.
@@ -25,8 +26,6 @@
 
 ## Minor improvements and bug fixes
 
-- `PIConfiguration$blqMethod = "lloqHalf"` substitutes the midpoint of the BLQ interval for data with a y offset, instead of half the transformed LLOQ.
-- Log scaling stops with an error when the LLOQ of a data set is not positive after the data transformations.
 - `PIOutputMapping$setDataTransformations()` with values for single data sets now works instead of failing or reaching the wrong data set (#311).
 - `PIOutputMapping$removeObservedDataSet()` also removes the weights and transformations of the data set (#311).
 - `PIOutputMapping$setDataWeights()` also accepts a vector named by data set and one number for all data sets.
