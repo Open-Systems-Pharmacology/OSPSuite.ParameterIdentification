@@ -530,6 +530,24 @@ messages$errorBlqRemoveEmptiesMapping <- function(quantityPath, blqRemove) {
   )
 }
 
+messages$errorNonPositiveLloqLogScaling <- function(
+  quantityPath,
+  dataSetNames
+) {
+  ospsuite.utils::cliFormat(
+    "Log scaling needs a positive LLOQ, but the transformed LLOQ of {cli::qty(length(dataSetNames))}data set{?s} {.val {dataSetNames}} of the output mapping for {.val {quantityPath}} is not positive. Change the LLOQ or the y offset, or use linear scaling."
+  )
+}
+
+messages$errorNonPositiveLloqHalfLogScaling <- function(
+  quantityPath,
+  dataSetNames
+) {
+  ospsuite.utils::cliFormat(
+    "{.code blqMethod = \"lloqHalf\"} with log scaling needs a positive midpoint of the BLQ interval, but it is not positive for {cli::qty(length(dataSetNames))}data set{?s} {.val {dataSetNames}} of the output mapping for {.val {quantityPath}}. Change the LLOQ or the y offset, choose another {.arg blqMethod} or use linear scaling."
+  )
+}
+
 messages$warningReplicatesRedrawn <- function(
   nRedrawn,
   nReplicates,

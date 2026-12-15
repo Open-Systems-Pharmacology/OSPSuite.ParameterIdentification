@@ -259,6 +259,8 @@ BLQRemoveModes <- ospsuite.utils::enum(c(
 #' - **`lloq`**: Substitute the observed value with the LLOQ. Unlike in the
 #'   PK-Sim default, simulated values below the LLOQ are not changed.
 #' - **`lloqHalf`**: Substitute the observed value with half the LLOQ (Beal M5).
+#'   For a data set with a y offset, this is the midpoint between the
+#'   transformed value of zero and the transformed LLOQ.
 #' - **`m3`**: Add the censored-likelihood contribution (Beal M3).
 #'
 #' @seealso The `error-calculation` vignette for the Beal (2001) method taxonomy.

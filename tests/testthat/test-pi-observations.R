@@ -359,8 +359,11 @@ test_that("resample() applies blqRemove to the redrawn values", {
     expected <- observed$dataSetIndex[
       !.isBlqValues(observed$yValues, observed$lloq)
     ]
-    kept <- original$resample(seed)$observedData[[1]]$dataSetIndex
+    resampled <- original$resample(seed)$observedData[[1]]
+    kept <- resampled$dataSetIndex
     expect_identical(kept, expected)
+    expect_length(resampled$lloqHalf, length(kept))
+    expect_length(resampled$logLloqHalf, length(kept))
     droppedPoint <- droppedPoint || length(kept) < 4
   }
   expect_true(droppedPoint)

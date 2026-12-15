@@ -9,11 +9,13 @@
 - The M3 method for data below the limit of quantification (BLQ) is set with `PIConfiguration$blqMethod <- "m3"`, and `objectiveFunctionOptions$objectiveFunctionType = "m3"` stops with an error (#248).
 - `PIConfiguration$blqOptions$cv` replaces `linScaleCV` and `logScaleSD` of `objectiveFunctionOptions`, which now stop with an error. `cv` is at most 1, which limits the M3 standard deviation under log scaling to about 0.83 (#375).
 - M3 costs with log scaling change at the default `cv`, because the standard deviation is now derived from `cv` in natural logarithms (#333).
+- Log scaling stops with an error when the LLOQ of a data set is not positive after the data transformations. With `blqMethod = "lloqHalf"`, the default, the value that replaces BLQ observations must be positive as well.
 - `PIOutputMapping$setDataTransformations()` no longer has a `labels` argument. Each of `xOffsets`, `yOffsets`, `xFactors` and `yFactors` takes one number for all data sets or a vector named by data set, and `dataTransformations` holds one value per data set (#311).
 - `PIOutputMapping$setDataTransformations()` with one unnamed number reaches only the data sets present at the call. `addObservedDataSets()` warns when a data set is added afterwards.
 - `PIOutputMapping$observedDataSets` stops with an error when a data set was renamed after it was added, instead of silently dropping its weights and transformations.
 - `PIOutputMapping$setDataWeights()` stops for weights that are `NA`, infinite or negative and for a data set named twice.
 - `run()` and `estimateCI()` stop with an error when the data weights of a data set no longer match its number of values, for example after `DataSet$setValues()`. Set the weights again with `PIOutputMapping$setDataWeights()`.
+- `ospsuite` 13.0.1.9006 or later is required (#242).
 
 ## Major changes
 

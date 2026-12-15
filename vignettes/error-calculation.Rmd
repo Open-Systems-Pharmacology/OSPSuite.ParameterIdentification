@@ -70,6 +70,8 @@ The substitutions change only the observed value. With `residualWeightingMethod 
 
 Keep the default `lloqHalf` when few observations are BLQ. A substituted value is fitted as if it had been measured, so the estimates can be biased when a large share of the observations is BLQ, for example most of the terminal phase.
 
+The data transformations of an output mapping apply to the LLOQ as well. With a y offset, a BLQ measurement lies between the transformed value of zero and the transformed LLOQ, and `lloqHalf` uses the midpoint of that interval. For example, an LLOQ of 2 with a y offset of 2 becomes an LLOQ of 4, and `lloqHalf` substitutes 3. With log scaling, the LLOQ must be positive after the transformations, and for `lloqHalf` the midpoint as well. Otherwise the parameter identification stops with an error that names the data sets.
+
 ```{r, eval=FALSE}
 piConfiguration$blqRemove <- "trailingSingle"
 piConfiguration$blqMethod <- "m3"

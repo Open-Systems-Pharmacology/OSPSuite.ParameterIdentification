@@ -62,6 +62,40 @@ PIObjective <- R6::R6Class(
       )
       ospsuite.utils::validateEnumValue(blqMethod, BLQMethods)
       ospsuite.utils::validateIsOption(blqOptions, BLQOptionSpecs)
+      # A y offset can move the LLOQ or the midpoint of the BLQ interval to
+      # zero or below, where the log scale has no value for them
+      for (idx in seq_along(data$outputMappings)) {
+        mapping <- data$outputMappings[[idx]]
+        if (mapping$scaling != "log") {
+          next
+        }
+        # Also the data sets that `blqRemove` removes, so that the answer
+        # does not depend on which values are BLQ
+        observed <- data$limits[[idx]]
+        notPositive <- function(values) {
+          unique(observed$name[!is.na(values) & values <= 0])
+        }
+        dataSetNames <- notPositive(observed$lloq)
+        if (length(dataSetNames) > 0) {
+          stop(
+            messages$errorNonPositiveLloqLogScaling(
+              mapping$quantity$path,
+              dataSetNames
+            ),
+            call. = FALSE
+          )
+        }
+        dataSetNames <- notPositive(observed$lloqHalf)
+        if (blqMethod == "lloqHalf" && length(dataSetNames) > 0) {
+          stop(
+            messages$errorNonPositiveLloqHalfLogScaling(
+              mapping$quantity$path,
+              dataSetNames
+            ),
+            call. = FALSE
+          )
+        }
+      }
       private$.model <- model
       private$.data <- data
       private$.objectiveFunctionOptions <- objectiveFunctionOptions

@@ -128,83 +128,110 @@ test_that("an unknown blqRemove stops at the default arm", {
 
 # .applyBlqSubstitution
 
+# The half values differ from half the LLOQ, as for data with a y offset, so
+# a substitution that halved the LLOQ would fail
+substituted <- function(
+  observedValues,
+  lloq,
+  blqMethod,
+  lloqHalf = lloq - 0.1
+) {
+  .applyBlqSubstitution(observedValues, lloq, lloqHalf, blqMethod)
+}
+
 test_that("none returns the observed values unchanged even with below-LLOQ values", {
   obs <- c(10, 0.3)
-  res <- .applyBlqSubstitution(obs, lloq = c(0.5, 0.5), "none", "lin")
-  expect_equal(res, obs)
+  expect_equal(substituted(obs, lloq = c(0.5, 0.5), "none"), obs)
 })
 
-test_that("lloq (lin) substitutes a BLQ observation with the per-point LLOQ", {
-  obs <- c(10, 0.3)
-  res <- .applyBlqSubstitution(obs, lloq = c(0.5, 0.5), "lloq", "lin")
-  expect_equal(res, c(10, 0.5))
+test_that("lloq substitutes a BLQ observation with the per-point LLOQ", {
+  expect_equal(substituted(c(10, 0.3), lloq = c(0.5, 0.5), "lloq"), c(10, 0.5))
 })
 
-test_that("lloq (lin) never modifies a quantifiable observation", {
+test_that("lloq never modifies a quantifiable observation", {
   # At an LLOQ of 5 the second value would be BLQ and substituted back to 5,
   # so the LLOQ is 4 to keep the test from passing by coincidence
   obs <- c(10, 5)
-  res <- .applyBlqSubstitution(obs, lloq = c(0.5, 4), "lloq", "lin")
-  expect_equal(res, obs)
+  expect_equal(substituted(obs, lloq = c(0.5, 4), "lloq"), obs)
 })
 
-test_that("lloqHalf (lin) substitutes a BLQ observation with half the per-point LLOQ", {
-  obs <- c(10, 0.3)
-  res <- .applyBlqSubstitution(obs, lloq = c(0.5, 0.5), "lloqHalf", "lin")
-  expect_equal(res, c(10, 0.25))
+test_that("lloqHalf substitutes a BLQ observation with the given per-point half value", {
+  # LLOQ 4 and BLQ interval [2, 4), as for an LLOQ of 2 with a y offset of 2
+  res <- substituted(c(10, 3.5), lloq = c(4, 4), "lloqHalf", lloqHalf = c(3, 3))
+  expect_equal(res, c(10, 3))
 })
 
-test_that("lloqHalf (log) substitutes with ln(LLOQ/2) = lloq - log(2)", {
-  lnLloq <- log(0.5)
-  obs <- c(log(10), log(0.2))
-  res <- .applyBlqSubstitution(obs, lloq = c(lnLloq, lnLloq), "lloqHalf", "log")
-  expect_equal(res, c(log(10), log(0.25)))
-})
-
-test_that("each element uses its own per-point LLOQ", {
+test_that("each element uses its own per-point LLOQ and half value", {
   obs <- c(0.3, 0.3)
-  res <- .applyBlqSubstitution(obs, lloq = c(0.5, 0.2), "lloq", "lin")
-  expect_equal(res, c(0.5, 0.3))
+  expect_equal(substituted(obs, lloq = c(0.5, 0.2), "lloq"), c(0.5, 0.3))
+  res <- substituted(
+    obs,
+    lloq = c(0.5, 0.4),
+    "lloqHalf",
+    lloqHalf = c(0.1, 0.2)
+  )
+  expect_equal(res, c(0.1, 0.2))
 })
 
 test_that("NA lloq is never substituted", {
   obs <- c(0.3, 0.3)
-  res <- .applyBlqSubstitution(obs, lloq = c(NA_real_, 0.5), "lloq", "lin")
-  expect_equal(res, c(0.3, 0.5))
+  for (blqMethod in c("lloq", "lloqHalf")) {
+    res <- substituted(
+      obs,
+      lloq = c(NA_real_, 0.5),
+      blqMethod,
+      lloqHalf = c(NA_real_, 0.5)
+    )
+    expect_equal(res, c(0.3, 0.5))
+  }
 })
 
 test_that("NA observed value is never substituted", {
   obs <- c(NA_real_, 0.3)
-  res <- .applyBlqSubstitution(obs, lloq = c(0.5, 0.5), "lloq", "lin")
-  expect_equal(res, c(NA_real_, 0.5))
+  expect_equal(substituted(obs, lloq = c(0.5, 0.5), "lloq"), c(NA_real_, 0.5))
 })
 
 test_that("a value exactly at the LLOQ is substituted", {
-  res <- .applyBlqSubstitution(0.5, lloq = 0.5, "lloqHalf", "lin")
-  expect_equal(res, 0.25)
+  expect_equal(substituted(0.5, lloq = 0.5, "lloqHalf", lloqHalf = 0.25), 0.25)
 })
 
 test_that("removal and substitution agree on a value exactly at the LLOQ", {
   expect_false(.blqKeepMask("d1", 1, 2.5, 2.5, "always"))
-  expect_equal(.applyBlqSubstitution(2.5, 2.5, "lloqHalf", "lin"), 1.25)
+  expect_equal(substituted(2.5, 2.5, "lloqHalf", lloqHalf = 1.25), 1.25)
 })
 
 test_that("m3 returns the observed values unchanged (passthrough)", {
   obs <- c(10, 0.3)
-  res <- .applyBlqSubstitution(obs, lloq = c(0.5, 0.5), "m3", "lin")
-  expect_equal(res, obs)
+  expect_equal(substituted(obs, lloq = c(0.5, 0.5), "m3"), obs)
 })
 
 test_that("an unrecognized method errors at the default switch arm", {
   expect_snapshot(
-    .applyBlqSubstitution(1, lloq = 0.5, "sometimes", "lin"),
+    .applyBlqSubstitution(1, lloq = 0.5, lloqHalf = 0.25, "sometimes"),
     error = TRUE
   )
 })
 
 test_that("a length-mismatched lloq errors instead of silently corrupting observed values", {
   expect_snapshot(
-    .applyBlqSubstitution(c(0.3, 0.2), lloq = 0.5, "lloqHalf", "lin"),
+    .applyBlqSubstitution(
+      c(0.3, 0.2),
+      lloq = 0.5,
+      lloqHalf = c(0.2, 0.2),
+      "lloqHalf"
+    ),
+    error = TRUE
+  )
+})
+
+test_that("a length-mismatched half value errors", {
+  expect_snapshot(
+    .applyBlqSubstitution(
+      c(0.3, 0.2),
+      lloq = c(0.5, 0.5),
+      lloqHalf = 0.25,
+      "lloqHalf"
+    ),
     error = TRUE
   )
 })
