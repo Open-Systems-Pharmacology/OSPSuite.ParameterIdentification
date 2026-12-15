@@ -7,16 +7,21 @@
 DataSetStructures
 }
 \description{
-How several observed data sets on one \code{PIOutputMapping} relate to each
-other, set with \code{PIOutputMapping$dataSetStructure}. The \code{hessian} confidence
-intervals depend on it, see \code{vignette("confidence-intervals")}.
+Which observed points of a \code{PIOutputMapping} share a deviation from the
+simulated curve, set with \code{PIOutputMapping$dataSetStructure}. The \code{hessian}
+confidence intervals depend on it, see \code{vignette("confidence-intervals")}.
 }
 \details{
 Available structures:
 \itemize{
-\item \strong{\code{independent}} – Every observation is independent of all others.
-\item \strong{\code{replicates}} – The data sets are replicate measurements of one curve
-and share their time points.
-\item \strong{\code{subjects}} – Each data set is a different subject.
+\item \strong{\code{independent}}: Every observation is independent of all others, within
+a data set and between the data sets of the mapping.
+\item \strong{\code{replicates}}: The data sets are replicate measurements of one curve
+and share their time points. Points at the same time share a deviation
+from the simulated curve.
+\item \strong{\code{groups}}: Each data set is one group, usually one subject or one
+study. The points of one data set share a deviation from the simulated
+curve, and different data sets are independent. Data sets with the same
+name on several output mappings with \code{"groups"} structure form one group.
 }
 }
