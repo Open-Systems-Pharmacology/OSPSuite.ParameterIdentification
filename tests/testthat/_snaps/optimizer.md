@@ -190,10 +190,10 @@
     Output
       [1] "Error during CI estimation step 'Covariance matrix calculation': The \"replicates\" confidence intervals need more time points than fitted parameters, where every observation of an output mapping that is not declared as \"replicates\" counts like a time point. Found 5 for 5 fitted parameters."
 
-# Hessian CI for subjects reports censored observations
+# Hessian CI for groups reports censored observations
 
     Code
       ciResult$error
     Output
-      [1] "Error during CI estimation step 'Covariance matrix calculation': The data set structure \"subjects\" does not support censored observations with the \"m3\" objective function. Remove the declaration to estimate the confidence intervals without it."
+      [1] "Error during CI estimation step 'Covariance matrix calculation': The data set structure \"groups\" does not support censored observations with the \"m3\" objective function. Remove the declaration to estimate the confidence intervals without it."
 
