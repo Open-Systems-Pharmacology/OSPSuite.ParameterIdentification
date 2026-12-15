@@ -94,6 +94,13 @@ test_that("lloqHalf on log values substitutes the log of half the LLOQ", {
   expect_equal(cost$residualDetails$yObserved, log(c(5, 0.5, 4)))
 })
 
+test_that(".calculateCostMetrics() works without a weights column", {
+  df <- blqDf()
+  df$weights <- NULL
+  cost <- .calculateCostMetrics(df, blqMethod = "none")
+  expect_equal(cost$modelCost, (1.5 - 0.2)^2 + (3.5 - 4)^2)
+})
+
 test_that("BLQ substitution under log scaling gives error weights of the linear substituted value", {
   dataSet <- ospsuite::DataSet$new(name = "logError")
   dataSet$xUnit <- ospsuite::ospUnits$Time$min

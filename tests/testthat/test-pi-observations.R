@@ -320,7 +320,7 @@ test_that("PIObservations validates its input and is read-only", {
   expect_snapshot(data$outputMappings <- NULL, error = TRUE)
 })
 
-# One data set at 0, 1, 2 and 3 h with an LLOQ of 1 mg/l; the values at 1 and
+# One data set at 0, 1, 2 and 3 h with an LLOQ of 1 mg/l. The values at 1 and
 # 3 h are below it
 blqMapping <- function(yValues = c(5, 0.1, 4, 0.1)) {
   dataSet <- ospsuite::DataSet$new(name = "blq")
@@ -387,6 +387,25 @@ test_that("run() stops on a mapping that blqRemove empties", {
   expect_snapshot(task$run(), error = TRUE)
 })
 
+test_that("estimateCI() stops on a mapping that blqRemove empties", {
+  task <- testPiTask()
+  task$configuration$algorithmOptions <- list(maxeval = 5L)
+  task$configuration$autoEstimateCI <- FALSE
+  suppressMessages(task$run())
+  for (dataSet in task$outputMappings[[1]]$observedDataSets) {
+    dataSet$LLOQ <- 1e6
+  }
+  task$configuration$blqRemove <- "always"
+  expect_snapshot(task$estimateCI(), error = TRUE)
+})
+
+test_that("data weights that no longer match their data set stop", {
+  mapping <- blqMapping()
+  mapping$setDataWeights(list(blq = c(1, 2, 3, 4)))
+  mapping$observedDataSets$blq$setValues(0:5, c(5, 0.1, 4, 0.1, 3, 2))
+  expect_snapshot(PIObservations$new(list(mapping), "none"), error = TRUE)
+})
+
 test_that("the data weights follow the kept observations", {
   mapping <- blqMapping()
   mapping$setDataWeights(list(blq = c(1, 2, 3, 4)))
@@ -408,12 +427,12 @@ test_that("resample() applies blqRemove to the redrawn values", {
   mapping <- aggregatedStudiesMapping()
   mapping$setSubjectCount(4)
   for (dataSet in mapping$observedDataSets) {
-    dataSet$LLOQ <- 10
+    dataSet$LLOQ <- 9
   }
-  # The means at 1 h equal the LLOQ, so the original data drop them
+  # The means at 1 h are just above the LLOQ, so the original data keep them
   original <- PIObservations$new(list(mapping), "always")
-  expect_identical(original$observedData[[1]]$dataSetIndex, c(2L, 2L))
-  keptFirstPoint <- FALSE
+  expect_identical(original$observedData[[1]]$dataSetIndex, c(1L, 2L, 1L, 2L))
+  droppedPoint <- FALSE
   for (seed in 1:10) {
     redrawn <- PIObservations$new(list(mapping))$resample(seed)
     observed <- redrawn$observedData[[1]]
@@ -425,7 +444,48 @@ test_that("resample() applies blqRemove to the redrawn values", {
     expect_identical(kept, expected)
     expect_length(resampled$lloqHalf, length(kept))
     expect_length(resampled$logLloqHalf, length(kept))
-    keptFirstPoint <- keptFirstPoint || 1L %in% kept
+    droppedPoint <- droppedPoint || length(kept) < 4
   }
-  expect_true(keptFirstPoint)
+  expect_true(droppedPoint)
+})
+
+test_that("resample() keeps the BLQ means of the original data", {
+  mapping <- aggregatedStudiesMapping()
+  mapping$setSubjectCount(4)
+  for (dataSet in mapping$observedDataSets) {
+    dataSet$LLOQ <- 10
+  }
+  data <- PIObservations$new(list(mapping))
+  # The means at 1 h equal the LLOQ, those at 2 h are twice the LLOQ
+  isBlq <- data$observedData[[1]]$dataSetIndex == 1L
+  original <- data$observedData[[1]]$yValues
+  for (seed in 1:5) {
+    redrawn <- data$resample(seed)$observedData[[1]]$yValues
+    expect_identical(redrawn[isBlq], original[isBlq])
+    expect_false(any(redrawn[!isBlq] == original[!isBlq]))
+  }
+})
+
+test_that("resample() draws a mapping again that blqRemove would empty", {
+  mapping <- aggregatedStudiesMapping()
+  mapping$setSubjectCount(2)
+  for (dataSet in mapping$observedDataSets) {
+    # Just below the highest mean of 20, so many draws fall below it
+    dataSet$LLOQ <- 19.6
+  }
+  data <- PIObservations$new(list(mapping), "always")
+  expect_identical(data$redrawnPaths, character())
+  replicates <- lapply(1:20, data$resample)
+  nObserved <- vapply(
+    replicates,
+    function(replicate) length(replicate$observedData[[1]]$yValues),
+    integer(1)
+  )
+  expect_true(all(nObserved > 0))
+  isRedrawn <- lengths(lapply(replicates, `[[`, "redrawnPaths")) > 0
+  expect_true(any(isRedrawn) && !all(isRedrawn))
+  expect_identical(
+    replicates[[which(isRedrawn)[1]]]$redrawnPaths,
+    mapping$quantity$path
+  )
 })
