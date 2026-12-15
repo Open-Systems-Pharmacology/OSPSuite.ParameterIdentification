@@ -235,7 +235,7 @@ ScalingOptions <- ospsuite.utils::enum(c(
 #' - **`none`**: Keep all BLQ observations (default).
 #' - **`always`**: Remove all BLQ observations (Beal M1, PK-Sim "Always").
 #' - **`trailingSingle`**: Keep the first point of each trailing BLQ run per
-#'   dataset and remove the rest (Beal M6, PK-Sim "Reduce trailing"). With
+#'   dataset and remove the rest (Beal M6 when combined with `lloqHalf`). With
 #'   `blqMethod = "m3"` the kept first point of each trailing run is censored.
 #'
 #' `always` cannot be combined with `blqMethod = "m3"`, since no BLQ
@@ -256,7 +256,8 @@ BLQRemoveModes <- ospsuite.utils::enum(c(
 #' @name BLQMethods
 #' @details The available methods are:
 #' - **`none`**: Use the BLQ value as stored, with no special handling.
-#' - **`lloq`**: Substitute the observed value with the LLOQ (PK-Sim default).
+#' - **`lloq`**: Substitute the observed value with the LLOQ. Unlike in the
+#'   PK-Sim default, simulated values below the LLOQ are not changed.
 #' - **`lloqHalf`**: Substitute the observed value with half the LLOQ (Beal M5).
 #' - **`m3`**: Add the censored-likelihood contribution (Beal M3).
 #'
