@@ -7,30 +7,30 @@
 - `estimateCI()` with `ciMethod = "bootstrap"` leaves the data sets that a replicate does not draw out of the replicate, instead of keeping them with a weight of zero. With `scaleVar = TRUE` and several output mappings the intervals change.
 - `PIResult$toDataFrame()` with `ciMethod = "PL"` reports the standard error `se` and the relative standard error `rse` instead of the `sd` and `cv` columns, and `toList()` and `print()` also show them (#370).
 - `PIConfiguration$objectiveType` (`"lsq"`, `"mle"`) replaces `objectiveFunctionOptions$objectiveFunctionType` and `modelCostField`. Setting `objectiveFunctionType` stops with an error (#291).
+- `PIConfiguration$blqMethod` selects how observed values at or below the lower limit of quantification (LLOQ) enter the fit. By default they are replaced by half the LLOQ, and simulated values are not changed. Previously, least squares kept the observed values and set simulated values below the lowest LLOQ of the output mapping to half that LLOQ, so results can change for data with an LLOQ (#250).
 - The M3 method for data below the limit of quantification (BLQ) is set with `PIConfiguration$blqMethod <- "m3"` (#248).
 - `PIConfiguration$blqOptions$cv` replaces `linScaleCV` and `logScaleSD` of `objectiveFunctionOptions`, which now stop with an error. `cv` is at most 1, which limits the M3 standard deviation under log scaling to about 0.83 (#375).
 - M3 costs with log scaling change at the default `cv`, because the standard deviation is now derived from `cv` in natural logarithms (#333).
+- Log scaling stops with an error when the LLOQ of a data set is not positive after the data transformations. With `blqMethod = "lloqHalf"`, the default, the value that replaces BLQ observations must be positive as well.
 - `PIOutputMapping$setDataTransformations()` no longer has a `labels` argument. Each of `xOffsets`, `yOffsets`, `xFactors` and `yFactors` takes one number for all data sets or a vector named by data set, and `dataTransformations` holds one value per data set (#311).
 - `PIOutputMapping$setDataTransformations()` with one unnamed number reaches only the data sets present at the call. `addObservedDataSets()` warns when a data set is added afterwards.
 - `PIOutputMapping$observedDataSets` stops with an error when a data set was renamed after it was added, instead of silently dropping its weights and transformations.
 - `PIOutputMapping$setDataWeights()` stops for weights that are `NA`, infinite or negative and for a data set named twice.
-- Costs change for data with an LLOQ, because `PIConfiguration$blqMethod` now substitutes BLQ values on the observed side only, and `"none"`, `"lloq"` and `"lloqHalf"` are distinct. Simulated values below the LLOQ are no longer set to half the LLOQ (#250).
+- `run()` and `estimateCI()` stop with an error when the data weights of a data set no longer match its number of values, for example after `DataSet$setValues()`. Set the weights again with `PIOutputMapping$setDataWeights()`.
 - `ospsuite` 13.0.1.9006 or later is required (#242).
 - `minLogProbability` in the cost details is renamed `negLogLikelihood`. It is now the negative log-likelihood of the fit and stays finite for observations with a weight of zero. With `blqMethod = "m3"` it adds the M3 term of the model cost and is not a likelihood yet (#378).
 
 ## Major changes
 
 - Maximum-likelihood estimation with `PIConfiguration$objectiveType <- "mle"`. Its confidence intervals need `ciMethod = "bootstrap"`. See `vignette("error-calculation")`.
-- `PIConfiguration$blqRemove` now removes observations below the limit of quantification (BLQ) before the fit. `"always"` removes all of them, and `"trailingSingle"` keeps only the first observation of each data set's trailing BLQ run (#249).
+- `PIConfiguration$blqRemove` removes observations at or below the LLOQ before the fit. `"always"` removes all of them, and `"trailingSingle"` keeps only the first observation of each data set's trailing BLQ run (#249).
 - `PIOutputMapping$setSubjectCount()` sets the number of subjects `n` behind aggregated data, as one number for all data sets of a mapping or a vector named by data set, and bootstrap confidence intervals redraw their means from the reported mean and `SD / sqrt(n)`. See `vignette("confidence-intervals")` (#203).
-- `PIOutputMapping$dataSetStructure` declares how several data sets on one output mapping relate to each other (`"independent"`, `"replicates"` or `"subjects"`), and the `hessian` confidence intervals account for it. See `vignette("confidence-intervals")` (#293).
+- `PIOutputMapping$dataSetStructure` declares which observed points of an output mapping share a deviation from the simulated curve (`"independent"`, `"replicates"` or `"groups"`), and the `hessian` confidence intervals account for it. See `vignette("confidence-intervals")` (#293).
 - `run()` and `estimateCI()` warn when an output mapping holds several data sets without a declared structure and the `hessian` or `PL` confidence intervals treat all their observations as independent (#293).
 
 ## Minor improvements and bug fixes
 
 - With `residualWeightingMethod = "error"` and `scaling = "lin"`, observed values of zero or below with an arithmetic standard deviation are now weighted by `1 / SD` instead of 1 (#377).
-- `PIConfiguration$blqMethod = "lloqHalf"` substitutes the midpoint of the BLQ interval for data with a y offset, instead of half the transformed LLOQ.
-- Log scaling stops with an error when the LLOQ of a data set is not positive after the data transformations.
 - `PIOutputMapping$setDataTransformations()` with values for single data sets now works instead of failing or reaching the wrong data set (#311).
 - `PIOutputMapping$removeObservedDataSet()` also removes the weights and transformations of the data set (#311).
 - `PIOutputMapping$setDataWeights()` also accepts a vector named by data set and one number for all data sets.

@@ -232,7 +232,7 @@ ScalingOptions <- ospsuite.utils::enum(c(
 #' - **`none`**: Keep all BLQ observations (default).
 #' - **`always`**: Remove all BLQ observations (Beal M1, PK-Sim "Always").
 #' - **`trailingSingle`**: Keep the first point of each trailing BLQ run per
-#'   dataset and remove the rest (Beal M6, PK-Sim "Reduce trailing"). With
+#'   dataset and remove the rest (Beal M6 when combined with `lloqHalf`). With
 #'   `blqMethod = "m3"` the kept first point of each trailing run is censored.
 #'
 #' `always` cannot be combined with `blqMethod = "m3"`, since no BLQ
@@ -290,7 +290,8 @@ ErrorModels <- ospsuite.utils::enum(c(
 #' @name BLQMethods
 #' @details The available methods are:
 #' - **`none`**: Use the BLQ value as stored, with no special handling.
-#' - **`lloq`**: Substitute the observed value with the LLOQ (PK-Sim default).
+#' - **`lloq`**: Substitute the observed value with the LLOQ. Unlike in the
+#'   PK-Sim default, simulated values below the LLOQ are not changed.
 #' - **`lloqHalf`**: Substitute the observed value with half the LLOQ (Beal M5).
 #'   For a data set with a y offset, this is the midpoint between the
 #'   transformed value of zero and the transformed LLOQ.
@@ -323,21 +324,26 @@ BLQOptions <- ospsuite.utils::enum(list(
 
 #' Structures of the Observed Data Sets of an Output Mapping
 #'
-#' How several observed data sets on one `PIOutputMapping` relate to each
-#' other, set with `PIOutputMapping$dataSetStructure`. The `hessian` confidence
-#' intervals depend on it, see `vignette("confidence-intervals")`.
+#' Which observed points of a `PIOutputMapping` share a deviation from the
+#' simulated curve, set with `PIOutputMapping$dataSetStructure`. The `hessian`
+#' confidence intervals depend on it, see `vignette("confidence-intervals")`.
 #'
 #' @export
 #' @name DataSetStructures
 #' @details Available structures:
-#' - **`independent`** – Every observation is independent of all others.
-#' - **`replicates`** – The data sets are replicate measurements of one curve
-#'   and share their time points.
-#' - **`subjects`** – Each data set is a different subject.
+#' - **`independent`**: Every observation is independent of all others, within
+#'   a data set and between the data sets of the mapping.
+#' - **`replicates`**: The data sets are replicate measurements of one curve
+#'   and share their time points. Points at the same time share a deviation
+#'   from the simulated curve.
+#' - **`groups`**: Each data set is one group, usually one subject or one
+#'   study. The points of one data set share a deviation from the simulated
+#'   curve, and different data sets are independent. Data sets with the same
+#'   name on several output mappings with `"groups"` structure form one group.
 DataSetStructures <- ospsuite.utils::enum(c(
   "independent",
   "replicates",
-  "subjects"
+  "groups"
 ))
 
 #' Residual Weighting Methods for Cost Function
