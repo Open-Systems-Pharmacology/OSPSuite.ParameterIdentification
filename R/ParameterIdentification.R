@@ -515,6 +515,9 @@ ParameterIdentification <- R6::R6Class(
         )
       }
       private$.batchInitialization()
+      # Building the objective checks the observed data and the configuration,
+      # also before the previous results are cleared
+      private$.objectiveFor()
       # Clear previous optimization results and diagnostics
       private$.lastOptimResult <- NULL
       private$.fitCostDetails <- NULL

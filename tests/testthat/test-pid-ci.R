@@ -280,6 +280,21 @@ test_that("run() that stops on a missing subject count keeps the previous fit", 
   expect_no_error(suppressMessages(piTask$estimateCI()))
 })
 
+test_that("run() that stops on the observed data keeps the previous fit", {
+  task <- testPiTask()
+  task$configuration$algorithmOptions <- list(maxeval = 5L)
+  task$configuration$autoEstimateCI <- FALSE
+  suppressMessages(fit <- task$run())
+  for (dataSet in task$outputMappings[[1]]$observedDataSets) {
+    dataSet$LLOQ <- 1e6
+  }
+  task$configuration$blqRemove <- "always"
+  expect_snapshot(suppressMessages(task$run()), error = TRUE)
+  task$configuration$blqRemove <- "none"
+  suppressMessages(result <- task$estimateCI())
+  expect_equal(result$toList()$finalParameters, fit$toList()$finalParameters)
+})
+
 test_that("bootstrap results report the subject counts used", {
   outputMapping <- PIOutputMapping$new(quantity = testQuantity())
   outputMapping$addObservedDataSets(testObservedData())
