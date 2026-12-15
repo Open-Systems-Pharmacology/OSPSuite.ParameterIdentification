@@ -25,6 +25,20 @@ PIObservations <- R6::R6Class(
     # `blqRemove` removes
     .selectObservations = function(mapping) {
       observed <- .prepareObservedData(mapping)
+      weights <- mapping$dataWeights
+      for (dataSet in names(weights)) {
+        nValues <- sum(observed$name == dataSet)
+        if (length(weights[[dataSet]]) != nValues) {
+          stop(
+            messages$errorWeightsVectorLengthMismatch(
+              dataSet,
+              nValues,
+              length(weights[[dataSet]])
+            ),
+            call. = FALSE
+          )
+        }
+      }
       keep <- .blqKeepMask(
         observed$name,
         observed$xValues,

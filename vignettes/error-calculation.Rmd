@@ -51,7 +51,7 @@ piConfiguration$objectiveFunctionOptions$objectiveFunctionType <- "lsq"
 
 ## Handling Data Below the Quantification Limit (BLQ)
 
-A BLQ measurement is known only to lie between zero and the LLOQ. An observation counts as BLQ when it has an LLOQ and its value is at or below that LLOQ. Each observation is compared with the LLOQ of its own data set. Two `PIConfiguration` settings control how BLQ observations are treated.
+A BLQ measurement is known only to lie between zero and the LLOQ. An observation counts as BLQ when it has an LLOQ and its value is at or below that LLOQ. Each observation is compared with the LLOQ of its own data set. The exception is the `m3` method, which also treats an observation without an LLOQ as BLQ when its value is at or below the smallest LLOQ of its output mapping. Two `PIConfiguration` settings control how BLQ observations are treated.
 
 `blqRemove` selects which BLQ observations enter the fit. The selection is made once, before the first simulation, and the removed observations are left out of every evaluation:
 

@@ -245,7 +245,7 @@ test_that("PIObservations validates its input and is read-only", {
   expect_snapshot(data$outputMappings <- NULL, error = TRUE)
 })
 
-# One data set at 0, 1, 2 and 3 h with an LLOQ of 1 mg/l; the values at 1 and
+# One data set at 0, 1, 2 and 3 h with an LLOQ of 1 mg/l. The values at 1 and
 # 3 h are below it
 blqMapping <- function(yValues = c(5, 0.1, 4, 0.1)) {
   dataSet <- ospsuite::DataSet$new(name = "blq")
@@ -305,6 +305,25 @@ test_that("run() stops on a mapping that blqRemove empties", {
   }
   task$configuration$blqRemove <- "always"
   expect_snapshot(task$run(), error = TRUE)
+})
+
+test_that("estimateCI() stops on a mapping that blqRemove empties", {
+  task <- testPiTask()
+  task$configuration$algorithmOptions <- list(maxeval = 5L)
+  task$configuration$autoEstimateCI <- FALSE
+  suppressMessages(task$run())
+  for (dataSet in task$outputMappings[[1]]$observedDataSets) {
+    dataSet$LLOQ <- 1e6
+  }
+  task$configuration$blqRemove <- "always"
+  expect_snapshot(task$estimateCI(), error = TRUE)
+})
+
+test_that("data weights that no longer match their data set stop", {
+  mapping <- blqMapping()
+  mapping$setDataWeights(list(blq = c(1, 2, 3, 4)))
+  mapping$observedDataSets$blq$setValues(0:5, c(5, 0.1, 4, 0.1, 3, 2))
+  expect_snapshot(PIObservations$new(list(mapping), "none"), error = TRUE)
 })
 
 test_that("the data weights follow the kept observations", {

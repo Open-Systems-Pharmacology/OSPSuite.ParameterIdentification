@@ -1,6 +1,6 @@
 # .blqKeepMask
 
-# One data set with times 1 to 4; the values at times 3 and 4 are below the
+# One data set with times 1 to 4. The values at times 3 and 4 are below the
 # LLOQ of 2.5.
 blqVectors <- function() {
   list(

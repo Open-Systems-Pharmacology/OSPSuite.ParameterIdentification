@@ -232,6 +232,13 @@ test_that("blqMethod substitutes only the observed BLQ values", {
   }
 })
 
+test_that(".calculateCostMetrics() works without a weights column", {
+  df <- blqDf()
+  df$weights <- NULL
+  cost <- .calculateCostMetrics(df, blqMethod = "none")
+  expect_equal(cost$modelCost, (1.5 - 0.2)^2 + (3.5 - 4)^2)
+})
+
 test_that("BLQ substitution under log scaling gives error weights of the linear substituted value", {
   dataSet <- ospsuite::DataSet$new(name = "logError")
   dataSet$xUnit <- ospsuite::ospUnits$Time$min
