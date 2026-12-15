@@ -20,7 +20,7 @@ knitr::opts_knit$set(
 
 ## Introduction
 
-In the parameter identification (PI) process, measuring the discrepancy between simulated results and observed data is crucial. `ospsuite.parameteridentification` controls this through two independent settings on `PIConfiguration`: `objectiveType` selects how the fit is scored, while `blqMethod` and `blqRemove` control how measurements below the limit of quantification (BLQ) contribute to that score. The error calculation runs within each `PIOutputMapping` and is aggregated across all mappings to drive the optimization.
+In the parameter identification (PI) process, measuring the discrepancy between simulated results and observed data is crucial. `ospsuite.parameteridentification` controls this through settings on `PIConfiguration`: `objectiveType` selects how the fit is scored, while `blqMethod` and `blqRemove` control how measurements below the limit of quantification (BLQ) contribute to that score. The BLQ method `m3` needs `objectiveType = "mle"`. The error calculation runs within each `PIOutputMapping` and is aggregated across all mappings to drive the optimization.
 
 
 ## Error Model
@@ -60,10 +60,10 @@ The last term is the squared residual in units of the standard deviation, and th
 
 Where $\sigma_i$ comes from depends on `residualWeightingMethod` (see Residual Weighting below):
 
-- **`none`**: one standard deviation is shared by all observations of all output mappings and is estimated from the fit as $\hat{\sigma}^2 = E / n$, the sum of squared residuals over all mappings divided by the number of observations. A data weight divides it, so an observation with a weight of 2 is taken as twice as precise.
-- **`error`**: $\sigma_i$ is the standard deviation given by the error value of the observation.
+- **`none`**: one standard deviation is shared by all observations of all output mappings and is estimated from the fit as $\hat{\sigma}^2 = E / n$, the weighted sum of squared residuals over all mappings divided by the number of observations. This assumes that the residuals of all mappings have a similar spread. A data weight divides the standard deviation, so an observation with a weight of 2 is taken to have half of it. With `scaleVar = TRUE`, the standard deviation of each mapping is also multiplied by its number of observations.
+- **`error`**: $\sigma_i$ is the standard deviation given by the error value of the observation, divided by its data weight. The likelihood takes it as the standard deviation of the observed value itself. If the data are means and the error values are the SD between subjects, the means are therefore treated as less precise than they are.
 
-For the same `residualWeightingMethod`, `mle` finds the same parameter estimates as `lsq`, because the likelihood improves whenever the weighted sum of squares does. The objective values differ: `lsq` reports a sum of squares and `mle` a negative log-likelihood. The cost details of every fit also hold this value as `negLogLikelihood`.
+For the same `residualWeightingMethod`, `mle` finds the same parameter estimates as `lsq`, because the likelihood improves whenever the weighted sum of squares does. Only `blqMethod = "m3"`, which `lsq` does not offer, changes the estimates. The objective values differ: `lsq` reports a sum of squares and `mle` a negative log-likelihood. The cost details of every fit also hold this value as `negLogLikelihood`.
 
 ```{r, eval=FALSE}
 piConfiguration$objectiveType <- "mle"
@@ -74,19 +74,19 @@ piConfiguration$objectiveType <- "mle"
 - `robustMethod` must be `"none"`, because robust weights change with the fit.
 - `scaleVar = TRUE` cannot be combined with `residualWeightingMethod = "error"`, because a measured standard deviation cannot be rescaled by the number of observations.
 - Every data weight must be positive. A weight of zero would mean an infinite standard deviation, so remove the observation from the data set instead.
-- With `residualWeightingMethod = "error"`, every observation needs a usable error value: an arithmetic standard deviation above 0 or a geometric standard deviation above 1. Under `lsq` an observation without one gets the weight 1 and a warning.
+- With `residualWeightingMethod = "error"`, every observation needs a usable error value: an arithmetic standard deviation above 0 or a geometric standard deviation above 1. With a geometric standard deviation or log scaling, the observed value must also be positive. BLQ observations under `m3` are exempt. Under `lsq` an observation without a usable error value gets the weight 1.
 - PK parameter targets (`pkOutputMappings`) are scored by least squares only.
 
 
 ## Handling Data Below the Quantification Limit (BLQ)
 
-A BLQ measurement is known only to lie between zero and the LLOQ. An observation counts as BLQ when it has an LLOQ and its value is at or below that LLOQ. Each observation is compared with the LLOQ of its own data set. Two `PIConfiguration` settings control how BLQ observations are treated.
+A BLQ measurement is known only to lie between zero and the LLOQ. An observation counts as BLQ when it has an LLOQ and its value is at or below that LLOQ. Set the LLOQ of a data set with `DataSet$LLOQ`. Each observation is compared with the LLOQ of its own data set. Two `PIConfiguration` settings control how BLQ observations are treated.
 
 `blqRemove` selects which BLQ observations enter the fit. The selection is made once, before the first simulation, and the removed observations are left out of every evaluation:
 
 - **`none`** (default): all BLQ observations are kept.
 - **`always`**: all BLQ observations are removed (Beal's M1 method). If this leaves an output mapping without observations, the parameter identification stops with an error that names the mapping.
-- **`trailingSingle`**: in each data set, the BLQ observations after the last quantified observation form a trailing run. The earliest observation of that run is kept and the others are removed (Beal's M6 method). BLQ observations between quantified ones are kept.
+- **`trailingSingle`**: in each data set, the BLQ observations after the last quantified observation form a trailing run. The earliest observation of that run is kept and the others are removed (Beal's M6 method when combined with `lloqHalf`). All other BLQ observations are kept.
 
 `blqMethod` selects how each kept BLQ observation contributes to the error:
 
@@ -95,7 +95,9 @@ A BLQ measurement is known only to lie between zero and the LLOQ. An observation
 - **`lloqHalf`** (default): the observed value is replaced by half its LLOQ (Beal's M5 method).
 - **`m3`**: the BLQ observation is treated as censored (Beal's M3 method). It needs `objectiveType = "mle"` and is described below.
 
-The substitutions change only the observed value. With `residualWeightingMethod = "error"`, the substituted value is also the one its error weight is computed from.
+The substitutions change only the observed value. With `residualWeightingMethod = "error"`, an error weight that depends on the observed value is computed from the substituted value.
+
+Keep the default `lloqHalf` when few observations are BLQ. A substituted value is fitted as if it had been measured, so the estimates can be biased when a large share of the observations is BLQ, for example most of the terminal phase. Prefer `m3` in that case, because it uses only the information that the value lies below the LLOQ. It relies on normally distributed residuals and needs enough quantified observations to estimate their spread.
 
 The data transformations of an output mapping apply to the LLOQ as well. With a y offset, a BLQ measurement lies between the transformed value of zero and the transformed LLOQ, and `lloqHalf` uses the midpoint of that interval. For example, an LLOQ of 2 with a y offset of 2 becomes an LLOQ of 4, and `lloqHalf` substitutes 3. With log scaling, the LLOQ must be positive after the transformations, and for `lloqHalf` the midpoint as well. Otherwise the parameter identification stops with an error that names the data sets.
 
@@ -109,7 +111,7 @@ $$
 -\ln \Phi\left( \frac{\text{LLOQ}_i - \hat{y}(t_i)}{\sigma_i} \right) ,
 $$
 
-where $\Phi$ is the standard normal distribution function. The term is close to zero when the simulated value lies well below the LLOQ, and grows the further it lies above. Quantified and BLQ observations are then scored by one likelihood, which is why `m3` needs `objectiveType = "mle"`. Set `objectiveType` first:
+where $\Phi$ is the standard normal distribution function. The term is close to zero when the simulated value lies several standard deviations below the LLOQ, and grows the further it lies above. Quantified and BLQ observations are then scored by one likelihood, which is why `m3` needs `objectiveType = "mle"`. Set `objectiveType` first:
 
 ```{r, eval=FALSE}
 piConfiguration$objectiveType <- "mle"
@@ -118,7 +120,7 @@ piConfiguration$blqMethod <- "m3"
 
 The standard deviation $\sigma_i$ of a BLQ observation comes from the same error model as that of the quantified observations:
 
-- **`residualWeightingMethod = "none"`**: the BLQ observations share the standard deviation $\hat{\sigma}$ that is estimated from the residuals of the quantified observations. This is an approximation, because the BLQ observations themselves do not enter that estimate. It is close when few observations are BLQ and gets coarser as their share grows. At least one observation must be quantified.
+- **`residualWeightingMethod = "none"`**: the BLQ observations share the standard deviation $\hat{\sigma}$ that is estimated from the residuals of the quantified observations. This is an approximation, because the BLQ observations themselves do not enter that estimate. It is close when few observations are BLQ and gets coarser as their share grows. At least one observation of the task must be quantified.
 - **`residualWeightingMethod = "error"`**: a BLQ observation has no measured error value, so its standard deviation is that of a measurement at the LLOQ with the coefficient of variation `blqOptions$cv` (default `0.2`, at most `1`). On the linear scale this is `cv` times the LLOQ, which must not be zero. On the log scale it is `sqrt(log(1 + cv^2))`. BLQ observations need no error value.
 
 ```{r, eval=FALSE}
@@ -139,7 +141,7 @@ A data weight divides the standard deviation of a BLQ observation as it does for
 
 - **`none`** (default): No residual weighting.
 - **`error`**: Requires both `yErrorValues` and `yErrorType` to be provided in the observed data `DataSet`. Ideal when individual data points come with variance estimates, allowing for weighting by the inverse of these variances. The `yErrorType` must be a supported OSP Suite error type: `ArithmeticStdDev` or `GeometricStdDev`.
-  *Limitation:* When the error field holds population SD for group means, the correct weight is `n / SD²`, not `1 / SD` (where `n` is the group size). Because `DataSet` does not store `n` per time point, this cannot be corrected automatically. Group mean observations will be under-weighted by `1 / √n` relative to the optimal value.
+  *Limitation:* When the data are means of `n` subjects and the error values are the SD between these subjects, the ideal weight of a residual is `√n / SD`, not `1 / SD`. Because `DataSet` does not store `n` per time point, this is not corrected. Under `lsq` it matters only when `n` differs between the observations.
 
   The weight is `1 / SD`, with the SD on the scale of the residuals. On the linear scale, an observed value `y` with a geometric SD is the geometric mean of a log-normal distribution, so its SD is `y * exp(log(GSD)^2 / 2) * sqrt(exp(log(GSD)^2) - 1)`. With `outputMapping$scaling = "log"`, the residuals are differences of log values, so the SD of the log values is used: `log(GSD)` for a geometric SD, and `sqrt(log(1 + (SD / y)^2))` for an arithmetic SD `SD` of an observed value `y`. For a small coefficient of variation, the latter is close to `SD / y`.
 

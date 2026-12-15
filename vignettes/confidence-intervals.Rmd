@@ -29,7 +29,7 @@ The examples use `piTask`, a `ParameterIdentification` object, and `outputMappin
 
 ## Choosing a CI Method
 
--   **`hessian`** is the default method. It estimates confidence intervals from the curvature of the objective function at the optimum. This approach is fast and works well when the problem is well-behaved and the objective function is approximately quadratic. When an output mapping holds several data sets, it needs to know how they relate to each other, see [Several Data Sets on One Output Mapping](#several-data-sets-on-one-output-mapping).
+-   **`hessian`** is the default method. It estimates confidence intervals from the curvature of the objective function at the optimum. This approach is fast and works well when the problem is well-behaved and the objective function is approximately quadratic. When an output mapping holds several data sets, it needs to know which of their points share a deviation from the simulated curve, see [Several Data Sets on One Output Mapping](#several-data-sets-on-one-output-mapping).
 
 -   **`PL`** (profile likelihood) computes confidence intervals by scanning the likelihood along each parameter. It is more robust for parameters near bounds or in situations where the likelihood is not well approximated by a quadratic shape, but it is slower. See [How the Profile Likelihood Intervals Are Calculated](#how-the-profile-likelihood-intervals-are-calculated).
 
@@ -47,8 +47,9 @@ Common options:
 
 Additional options for the Hessian method:
 
-- `epsilon`: step size of the numerical derivatives
-- `r`, `d`: settings of the Richardson extrapolation in `numDeriv::hessian()`
+- `epsilon`: step size of the numerical derivatives for parameters very close to zero
+- `d`: step size of the numerical derivatives relative to the parameter value, 0.1 by default
+- `r`: number of refinements of the numerical derivatives in `numDeriv::hessian()`
 
 Additional options for profile likelihood (PL):
 
@@ -98,9 +99,11 @@ The `hessian` method takes the standard deviation of each estimate from the curv
 
 How the quantile is chosen depends on whether the spread of the residuals is estimated or measured:
 
--   **Estimated spread.** With `objectiveType = "lsq"`, and with `objectiveType = "mle"` and `residualWeightingMethod = "none"`, the residual variance is estimated from the fit with $n - p$ degrees of freedom, where $n$ is the number of observations and $p$ the number of fitted parameters. The quantile is that of the t distribution with $n - p$ degrees of freedom, which widens the interval when there are few observations per parameter. Both objective types give the same interval for the same fit.
+-   **Estimated spread.** With `objectiveType = "lsq"`, and with `objectiveType = "mle"` and `residualWeightingMethod = "none"`, the residual variance is estimated from the fit with $n - p$ degrees of freedom, where $n$ is the number of observations with a weight above zero and $p$ the number of fitted parameters. The quantile is that of the t distribution with $n - p$ degrees of freedom, which widens the interval when there are few observations per parameter. Both objective types give the same interval for the same fit.
 
--   **Measured spread.** With `objectiveType = "mle"` and `residualWeightingMethod = "error"`, the error values of the observations are taken as their true standard deviations. Nothing is estimated, so the quantile is that of the normal distribution. The interval is only as good as the error values.
+-   **Measured spread.** With `objectiveType = "mle"` and `residualWeightingMethod = "error"`, the error values of the observations are taken as their true standard deviations. Nothing is estimated, so the quantile is that of the normal distribution. The interval is only as good as the error values. If the data are means of $n$ subjects and the error values are the SD between these subjects, the interval is about $\sqrt{n}$ times too wide, because the SD of a mean is $\mathrm{SD}/\sqrt{n}$. Use `objectiveType = "lsq"` for such data, where a factor common to all error values does not matter, or `bootstrap` with the number of subjects.
+
+The interval does not account for a `robustMethod`, whose weights are themselves calculated from the residuals.
 
 An interval edge that would lie outside a parameter bound is set to the bound. An estimate of exactly zero has no coefficient of variation, which is then reported as `NA`.
 
@@ -124,23 +127,24 @@ The F boundary accounts for the residual spread being estimated from the same da
 
 ## Several Data Sets on One Output Mapping
 
-An output mapping can hold several data sets, and all their points enter one fit. The `hessian` method counts every point as an independent observation, which makes the intervals too narrow when the data sets are not independent. The package cannot see this in the data, so declare it on the output mapping:
+An output mapping can hold several data sets, and all their points enter one fit. The `hessian` method assumes that each point deviates from the simulated curve on its own. When points share a deviation, within one data set or across data sets, the intervals come out too narrow. The package cannot see this in the data, so declare the structure on the output mapping:
+
 
 ```{r}
 outputMapping$dataSetStructure <- "replicates"
 ```
 
--   **`"independent"`**: the data sets differ only by measurement error. More data sets then narrow the intervals.
+-   **`"independent"`**: every point deviates from the simulated curve by its own random error, unrelated to the other points - within the same `DataSet`, or between data sets of a `PIOutputMapping`. More data sets then narrow the intervals. This holds when nothing groups the points, for example in a rat study with terminal sampling: three rats per time point, each killed at its one sampling time. No rat gives more than one value, so no points share a deviation.
 
--   **`"replicates"`**: repeated measurements of one curve at the same time points. Use it when the replicates lie on the same side of the simulated curve, because they then share that deviation. The interval is that of a fit to the weighted mean per time point.
+-   **`"replicates"`**: repeated measurements of one curve at the same time points. Use it for technical replicates, several measurements of the same sample at each time point, for example one plasma sample per time point assayed three times. These measurements share the deviation of that sample from the simulated curve. The interval is that of a fit to the weighted mean per time point.
 
--   **`"subjects"`**: data sets from different subjects. The interval comes from the spread between the subjects and describes the average subject. It needs more subjects than fitted parameters and is wide when there are only a few more. Give the data sets of one subject the same name on all output mappings.
+-   **`"groups"`**: each data set is one group, usually one subject or one study, and its points share a deviation from the simulated curve. The interval comes from the spread between the groups and describes the average subject or study. It needs more groups than fitted parameters and is wide when there are only a few more. This matters most for studies, because a few studies say little about the spread between them. Unlike `"replicates"`, the data sets may have different time points. Give the data sets of one group the same name on all output mappings, for example the plasma and the urine data of one subject.
 
-Without a declaration, a mapping with several data sets is treated as `"independent"`, and `hessian` and `PL` give a warning. Only `hessian` uses `"replicates"` and `"subjects"`. `PL` ignores them with a warning, and `bootstrap` draws whole data sets in any case.
+Without a declaration, a mapping with several data sets is treated as `"independent"`, and `hessian` and `PL` give a warning. Only `hessian` uses `"replicates"` and `"groups"`. `PL` ignores them with a warning. `bootstrap` does not use the declaration: it draws data sets with individual values as whole data sets, but never draws aggregated data sets whole and only redraws their means at each time point (see [Bootstrap Resampling](#bootstrap-resampling)). For aggregated data sets from different studies, the bootstrap therefore does not capture the spread between studies.
 
-`"replicates"` and `"subjects"` give the same interval under `objectiveType = "lsq"` and `"mle"`, because they take the spread from the data sets and not from the error model.
+`"replicates"` and `"groups"` give the same interval under `objectiveType = "lsq"` and `"mle"`, because they take the spread from the data sets and not from the error model.
 
-`"replicates"` and `"subjects"` need at least two data sets without LLOQ values or data weights of 0, and they cannot be combined in one task. `"replicates"` also needs each time point exactly once in every data set. With `blqMethod = "m3"`, neither is available when another output mapping of the task has BLQ observations, and the confidence interval estimation reports an error.
+`"replicates"` and `"groups"` need at least two data sets without LLOQ values or data weights of 0, and they cannot be combined in one task. `"replicates"` also needs each time point exactly once in every data set. With `blqMethod = "m3"`, neither is available when another output mapping of the task has BLQ observations, and the confidence interval estimation reports an error.
 
 ## Bootstrap Resampling
 
@@ -163,7 +167,7 @@ outputMapping$setSubjectCount(12)
 outputMapping$setSubjectCount(c("StudyA" = 8, "StudyB" = 20))
 ```
 
-Only points with a positive mean and an SD above 0, or a GSD above 1, are redrawn. An aggregated data set with at least one such point needs a subject count, otherwise the bootstrap stops with an error before the first replicate.
+Only points with a positive mean and an SD above 0, or a GSD above 1, are redrawn. A point at or below the LLOQ keeps its reported value, so each replicate handles it as the fit does. A replicate can draw all means of an output mapping at or below the LLOQ. With `blqRemove = "always"` or `blqMethod = "m3"`, which need a quantified observation, these means are drawn again, and a warning reports how many replicates were affected. The intervals can then be biased, because the lowest draws are left out. An aggregated data set with at least one such point needs a subject count, otherwise the bootstrap stops with an error before the first replicate.
 
 ### Limits for Aggregated Data
 

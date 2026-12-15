@@ -6,8 +6,8 @@
 #' the same cost on numeric vectors with `.mappingCostTerms()`. Both use
 #' `.costKernel()`. Without LLOQ data, the tests compare both with the
 #' calculation of version 2.2.0.9009 by `identical()` (see
-#' `tests/testthat/helper-frozen-objective-function.R`); with LLOQ data, whose
-#' handling changed since, with recorded costs.
+#' `tests/testthat/helper-frozen-objective-function.R`). With LLOQ data, whose
+#' handling changed since, they compare both with recorded costs.
 #'
 #' @param df A dataframe containing the combined data for simulation and
 #'   observation. Supports dataframes created from a `DataCombined` object via
@@ -133,7 +133,8 @@
     simulatedY = simulatedData[["yValues"]],
     observedX = observedData[["xValues"]],
     observedY = observedData[["yValues"]],
-    userWeights = observedData$weights,
+    userWeights = observedData[["weights"]] %||%
+      rep(NA_real_, nrow(observedData)),
     yErrorValues = observedData[["yErrorValues"]],
     yErrorType = observedData[["yErrorType"]],
     residualWeightingMethod = residualWeightingMethod,
@@ -186,11 +187,16 @@
 #' @param lloqHalf,lloqHalfLinear Midpoint of the BLQ interval of the
 #'   observations on the scale of `observedY` and on the linear scale, `NA`
 #'   for none.
+#' @param drawCounts How often a bootstrap replicate drew each observation.
+#'   `userWeights` already holds its square root as a factor, which counts a
+#'   squared residual that often. The likelihood counts every other term by it,
+#'   because there a data weight divides the standard deviation.
 #'
 #' @return A list of cost terms for `.combineCostTerms()`. `scored` flags the
 #'   observations that kept a residual. For the censored observations,
-#'   `censoredLloq`, `censoredSimulated` and `censoredSigmaShape` hold the
-#'   LLOQ, the simulated value and the standard deviation. Without error
+#'   `censoredLloq`, `censoredSimulated`, `censoredSigmaShape` and
+#'   `censoredDrawCounts` hold the LLOQ, the simulated value, the standard
+#'   deviation and the draw count. Without error
 #'   weighting the standard deviation is given up to the residual scale that
 #'   `.combineCostTerms()` concentrates, like that of a residual. When the
 #'   model cost is `NA`, a warning and the terms of
@@ -217,7 +223,8 @@
   lloqLinear,
   censored,
   lloqHalf,
-  lloqHalfLinear
+  lloqHalfLinear,
+  drawCounts = rep(1, length(observedX))
 ) {
   # Interpolating simulated Y values based on observed X values if applicable
   if (length(unique(simulatedX)) > 1) {
@@ -234,10 +241,12 @@
 
   # Censored observations leave the residuals
   scored <- !(censored & blqMethod == "m3")
+  censoredDrawCounts <- drawCounts[!scored]
+  drawCounts <- drawCounts[scored]
   censoredLloq <- lloq[!scored]
   censoredLloqLinear <- lloqLinear[!scored]
   censoredSimulated <- simulatedYApprox[!scored]
-  censoredUserWeights <- userWeights[!scored]
+  censoredUserWeights <- userWeights[!scored] / sqrt(censoredDrawCounts)
   simulatedYApprox <- simulatedYApprox[scored]
   observedX <- observedX[scored]
   observedY <- observedY[scored]
@@ -251,7 +260,7 @@
   lloqHalfLinear <- lloqHalfLinear[scored]
   censored <- censored[scored]
 
-  # Substitute on both scales; the linear values give the error weights
+  # Substitute on both scales. The linear values give the error weights
   observedYLinear <- .applyBlqSubstitution(
     observedYLinear,
     lloqLinear,
@@ -331,12 +340,15 @@
   list(
     modelCost = weightedSSR,
     nObservations = length(rawResiduals),
-    nPositiveWeights = sum(hasWeight),
-    sumLogSigma = -sum(log(appliedWeights[hasWeight])),
+    nPositiveWeights = sum(drawCounts[hasWeight]),
+    sumLogSigma = -sum(
+      (drawCounts * log(appliedWeights / sqrt(drawCounts)))[hasWeight]
+    ),
     scored = scored,
     censoredLloq = censoredLloq,
     censoredSimulated = censoredSimulated,
     censoredSigmaShape = censoredSigmaShape,
+    censoredDrawCounts = censoredDrawCounts,
     rawSSR = sum(rawResiduals^2),
     weightedSSR = weightedSSR,
     x = observedX,
@@ -446,7 +458,9 @@
     lloqLinear = observed$lloq[keepObserved],
     censored = observed$censored[keepObserved],
     lloqHalf = lloqHalf[keepObserved],
-    lloqHalfLinear = observed$lloqHalf[keepObserved]
+    lloqHalfLinear = observed$lloqHalf[keepObserved],
+    drawCounts = (observed$drawCounts %||%
+      rep(1, length(keepObserved)))[keepObserved]
   )
   # The error cost terms have one row of `NA` values and no data set
   if (is.finite(costTerms$modelCost)) {
@@ -560,7 +574,8 @@
       M3Contribution <- .calculateCensoredContribution(
         lloq = censoredOf("censoredLloq"),
         simulated = censoredOf("censoredSimulated"),
-        sigma = sigma
+        sigma = sigma,
+        drawCounts = censoredOf("censoredDrawCounts")
       )
     }
     negLogLikelihood <- .negLogLikelihood(
@@ -1066,8 +1081,15 @@ plot.modelCost <- function(x, legpos = "topright", ...) {
 #' @return A numeric scalar, 0 without censored observations.
 #' @keywords internal
 #' @noRd
-.calculateCensoredContribution <- function(lloq, simulated, sigma) {
-  sum(-2 * stats::pnorm((lloq - simulated) / sigma, log.p = TRUE))
+.calculateCensoredContribution <- function(
+  lloq,
+  simulated,
+  sigma,
+  drawCounts = 1
+) {
+  sum(
+    -2 * drawCounts * stats::pnorm((lloq - simulated) / sigma, log.p = TRUE)
+  )
 }
 
 #' Calculate Huber Weights for Residuals

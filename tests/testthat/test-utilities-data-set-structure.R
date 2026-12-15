@@ -30,13 +30,13 @@ test_that("valid and undeclared data set structures pass the validation", {
   )
   expect_silent(.validateDataSetStructures(mappings, nPar = 1))
   expect_silent(.validateDataSetStructures(
-    list(structuredMapping("subjects")),
+    list(structuredMapping("groups")),
     nPar = 1
   ))
 })
 
-test_that("subjects may have different time points", {
-  mapping <- structuredMapping("subjects", times = list(c(1, 2, 4), c(1, 3)))
+test_that("groups may have different time points", {
+  mapping <- structuredMapping("groups", times = list(c(1, 2, 4), c(1, 3)))
   expect_silent(.validateDataSetStructures(list(mapping), nPar = 1))
 })
 
@@ -52,7 +52,7 @@ test_that("replicates must share their time points", {
 })
 
 test_that("a declared structure needs at least two data sets", {
-  for (structure in c("replicates", "subjects")) {
+  for (structure in c("replicates", "groups")) {
     mapping <- structuredMapping(structure, times = list(c(1, 2, 4)))
     expect_snapshot(
       .validateDataSetStructures(list(mapping), nPar = 1),
@@ -62,7 +62,7 @@ test_that("a declared structure needs at least two data sets", {
 })
 
 test_that("a declared structure stops on LLOQ values", {
-  for (structure in c("replicates", "subjects")) {
+  for (structure in c("replicates", "groups")) {
     mapping <- structuredMapping(structure, lloq = 0.5)
     expect_snapshot(
       .validateDataSetStructures(list(mapping), nPar = 1),
@@ -71,10 +71,10 @@ test_that("a declared structure stops on LLOQ values", {
   }
 })
 
-test_that("replicates and subjects cannot be combined in one task", {
+test_that("replicates and groups cannot be combined in one task", {
   mappings <- list(
     structuredMapping("replicates"),
-    structuredMapping("subjects")
+    structuredMapping("groups")
   )
   expect_snapshot(
     .validateDataSetStructures(mappings, nPar = 1),
@@ -83,7 +83,7 @@ test_that("replicates and subjects cannot be combined in one task", {
 })
 
 test_that("a declared structure stops on data weights of 0", {
-  for (structure in c("replicates", "subjects")) {
+  for (structure in c("replicates", "groups")) {
     mapping <- structuredMapping(structure)
     mapping$setDataWeights(c(rat2 = 0))
     expect_snapshot(
@@ -93,8 +93,8 @@ test_that("a declared structure stops on data weights of 0", {
   }
 })
 
-test_that("a task of subjects needs more subjects than fitted parameters", {
-  mappings <- list(structuredMapping("subjects"), structuredMapping("subjects"))
+test_that("a task of groups needs more groups than fitted parameters", {
+  mappings <- list(structuredMapping("groups"), structuredMapping("groups"))
   expect_silent(.validateDataSetStructures(mappings, nPar = 1))
   expect_snapshot(
     .validateDataSetStructures(mappings, nPar = 2),
@@ -120,8 +120,8 @@ test_that("a declared structure or a single data set does not warn for hessian",
   expect_silent(.warnDataSetStructures(mappings, "hessian"))
 })
 
-test_that("PL warns that it ignores replicates and subjects", {
-  for (structure in c("replicates", "subjects")) {
+test_that("PL warns that it ignores replicates and groups", {
+  for (structure in c("replicates", "groups")) {
     mappings <- list(structuredMapping(structure))
     expect_snapshot(.warnDataSetStructures(mappings, "PL"))
   }
@@ -185,7 +185,7 @@ test_that("the cluster-robust covariance counts other observations as clusters",
   details <- mixedResidualDetails()
   design <- cbind(1, details$x)
   scores <- design * details$weightedResiduals
-  # Two subjects and four single observations are six clusters
+  # Two groups and four single observations are six clusters
   clusterScores <- rbind(
     colSums(scores[1:3, ]),
     colSums(scores[4:6, ]),
@@ -196,7 +196,7 @@ test_that("the cluster-robust covariance counts other observations as clusters",
     hessian = 2 * crossprod(design),
     jacobian = design,
     residualDetails = details,
-    structures = c("subjects", NA)
+    structures = c("groups", NA)
   )
   expect_equal(
     clustered$covMat,
@@ -205,20 +205,20 @@ test_that("the cluster-robust covariance counts other observations as clusters",
   expect_equal(clustered$dof, 1)
 })
 
-test_that("data sets with the same name on two mappings are one subject", {
+test_that("data sets with the same name on two mappings are one group", {
   details <- mixedResidualDetails(c("rat1", "rat1", "rat2", "rat2"))
   clustered <- .clusterRobustCovariance(
     hessian = matrix(2 * nrow(details)),
     jacobian = matrix(1, nrow(details)),
     residualDetails = details,
-    structures = c("subjects", "subjects")
+    structures = c("groups", "groups")
   )
   # The residuals sum to 1 for rat1 and to 0 for rat2: (1 / 10)^2 * 1 * 2 / 1
   expect_equal(clustered$covMat, matrix(0.02))
   expect_equal(clustered$dof, 1)
 })
 
-test_that("the cluster-robust covariance stops with too few subjects", {
+test_that("the cluster-robust covariance stops with too few groups", {
   details <- mixedResidualDetails(c("rat1", "rat1", "rat2", "rat2"))
   design <- cbind(1, details$x)
   expect_snapshot(
@@ -226,13 +226,13 @@ test_that("the cluster-robust covariance stops with too few subjects", {
       hessian = 2 * crossprod(design),
       jacobian = design,
       residualDetails = details,
-      structures = c("subjects", "subjects")
+      structures = c("groups", "groups")
     ),
     error = TRUE
   )
 })
 
-test_that("the cluster-robust covariance stops when one subject has residuals", {
+test_that("the cluster-robust covariance stops when one group has residuals", {
   # rat2 lost all of its observations before the residuals were built
   details <- mixedResidualDetails()[-(4:6), ]
   expect_snapshot(
@@ -240,7 +240,7 @@ test_that("the cluster-robust covariance stops when one subject has residuals", 
       hessian = matrix(2 * nrow(details)),
       jacobian = matrix(1, nrow(details)),
       residualDetails = details,
-      structures = c("subjects", NA)
+      structures = c("groups", NA)
     ),
     error = TRUE
   )
@@ -253,7 +253,7 @@ test_that("the cluster-robust covariance stops when the estimate is no minimum",
       hessian = matrix(-10),
       jacobian = matrix(1, nrow(details)),
       residualDetails = details,
-      structures = c("subjects", NA)
+      structures = c("groups", NA)
     ),
     error = TRUE
   )
@@ -266,7 +266,7 @@ test_that("the cluster-robust covariance stops with a flat direction", {
       hessian = diag(c(2, 0)),
       jacobian = cbind(1, details$x),
       residualDetails = details,
-      structures = c("subjects", NA)
+      structures = c("groups", NA)
     ),
     error = TRUE
   )
