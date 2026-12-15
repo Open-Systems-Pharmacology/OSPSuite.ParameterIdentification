@@ -260,6 +260,11 @@ blqMapping <- function(yValues = c(5, 0.1, 4, 0.1)) {
   mapping
 }
 
+test_that("the prepared data flag the observations at or below the LLOQ", {
+  observed <- .prepareObservedData(blqMapping(c(5, 0.1, 1, 4)))
+  expect_identical(observed$censored, c(FALSE, TRUE, TRUE, FALSE))
+})
+
 test_that("blqRemove = always keeps every per-observation vector at the quantified rows", {
   mapping <- blqMapping()
   all <- .prepareObservedData(mapping)
