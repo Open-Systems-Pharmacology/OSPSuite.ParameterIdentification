@@ -31,7 +31,7 @@ The examples use `piTask`, a `ParameterIdentification` object, and `outputMappin
 
 -   **`hessian`** is the default method. It estimates confidence intervals from the curvature of the objective function at the optimum. This approach is fast and works well when the problem is well-behaved and the objective function is approximately quadratic. When an output mapping holds several data sets, it needs to know which of their points share a deviation from the simulated curve, see [Several Data Sets on One Output Mapping](#several-data-sets-on-one-output-mapping).
 
--   **`PL`** (profile likelihood) computes confidence intervals by scanning the likelihood along each parameter. It is more robust for parameters near bounds or in situations where the likelihood is not well approximated by a quadratic shape, but it is slower. See [How the Profile Likelihood Intervals Are Calculated](#how-the-profile-likelihood-intervals-are-calculated).
+-   **`PL`** (profile likelihood) computes confidence intervals by scanning the likelihood along each parameter. It is more robust when the likelihood is not well approximated by a quadratic shape, but it is slower and does not apply the parameter bounds. See [How the Profile Likelihood Intervals Are Calculated](#how-the-profile-likelihood-intervals-are-calculated).
 
 -   **`bootstrap`** generates confidence intervals by repeatedly refitting the model to new versions of the observed data. It makes no assumption about the shape of the likelihood, but it assumes that the individual data sets are exchangeable and, for aggregated data, that the means follow a lognormal distribution with the spread given by the reported SD and the number of subjects. It is computationally more intensive than the other methods. The section [Bootstrap Resampling](#bootstrap-resampling) describes how the data are resampled.
 
@@ -53,7 +53,7 @@ Additional options for the Hessian method:
 
 Additional options for profile likelihood (PL):
 
-- `epsilon`: step size of the profile
+- `epsilon`: step size of the profile, 1 % of the estimate by default
 - `maxIter`: maximum number of iterations
 
 Additional options for bootstrap:
@@ -111,7 +111,7 @@ With `blqMethod = "m3"` and `residualWeightingMethod = "none"`, the interval is 
 
 ## How the Profile Likelihood Intervals Are Calculated
 
-The `PL` method moves one parameter away from its estimate in steps of `epsilon`, refits the other parameters at each step and records the cost. The interval ends at the last step before the cost passes a boundary, so each bound is found to within one `epsilon` and the interval can be asymmetric. When the first step already passes the boundary, the bound is set to the estimate with a warning, and a smaller `epsilon` in `ciOptions` is needed. It assumes independent, normally distributed errors.
+The `PL` method moves one parameter away from its estimate in steps of `epsilon`, refits the other parameters at each step and records the cost. The interval ends at the last step before the cost passes a boundary, so each bound is found to within one `epsilon` and the interval can be asymmetric. A bound that is not reached within `maxIter` steps is reported as infinite, with a warning. The other parameters are refitted within `maxIter + 1` steps of `epsilon` around their estimates. When the parameters differ by orders of magnitude, this range can be too narrow for the larger ones, and the interval of a small parameter then comes out too narrow. Compare it with the `hessian` interval in that case. When the first step already passes the boundary, the bound is set to the estimate with a warning, and a smaller `epsilon` in `ciOptions` is needed. It assumes independent, normally distributed errors.
 
 As for the `hessian` method, the boundary depends on whether the spread of the residuals is estimated or measured:
 
@@ -119,11 +119,11 @@ As for the `hessian` method, the boundary depends on whether the spread of the r
 
     $$\mathrm{SSR} = \mathrm{SSR}_{\min} \left(1 + \frac{F_{1,\,n-p}}{n-p}\right)$$
 
-    Here $\mathrm{SSR}_{\min}$ is the sum of squares of the fit, $n$ the number of observations, $p$ the number of fitted parameters and $F_{1,\,n-p}$ the quantile of the F distribution with 1 and $n - p$ degrees of freedom at the confidence level. The boundary is relative to the fit, so the interval does not change with the unit of the data, and both objective types give the same interval for the same fit.
+    Here $\mathrm{SSR}_{\min}$ is the sum of squares of the fit, $n$ the number of observations with a weight above zero, $p$ the number of fitted parameters and $F_{1,\,n-p}$ the quantile of the F distribution with 1 and $n - p$ degrees of freedom at the confidence level. The boundary is relative to the fit, so the interval does not change with the unit of the data, and both objective types give the same interval for the same fit.
 
--   **Measured spread.** With `objectiveType = "mle"` and `residualWeightingMethod = "error"`, the profile ends where twice the negative log-likelihood has risen by the quantile of the chi-square distribution with one degree of freedom, which is 3.84 at a confidence level of 95 %.
+-   **Measured spread.** With `objectiveType = "mle"` and `residualWeightingMethod = "error"`, the profile ends where twice the negative log-likelihood has risen by the quantile of the chi-square distribution with one degree of freedom, which is 3.84 at a confidence level of 95 %. As for the `hessian` method, the interval is about $\sqrt{n}$ times too wide when the error values of means are the SD between $n$ subjects.
 
-The F boundary accounts for the residual spread being estimated from the same data. The chi-square boundary that is often used instead is its limit for many observations and gives intervals that are too narrow when there are few observations per parameter. The F boundary is exact only for a model that is linear in its parameters, and it is approximate with `blqMethod = "m3"`, where $n$ counts the quantified observations only.
+The F boundary accounts for the residual spread being estimated from the same data. The chi-square boundary that is often used instead is its limit for many observations and gives intervals that are too narrow when there are few observations per parameter. Both boundaries are exact only for a model that is linear in its parameters, and the F boundary is approximate with `blqMethod = "m3"`, where $n$ counts the quantified observations only.
 
 ## Several Data Sets on One Output Mapping
 
