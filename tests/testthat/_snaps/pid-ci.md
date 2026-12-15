@@ -8,8 +8,8 @@
 ---
 
     structure(list(group = "1", name = "Lipophilicity", path = "Vergin 1995 IV|Aciclovir|Lipophilicity", 
-        unit = "Log Units", estimate = 1.31885961110325, sd = 0.206821692216866, 
-        cv = 0.156818580594682, lowerCI = 0.913496543136562, upperCI = 1.72422267906993, 
+        unit = "Log Units", estimate = 1.31890001595242, sd = 0.206788810810669, 
+        cv = 0.156788845484501, lowerCI = 0.858145832429127, upperCI = 1.77965419947571, 
         ciType = NA_character_, initialValue = -0.097), class = "data.frame", row.names = c(NA, 
     -1L))
 

@@ -105,6 +105,15 @@ test_that("evaluate() with an LLOQ gives the recorded cost of each blqMethod", {
   }
 })
 
+test_that("run() under mle with m3 estimates Hessian intervals", {
+  task <- lloqTask("m3")
+  suppressMessages(result <- task$run()$toList())
+  expect_null(result$ciError)
+  expect_true(is.finite(result$sd) && result$sd > 0)
+  expect_true(result$lowerCI < result$finalParameters)
+  expect_true(result$upperCI > result$finalParameters)
+})
+
 test_that("the m3 likelihood is that of the quantified observations plus the censored term", {
   task <- lloqTask("m3")
   cost <- taskObjective(task)$evaluate(currStartValues(task))

@@ -28,7 +28,7 @@ squared residuals (\code{lsq}) or the negative log-likelihood (\code{mle}). See
 \code{lsq}. \code{mle} cannot be combined with a \code{robustMethod} other than
 \code{none}, nor with \code{scaleVar = TRUE} together with
 \code{residualWeightingMethod = "error"}, and its confidence intervals need
-\code{ciMethod = "bootstrap"}. \code{lsq} cannot be combined with
+\code{ciMethod = "hessian"} or \code{"bootstrap"}. \code{lsq} cannot be combined with
 \code{blqMethod = "m3"}.}
 
     \item{\code{blqRemove}}{Mode selecting which BLQ observations enter the

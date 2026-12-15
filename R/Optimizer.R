@@ -120,12 +120,18 @@ Optimizer <- R6::R6Class(
     },
 
     # Estimate confidence intervals using Hessian matrix approximation
-    .estimateHessianCI = function(par, fn, controlCI, dataSetStructure = NULL) {
+    .estimateHessianCI = function(
+      par,
+      fn,
+      lower,
+      upper,
+      controlCI,
+      dataSetStructure = NULL
+    ) {
       result <- private$.initializeCIResult()
 
       epsilon <- controlCI$epsilon %||% pmax(1e-8, pmin(1e-4, 0.1 * abs(par)))
       upperLevel <- 1 - (1 - controlCI$confLevel) / 2
-      zScore <- qnorm(upperLevel)
 
       methodArgs <- purrr::compact(
         list(
@@ -135,11 +141,9 @@ Optimizer <- R6::R6Class(
         )
       )
 
-      # Currently assumes SSR objective; extend with MLE logic as needed
-      # For SSR-based objective: Cov(θ) = σ² * (H / 2)^(-1), with σ² = SSR / (n - p)
-      # For MLE-based cost, use Cov(θ) = (H / 2)^(-1) without scaling
       cost <- fn(p = par, costOnly = FALSE)
       costVariables <- if (is.list(cost)) cost$costVariables else NULL
+      isMle <- is.list(cost) && identical(cost$objectiveType, "mle")
       missingFields <- setdiff(
         c("weightedSSR", "nObservations"),
         names(costVariables)
@@ -147,14 +151,45 @@ Optimizer <- R6::R6Class(
       if (length(missingFields) > 0) {
         stop(messages$errorHessianCostVariables(missingFields))
       }
-      nObs <- costVariables[["nObservations"]]
+      nObs <- .nWeightedObservations(cost)
       dof <- max(1, nObs - length(par)) # ensure DoF ≥ 1
-      sigma2 <- costVariables[["weightedSSR"]] / dof # for MLE use: sigma2 = 1
+      sigma2 <- costVariables[["weightedSSR"]] / dof
+      quantile <- stats::qt(upperLevel, dof)
+
+      structure <- intersect(c("replicates", "groups"), dataSetStructure)
+      m3Contribution <- costVariables[["M3Contribution"]]
+      isCensored <- isTRUE(is.finite(m3Contribution) && m3Contribution != 0)
+      # The censored observations have no residuals, so the variance of a
+      # declared structure would miss them
+      if (length(structure) > 0 && isCensored) {
+        result$error <- messages$ciEstimationError(
+          "Covariance matrix calculation",
+          messages$errorDataSetStructureCensored(structure)
+        )
+        return(result)
+      }
+
+      # Under maximum likelihood the sum of squares is differentiated instead
+      # of the likelihood wherever both give the same covariance: for a
+      # declared structure, whose variance is empirical, and for an estimated
+      # residual spread without censored observations, where the likelihood
+      # is n / 2 * log(SSR / n). The logarithm is far from quadratic over the
+      # step of the numerical Hessian, the sum of squares is not.
+      isSpreadMeasured <- identical(cost$errorModel, "dataError")
+      useSumOfSquares <- !isMle ||
+        length(structure) > 0 ||
+        (!isSpreadMeasured && !isCensored)
+      hessianFn <- fn
+      if (isMle && useSumOfSquares) {
+        hessianFn <- function(p) {
+          fn(p, costOnly = FALSE)$costVariables$weightedSSR
+        }
+      }
 
       # Compute the Hessian matrix numerically
       hess <- tryCatch(
         {
-          numDeriv::hessian(fn, x = par, method.args = methodArgs)
+          numDeriv::hessian(hessianFn, x = par, method.args = methodArgs)
         },
         error = function(e) {
           result$error <<- messages$ciEstimationError(
@@ -170,11 +205,6 @@ Optimizer <- R6::R6Class(
         covMat <- tryCatch(
           {
             if ("groups" %in% dataSetStructure) {
-              # The censored contribution is part of the Hessian but has no
-              # residuals, so it would be missing in the scores
-              if (isTRUE(costVariables[["M3Contribution"]] != 0)) {
-                stop(messages$errorGroupsCensored())
-              }
               jacobian <- numDeriv::jacobian(
                 function(p) {
                   fn(p, costOnly = FALSE)$residualDetails$weightedResiduals
@@ -188,7 +218,7 @@ Optimizer <- R6::R6Class(
                 cost$residualDetails,
                 dataSetStructure
               )
-              zScore <- stats::qt(upperLevel, clustered$dof)
+              quantile <- stats::qt(upperLevel, clustered$dof)
               clustered$covMat
             } else {
               if ("replicates" %in% dataSetStructure) {
@@ -198,9 +228,22 @@ Optimizer <- R6::R6Class(
                   length(par)
                 )
                 sigma2 <- variance$sigma2
-                zScore <- stats::qt(upperLevel, variance$dof)
+                quantile <- stats::qt(upperLevel, variance$dof)
               }
-              sigma2 * solve(hess / 2)
+              if (useSumOfSquares) {
+                # Cov(θ) = σ² * (H / 2)^(-1), with σ² = SSR / (n - p)
+                sigma2 * solve(hess / 2)
+              } else if (isSpreadMeasured) {
+                # The standard deviations are measured, so the inverse
+                # Hessian of the likelihood is the covariance
+                quantile <- stats::qnorm(upperLevel)
+                solve(hess)
+              } else {
+                # Censored observations under an estimated spread. The
+                # likelihood holds the concentrated σ² = SSR / n, so its
+                # inverse Hessian is scaled to n - p degrees of freedom.
+                nObs / dof * solve(hess)
+              }
             }
           },
           error = function(e) {
@@ -233,9 +276,11 @@ Optimizer <- R6::R6Class(
             result$details$eigen <- eigenValues
 
             result$sd <- sqrt(diag(covMat))
-            result$cv <- result$sd / abs(par)
-            result$lowerCI <- par - zScore * result$sd
-            result$upperCI <- par + zScore * result$sd
+            result$cv <- ifelse(par == 0, NA_real_, result$sd / abs(par))
+            # An edge stops at a parameter bound, but never passes the
+            # estimate when a bound was moved after the fit
+            result$lowerCI <- pmax(pmin(lower, par), par - quantile * result$sd)
+            result$upperCI <- pmin(pmax(upper, par), par + quantile * result$sd)
 
             # Compute correlation matrix
             corMat <- tryCatch(
@@ -692,7 +737,8 @@ Optimizer <- R6::R6Class(
     #' @param fn Objective function used for parameter estimation. The
     #'   Hessian method needs a value with `costVariables$weightedSSR` and
     #'   `costVariables$nObservations`, as the objective function of
-    #'   `ParameterIdentification` returns, and stops otherwise.
+    #'   `ParameterIdentification` returns, and stops otherwise. Its formula
+    #'   follows the `objectiveType` and `errorModel` tags of that value.
     #' @param lower Numeric vector of lower parameter bounds.
     #' @param upper Numeric vector of upper parameter bounds.
     #' @param optimizer Optional instance of Optimizer used during profile

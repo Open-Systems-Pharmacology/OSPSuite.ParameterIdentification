@@ -902,16 +902,112 @@ fnReplicates <- function(predict, weights = rep(1, nrow(replicateValues))) {
   }
 }
 
-hessianCI <- function(par, fn, dataSetStructure = NULL) {
-  optimizer <- Optimizer$new(PIConfiguration$new())
+hessianCI <- function(
+  par,
+  fn,
+  dataSetStructure = NULL,
+  lower = par - 10,
+  upper = par + 10,
+  ciOptions = NULL
+) {
+  configuration <- PIConfiguration$new()
+  configuration$ciOptions <- ciOptions
+  optimizer <- Optimizer$new(configuration)
   suppressMessages(optimizer$estimateCI(
     par = par,
     fn = fn,
-    lower = par - 10,
-    upper = par + 10,
+    lower = lower,
+    upper = upper,
     dataSetStructure = dataSetStructure
   ))
 }
+
+pooledLineFit <- lm(
+  as.vector(t(replicateValues)) ~ rep(replicateTimes, times = 4)
+)
+fnLine <- fnReplicates(function(p) p[1] + p[2] * replicateTimes)
+
+test_that("Hessian CI under least squares equals the t interval of a linear fit", {
+  ciResult <- hessianCI(par = unname(coef(pooledLineFit)), fn = fnLine)
+  expect_null(ciResult$error)
+  expect_equal(
+    cbind(ciResult$lowerCI, ciResult$upperCI),
+    unname(confint(pooledLineFit)),
+    tolerance = 1e-6
+  )
+})
+
+test_that("Hessian CI does not count observations with a weight of zero", {
+  fn <- fnReplicates(
+    function(p) p[1] + p[2] * replicateTimes,
+    weights = c(1, 1, 1, 0)
+  )
+  lineFit <- lm(
+    as.vector(t(replicateValues[1:3, ])) ~ rep(replicateTimes, times = 3)
+  )
+  ciResult <- hessianCI(par = unname(coef(lineFit)), fn = fn)
+  expect_null(ciResult$error)
+  expect_equal(
+    cbind(ciResult$lowerCI, ciResult$upperCI),
+    unname(confint(lineFit)),
+    tolerance = 1e-6
+  )
+})
+
+test_that("Hessian CI keeps one degree of freedom with as many parameters as observations", {
+  # Two observations and two parameters, with residuals that leave no
+  # degree of freedom
+  fnTwoPoints <- function(p) {
+    residuals <- c(p[1] + p[2] - 2.6, p[1] + 2 * p[2] - 2.9) + c(0.1, -0.1)
+    list(
+      modelCost = sum(residuals^2),
+      costVariables = data.frame(
+        nObservations = 2,
+        weightedSSR = sum(residuals^2)
+      )
+    )
+  }
+  ciResult <- hessianCI(par = c(2.3, 0.3), fn = fnTwoPoints)
+  expect_null(ciResult$error)
+  expect_true(all(is.finite(c(ciResult$lowerCI, ciResult$upperCI))))
+})
+
+test_that("Hessian CI stays inside the parameter bounds", {
+  par <- unname(coef(pooledLineFit))
+  ciResult <- hessianCI(par, fnLine, lower = par - 1e-3, upper = par + 1e-3)
+  expect_equal(ciResult$lowerCI, par - 1e-3)
+  expect_equal(ciResult$upperCI, par + 1e-3)
+})
+
+test_that("Hessian CI contains an estimate outside the parameter bounds", {
+  par <- unname(coef(pooledLineFit))
+  ciResult <- hessianCI(par, fnLine, lower = par - 10, upper = par - 1e-3)
+  expect_true(all(ciResult$lowerCI < par))
+  expect_equal(ciResult$upperCI, par)
+})
+
+test_that("Hessian CI reports no CV for an estimate of zero", {
+  centered <- replicateValues - mean(replicateValues)
+  fnCentered <- function(p) {
+    residuals <- as.vector(p[1] - centered)
+    list(
+      modelCost = sum(residuals^2),
+      costVariables = data.frame(
+        nObservations = length(residuals),
+        weightedSSR = sum(residuals^2)
+      )
+    )
+  }
+  # The default step of a parameter of zero is too small for a derivative
+  ciResult <- hessianCI(
+    par = 0,
+    fn = fnCentered,
+    ciOptions = list(epsilon = 1e-3)
+  )
+  expect_null(ciResult$error)
+  expect_true(is.na(ciResult$cv))
+  expect_true(all(is.finite(c(ciResult$lowerCI, ciResult$upperCI))))
+})
 
 test_that("Hessian CI for replicates equals the CI of a fit to the means", {
   meanFit <- lm(colMeans(replicateValues) ~ replicateTimes)
@@ -1016,6 +1112,217 @@ test_that("Hessian CI for groups reports censored observations", {
     par = mean(replicateValues),
     fn = fnCensored,
     dataSetStructure = "groups"
+  )
+  expect_snapshot(ciResult$error)
+  expect_null(ciResult$sd)
+})
+
+# Hessian CI under maximum likelihood
+
+# The cost of `fn` as a maximum-likelihood objective would return it, with the
+# likelihood of the error model as the minimized quantity
+asMle <- function(fn, errorModel) {
+  function(p) {
+    cost <- fn(p)
+    n <- cost$costVariables$nObservations
+    ssr <- cost$costVariables$weightedSSR
+    cost$modelCost <- switch(
+      errorModel,
+      constant = n / 2 * log(ssr / n),
+      dataError = ssr / 2
+    )
+    cost$objectiveType <- "mle"
+    cost$errorModel <- errorModel
+    cost
+  }
+}
+
+test_that("Hessian CI under mle with the constant model equals the least-squares interval", {
+  par <- unname(coef(pooledLineFit))
+  lsq <- hessianCI(par, fnLine)
+  mle <- hessianCI(par, asMle(fnLine, "constant"))
+  expect_null(mle$error)
+  expect_equal(mle$details$covMat, lsq$details$covMat, tolerance = 1e-5)
+  expect_equal(mle$lowerCI, lsq$lowerCI, tolerance = 1e-5)
+  expect_equal(mle$upperCI, lsq$upperCI, tolerance = 1e-5)
+})
+
+test_that("Hessian CI under mle does not change with the unit of the data", {
+  fnScaled <- function(scale) {
+    function(p) {
+      cost <- fnLine(p / scale)
+      cost$costVariables$weightedSSR <- cost$costVariables$weightedSSR *
+        scale^2
+      cost
+    }
+  }
+  par <- unname(coef(pooledLineFit))
+  relativeWidth <- function(scale) {
+    ciResult <- hessianCI(
+      par * scale,
+      asMle(fnScaled(scale), "constant"),
+      lower = par * scale - 10 * scale,
+      upper = par * scale + 10 * scale
+    )
+    (ciResult$upperCI - ciResult$lowerCI) / (par * scale)
+  }
+  expect_equal(relativeWidth(1000), relativeWidth(1), tolerance = 1e-5)
+})
+
+test_that("Hessian CI under mle with measured errors is the inverse Hessian with the normal quantile", {
+  design <- cbind(1, rep(replicateTimes, times = nrow(replicateValues)))
+  par <- unname(coef(pooledLineFit))
+  ciResult <- hessianCI(par, asMle(fnLine, "dataError"))
+  expect_null(ciResult$error)
+  expect_equal(
+    ciResult$details$covMat,
+    solve(crossprod(design)),
+    tolerance = 1e-6
+  )
+  expect_equal(
+    ciResult$upperCI - par,
+    qnorm(0.975) * sqrt(diag(solve(crossprod(design)))),
+    tolerance = 1e-6
+  )
+})
+
+test_that("Hessian CI with censored observations is that of the censored likelihood", {
+  x <- c(1, 2, 3, 4, 5, 6, 7, 8)
+  y <- c(8.2, 6.7, 6.1, 4.6, 4.1, 2.8, 1, 1)
+  lloq <- 1.5
+  isCensored <- y <= lloq
+  quantified <- x[!isCensored]
+  errorSd <- 0.3
+  cv <- 0.2
+  fnCensored <- function(method) {
+    function(p, ...) {
+      terms <- .costKernel(
+        simulatedX = x,
+        simulatedY = p[1] + p[2] * x,
+        observedX = x,
+        observedY = y,
+        userWeights = rep(NA_real_, 8),
+        yErrorValues = rep(errorSd, 8),
+        yErrorType = rep("ArithmeticStdDev", 8),
+        residualWeightingMethod = method,
+        robustMethod = "none",
+        scaleVar = FALSE,
+        index = 1L,
+        lloq = rep(lloq, 8),
+        blqMethod = "m3",
+        scaling = "lin",
+        cv = cv,
+        observedYLinear = y,
+        lloqLinear = rep(lloq, 8),
+        censored = isCensored,
+        lloqHalf = rep(lloq / 2, 8),
+        lloqHalfLinear = rep(lloq / 2, 8)
+      )
+      .finalizeObjective(.combineCostTerms(list(terms), method), "mle")
+    }
+  }
+  # The negative log-likelihood written out, with the standard deviation of
+  # the quantified observations estimated (`none`) or measured (`error`)
+  negLogLikelihood <- function(p, method) {
+    residuals <- y[!isCensored] - p[1] - p[2] * quantified
+    sigma <- if (method == "none") sqrt(mean(residuals^2)) else errorSd
+    sigmaCensored <- if (method == "none") sigma else cv * lloq
+    predicted <- p[1] + p[2] * x[isCensored]
+    -sum(dnorm(residuals, sd = sigma, log = TRUE)) -
+      sum(pnorm(lloq, predicted, sigmaCensored, log.p = TRUE))
+  }
+  n <- length(quantified)
+  for (method in c("none", "error")) {
+    par <- optim(
+      c(9, -1),
+      function(p) negLogLikelihood(p, method),
+      control = list(reltol = 1e-14)
+    )$par
+    covMat <- solve(optimHess(
+      par,
+      function(p) negLogLikelihood(p, method),
+      control = list(ndeps = rep(1e-4, 2))
+    ))
+    quantile <- qnorm(0.975)
+    if (method == "none") {
+      covMat <- covMat * n / (n - 2)
+      quantile <- qt(0.975, df = n - 2)
+    }
+    ciResult <- hessianCI(
+      par,
+      fnCensored(method),
+      ciOptions = utils::modifyList(CIOptions_hessian, list(d = 0.001))
+    )
+    expect_null(ciResult$error)
+    expect_equal(ciResult$details$covMat, covMat, tolerance = 1e-3)
+    expect_equal(
+      ciResult$upperCI - par,
+      quantile * sqrt(diag(covMat)),
+      tolerance = 1e-3
+    )
+  }
+})
+
+test_that("Hessian CI reports an infinite cost at the estimate", {
+  fnFailed <- function(p) {
+    cost <- asMle(fnLine, "constant")(p)
+    cost$modelCost <- Inf
+    cost$costVariables$weightedSSR <- Inf
+    cost
+  }
+  ciResult <- hessianCI(unname(coef(pooledLineFit)), fnFailed)
+  expect_snapshot(ciResult$error)
+  expect_null(ciResult$sd)
+})
+
+test_that("Hessian CI for replicates and groups under mle equals the least-squares one", {
+  par <- unname(coef(pooledLineFit))
+  for (structure in c("replicates", "groups")) {
+    lsq <- hessianCI(par, fnLine, dataSetStructure = structure)
+    for (errorModel in c("constant", "dataError")) {
+      mle <- hessianCI(
+        par,
+        asMle(fnLine, errorModel),
+        dataSetStructure = structure
+      )
+      expect_null(mle$error)
+      expect_equal(mle$details$covMat, lsq$details$covMat, tolerance = 1e-6)
+      expect_equal(mle$lowerCI, lsq$lowerCI, tolerance = 1e-6)
+      expect_equal(mle$upperCI, lsq$upperCI, tolerance = 1e-6)
+    }
+  }
+})
+
+test_that("Hessian CI for a declared structure under mle reports censored observations", {
+  evalCount <- 0L
+  fnCensored <- function(p) {
+    evalCount <<- evalCount + 1L
+    cost <- asMle(fnLine, "constant")(p)
+    cost$costVariables$M3Contribution <- 1.5
+    cost
+  }
+  par <- unname(coef(pooledLineFit))
+  for (structure in c("replicates", "groups")) {
+    ciResult <- hessianCI(par, fnCensored, dataSetStructure = structure)
+    expect_snapshot(ciResult$error)
+    expect_null(ciResult$sd)
+  }
+  # Known from the cost at the estimate, before any derivative
+  expect_identical(evalCount, 2L)
+})
+
+test_that("Hessian CI for a declared structure does not report a failed cost as censored", {
+  fnFailed <- function(p) {
+    cost <- asMle(fnLine, "constant")(p)
+    cost$modelCost <- Inf
+    cost$costVariables$weightedSSR <- Inf
+    cost$costVariables$M3Contribution <- Inf
+    cost
+  }
+  ciResult <- hessianCI(
+    unname(coef(pooledLineFit)),
+    fnFailed,
+    dataSetStructure = "replicates"
   )
   expect_snapshot(ciResult$error)
   expect_null(ciResult$sd)

@@ -118,9 +118,10 @@ messages$errorHessianNotPositiveDefinite <- function() {
   )
 }
 
-messages$errorGroupsCensored <- function() {
+messages$errorDataSetStructureCensored <- function(structure) {
   ospsuite.utils::cliFormat(
-    "The data set structure {.val groups} does not support censored observations with the {.val m3} objective function. Remove the declaration to estimate the confidence intervals without it."
+    "The data set structure {.val {structure}} does not support the censored observations of {.code blqMethod = \"m3\"}.",
+    "Remove the declaration to estimate the confidence intervals without it, or use {.code ciMethod = \"bootstrap\"}."
   )
 }
 
@@ -551,7 +552,7 @@ messages$errorUnusableErrorValues <- function(quantityPath, nUnusable) {
 messages$errorCIMethodUnderMle <- function(ciMethod) {
   ospsuite.utils::cliFormat(
     "{.arg ciMethod} {.val {ciMethod}} is not available with {.code objectiveType = \"mle\"}.",
-    "Use {.code ciMethod = \"bootstrap\"}, or set {.code autoEstimateCI = FALSE} to fit without confidence intervals."
+    "Use {.code ciMethod = \"hessian\"} or {.code \"bootstrap\"}, or set {.code autoEstimateCI = FALSE} to fit without confidence intervals."
   )
 }
 

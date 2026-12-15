@@ -34,9 +34,9 @@
 # calculateCostMetrics returns correct cost metric values for default parameters
 
     structure(list(modelCost = 677.390283322667, negLogLikelihood = 38.2702616439847, 
-        objectiveType = "lsq", costVariables = structure(list(nObservations = 11L, 
-            M3Contribution = 0, rawSSR = 677.390283322667, weightedSSR = 677.390283322667, 
-            sumLogSigma = 0), class = "data.frame", row.names = c(NA, 
+        objectiveType = "lsq", errorModel = "constant", costVariables = structure(list(
+            nObservations = 11L, M3Contribution = 0, rawSSR = 677.390283322667, 
+            weightedSSR = 677.390283322667, sumLogSigma = 0), class = "data.frame", row.names = c(NA, 
         -1L)), residualDetails = structure(list(index = c(NA_real_, 
         NA_real_, NA_real_, NA_real_, NA_real_, NA_real_, NA_real_, 
         NA_real_, NA_real_, NA_real_, NA_real_), dataSet = c(NA_character_, 

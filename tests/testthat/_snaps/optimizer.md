@@ -15,7 +15,7 @@
           .configuration: PIConfiguration, R6
           .estimateBootstrapCI: function (par, lower, upper, controlCI, replicate) 
           .estimateCIProfileLikelihood: function (par, fn, controlCI, optimizer, resetFn = NULL) 
-          .estimateHessianCI: function (par, fn, controlCI, dataSetStructure = NULL) 
+          .estimateHessianCI: function (par, fn, lower, upper, controlCI, dataSetStructure = NULL) 
           .formatOptimizationOutput: function (optimResult, controlOptim = list()) 
           .initializeCIResult: function () 
           .preprocessFn: function (fn, fixedParams) 
@@ -94,8 +94,8 @@
 
     list(sd = c(0.0277230973751015, 0.0749704491756164, 0.342007474291089
     ), cv = c(0.0277617306428418, 0.0360174275799184, 0.126683896946994
-    ), lowerCI = c(0.944272126042404, -2.22844420206634, 2.02936944040689
-    ), upperCI = c(1.0529446708326, -1.93456544148835, 3.37001410451498
+    ), lowerCI = c(0.940117775729721, -2.23967864332522, 1.97811907546617
+    ), upperCI = c(1.05709902114528, -1.92333100022947, 3.4212644694557
     ), error = NULL, method = "hessian", elapsed = NA_real_, details = list(
         hessian = structure(c(6087.622102347, 4.22282990725027e-11, 
         368.421052631563, 4.22282990725027e-11, 368.421052631532, 
@@ -194,5 +194,33 @@
     Code
       ciResult$error
     Output
-      [1] "Error during CI estimation step 'Covariance matrix calculation': The data set structure \"groups\" does not support censored observations with the \"m3\" objective function. Remove the declaration to estimate the confidence intervals without it."
+      [1] "Error during CI estimation step 'Covariance matrix calculation': The data set structure \"groups\" does not support the censored observations of `blqMethod = \"m3\"`.\nRemove the declaration to estimate the confidence intervals without it, or use `ciMethod = \"bootstrap\"`."
+
+# Hessian CI reports an infinite cost at the estimate
+
+    Code
+      ciResult$error
+    Output
+      [1] "Error during CI estimation step 'Covariance matrix validity check': Covariance matrix is not positive definite."
+
+# Hessian CI for a declared structure under mle reports censored observations
+
+    Code
+      ciResult$error
+    Output
+      [1] "Error during CI estimation step 'Covariance matrix calculation': The data set structure \"replicates\" does not support the censored observations of `blqMethod = \"m3\"`.\nRemove the declaration to estimate the confidence intervals without it, or use `ciMethod = \"bootstrap\"`."
+
+---
+
+    Code
+      ciResult$error
+    Output
+      [1] "Error during CI estimation step 'Covariance matrix calculation': The data set structure \"groups\" does not support the censored observations of `blqMethod = \"m3\"`.\nRemove the declaration to estimate the confidence intervals without it, or use `ciMethod = \"bootstrap\"`."
+
+# Hessian CI for a declared structure does not report a failed cost as censored
+
+    Code
+      ciResult$error
+    Output
+      [1] "Error during CI estimation step 'Covariance matrix validity check': Covariance matrix is not positive definite."
 

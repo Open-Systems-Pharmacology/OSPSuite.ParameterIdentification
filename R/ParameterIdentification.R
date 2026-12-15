@@ -150,13 +150,10 @@ ParameterIdentification <- R6::R6Class(
       private$.objective
     },
 
-    # The Hessian and profile-likelihood intervals use least-squares formulas
+    # The profile-likelihood intervals use a least-squares threshold
     .stopOnUnsupportedCI = function() {
       ciMethod <- private$.configuration$ciMethod
-      if (
-        private$.configuration$objectiveType == "mle" &&
-          ciMethod %in% c("hessian", "PL")
-      ) {
+      if (private$.configuration$objectiveType == "mle" && ciMethod == "PL") {
         stop(messages$errorCIMethodUnderMle(ciMethod), call. = FALSE)
       }
     },

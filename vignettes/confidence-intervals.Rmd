@@ -47,8 +47,9 @@ Common options:
 
 Additional options for the Hessian method:
 
-- `epsilon`: step size of the numerical derivatives
-- `r`, `d`: settings of the Richardson extrapolation in `numDeriv::hessian()`
+- `epsilon`: step size of the numerical derivatives for parameters very close to zero
+- `d`: step size of the numerical derivatives relative to the parameter value, 0.1 by default
+- `r`: number of refinements of the numerical derivatives in `numDeriv::hessian()`
 
 Additional options for profile likelihood (PL):
 
@@ -92,6 +93,22 @@ piResult <- piTask$run()
 piResult <- piTask$estimateCI()
 ```
 
+## How the Hessian Intervals Are Calculated
+
+The `hessian` method takes the standard deviation of each estimate from the curvature of the objective function at the optimum. The interval is the estimate plus and minus a quantile times that standard deviation, so it is symmetric. It assumes independent, normally distributed errors and an objective function that is close to quadratic around the optimum.
+
+How the quantile is chosen depends on whether the spread of the residuals is estimated or measured:
+
+-   **Estimated spread.** With `objectiveType = "lsq"`, and with `objectiveType = "mle"` and `residualWeightingMethod = "none"`, the residual variance is estimated from the fit with $n - p$ degrees of freedom, where $n$ is the number of observations with a weight above zero and $p$ the number of fitted parameters. The quantile is that of the t distribution with $n - p$ degrees of freedom, which widens the interval when there are few observations per parameter. Both objective types give the same interval for the same fit.
+
+-   **Measured spread.** With `objectiveType = "mle"` and `residualWeightingMethod = "error"`, the error values of the observations are taken as their true standard deviations. Nothing is estimated, so the quantile is that of the normal distribution. The interval is only as good as the error values. If the data are means of $n$ subjects and the error values are the SD between these subjects, the interval is about $\sqrt{n}$ times too wide, because the SD of a mean is $\mathrm{SD}/\sqrt{n}$. Use `objectiveType = "lsq"` for such data, where a factor common to all error values does not matter, or `bootstrap` with the number of subjects.
+
+The interval does not account for a `robustMethod`, whose weights are themselves calculated from the residuals.
+
+An interval edge that would lie outside a parameter bound is set to the bound. An estimate of exactly zero has no coefficient of variation, which is then reported as `NA`.
+
+With `blqMethod = "m3"` and `residualWeightingMethod = "none"`, the interval is approximate. The BLQ observations are scored with the residual spread of the quantified observations, and $n$ counts the quantified observations only. Use `bootstrap` when a large share of the observations is BLQ. The curvature of this likelihood is taken with steps of 10 % of each parameter value by default, which is too coarse for a parameter that the data determine to within about 1 %. Set a smaller `d` in `ciOptions` for such a fit, for example `0.01`.
+
 ## Several Data Sets on One Output Mapping
 
 An output mapping can hold several data sets, and all their points enter one fit. The `hessian` method assumes that each point deviates from the simulated curve on its own. When points share a deviation, within one data set or across data sets, the intervals come out too narrow. The package cannot see this in the data, so declare the structure on the output mapping:
@@ -109,7 +126,9 @@ outputMapping$dataSetStructure <- "replicates"
 
 Without a declaration, a mapping with several data sets is treated as `"independent"`, and `hessian` and `PL` give a warning. Only `hessian` uses `"replicates"` and `"groups"`. `PL` ignores them with a warning. `bootstrap` does not use the declaration: it draws data sets with individual values as whole data sets, but never draws aggregated data sets whole and only redraws their means at each time point (see [Bootstrap Resampling](#bootstrap-resampling)). For aggregated data sets from different studies, the bootstrap therefore does not capture the spread between studies.
 
-`"replicates"` and `"groups"` need at least two data sets without LLOQ values or data weights of 0, and they cannot be combined in one task. `"replicates"` also needs each time point exactly once in every data set.
+`"replicates"` and `"groups"` give the same interval under `objectiveType = "lsq"` and `"mle"`, because they take the spread from the data sets and not from the error model.
+
+`"replicates"` and `"groups"` need at least two data sets without LLOQ values or data weights of 0, and they cannot be combined in one task. `"replicates"` also needs each time point exactly once in every data set. With `blqMethod = "m3"`, neither is available when another output mapping of the task has BLQ observations, and the confidence interval estimation reports an error.
 
 ## Bootstrap Resampling
 
@@ -165,7 +184,7 @@ With `bootstrap`, the parameter estimate can fall outside the interval of the re
 
 ## Practical Tips
 
-- Start with the `hessian` method as it is the default and runs quickly. If confidence intervals appear implausible (very wide, a bound below zero or outside the parameter bounds, or `NA`), repeat the analysis with `bootstrap`. Bootstrap needs several individual data sets per output mapping or aggregated data with a subject count. With a single individual data set, every replicate fits the same data and the interval does not reflect the uncertainty.
+- Start with the `hessian` method as it is the default and runs quickly. If confidence intervals appear implausible (very wide, an edge at a parameter bound, or `NA`), repeat the analysis with `bootstrap`. Bootstrap needs several individual data sets per output mapping or aggregated data with a subject count. With a single individual data set, every replicate fits the same data and the interval does not reflect the uncertainty.
 
 - When CI calculation fails, check parameter bounds, scaling (`lin` or `log`), and residual weighting. Poorly chosen settings in these areas often prevent reliable CI estimation.
 

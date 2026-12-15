@@ -45,6 +45,7 @@
 #' - `negLogLikelihood`: The negative log-likelihood of the fit, see
 #'   `.combineCostTerms()`.
 #' - `objectiveType`: The objective function type, `"lsq"`.
+#' - `errorModel`: The error model of the likelihood, `"constant"`.
 #' - `costVariables`: A dataframe with details on the cost calculations.
 #' - `residualDetails`: A dataframe with the calculated residuals and their weights.
 #' The summary has the class `modelCost`.
@@ -558,12 +559,12 @@
   sumLogSigma <- sumOf("sumLogSigma")
   M3Contribution <- Inf
   negLogLikelihood <- Inf
+  errorModel <- .errorModelFor(residualWeightingMethod)
   if (is.finite(weightedSSR)) {
     censoredOf <- function(field) {
       unlist(lapply(costTerms, `[[`, field), use.names = FALSE)
     }
     nPositiveWeights <- sumOf("nPositiveWeights")
-    errorModel <- .errorModelFor(residualWeightingMethod)
     sigma <- censoredOf("censoredSigmaShape")
     if (errorModel == ErrorModels$constant) {
       sigma <- sigma *
@@ -596,7 +597,8 @@
         weightedSSR = weightedSSR,
         rawSSR = sumOf("rawSSR"),
         M3Contribution = M3Contribution,
-        sumLogSigma = sumLogSigma
+        sumLogSigma = sumLogSigma,
+        errorModel = errorModel
       ),
       rows
     )
@@ -751,6 +753,7 @@
 #' @param sumLogSigma Negated sum of the log of the applied weights of the
 #'   observations with a positive weight.
 #' @param objectiveType Objective function type the cost belongs to.
+#' @param errorModel Error model of the likelihood, an `ErrorModels` value.
 #' @param x,yObserved,ySimulated,scaleFactor,errorWeights,robustWeights,userWeights,totalWeights,rawResiduals,weightedResiduals
 #'   Per-observation vectors forming `residualDetails`. Default to `NA_real_` for
 #'   the failure substitute.
@@ -758,7 +761,7 @@
 #' @param dataSet Name of the observed data set of each observation, `NA` when
 #'   unknown.
 #' @return A `modelCost` object: a list with `modelCost`, `negLogLikelihood`,
-#'   `objectiveType`, `costVariables`, and `residualDetails`.
+#'   `objectiveType`, `errorModel`, `costVariables`, and `residualDetails`.
 #' @keywords internal
 #' @noRd
 .newModelCost <- function(
@@ -781,7 +784,8 @@
   index = NA_real_,
   dataSet = NA_character_,
   sumLogSigma = 0,
-  objectiveType = "lsq"
+  objectiveType = "lsq",
+  errorModel = "constant"
 ) {
   costVariables <- data.frame(
     nObservations = nObservations,
@@ -811,6 +815,7 @@
       modelCost = modelCost,
       negLogLikelihood = negLogLikelihood,
       objectiveType = objectiveType,
+      errorModel = errorModel,
       costVariables = costVariables,
       residualDetails = residualDetails
     ),
