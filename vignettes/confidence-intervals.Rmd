@@ -47,8 +47,9 @@ Common options:
 
 Additional options for the Hessian method:
 
-- `epsilon`: step size of the numerical derivatives
-- `r`, `d`: settings of the Richardson extrapolation in `numDeriv::hessian()`
+- `epsilon`: step size of the numerical derivatives for parameters very close to zero
+- `d`: step size of the numerical derivatives relative to the parameter value, 0.1 by default
+- `r`: number of refinements of the numerical derivatives in `numDeriv::hessian()`
 
 Additional options for profile likelihood (PL):
 
@@ -98,9 +99,11 @@ The `hessian` method takes the standard deviation of each estimate from the curv
 
 How the quantile is chosen depends on whether the spread of the residuals is estimated or measured:
 
--   **Estimated spread.** With `objectiveType = "lsq"`, and with `objectiveType = "mle"` and `residualWeightingMethod = "none"`, the residual variance is estimated from the fit with $n - p$ degrees of freedom, where $n$ is the number of observations and $p$ the number of fitted parameters. The quantile is that of the t distribution with $n - p$ degrees of freedom, which widens the interval when there are few observations per parameter. Both objective types give the same interval for the same fit.
+-   **Estimated spread.** With `objectiveType = "lsq"`, and with `objectiveType = "mle"` and `residualWeightingMethod = "none"`, the residual variance is estimated from the fit with $n - p$ degrees of freedom, where $n$ is the number of observations with a weight above zero and $p$ the number of fitted parameters. The quantile is that of the t distribution with $n - p$ degrees of freedom, which widens the interval when there are few observations per parameter. Both objective types give the same interval for the same fit.
 
--   **Measured spread.** With `objectiveType = "mle"` and `residualWeightingMethod = "error"`, the error values of the observations are taken as their true standard deviations. Nothing is estimated, so the quantile is that of the normal distribution. The interval is only as good as the error values.
+-   **Measured spread.** With `objectiveType = "mle"` and `residualWeightingMethod = "error"`, the error values of the observations are taken as their true standard deviations. Nothing is estimated, so the quantile is that of the normal distribution. The interval is only as good as the error values. If the data are means of $n$ subjects and the error values are the SD between these subjects, the interval is about $\sqrt{n}$ times too wide, because the SD of a mean is $\mathrm{SD}/\sqrt{n}$. Use `objectiveType = "lsq"` for such data, where a factor common to all error values does not matter, or `bootstrap` with the number of subjects.
+
+The interval does not account for a `robustMethod`, whose weights are themselves calculated from the residuals.
 
 An interval edge that would lie outside a parameter bound is set to the bound. An estimate of exactly zero has no coefficient of variation, which is then reported as `NA`.
 

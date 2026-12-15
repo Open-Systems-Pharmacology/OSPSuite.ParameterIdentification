@@ -5,6 +5,7 @@
 - `estimateCI()` with `ciMethod = "bootstrap"` no longer fits Gaussian process models to aggregated data sets, so results with aggregated data change, `DiceKriging` is no longer a dependency, and aggregated data now require `PIOutputMapping$setSubjectCount()` (#355, #312, #318).
 - `estimateCI()` with `ciMethod = "bootstrap"` gives different results also for individual data, because a data set drawn `k` times now counts `k` times instead of `k²` and the output mappings of a task are drawn independently of each other (#203).
 - `estimateCI()` with `ciMethod = "bootstrap"` leaves the data sets that a replicate does not draw out of the replicate, instead of keeping them with a weight of zero. With `scaleVar = TRUE` and several output mappings the intervals change.
+- `estimateCI()` with `ciMethod = "hessian"`, the default, uses the t quantile with the residual degrees of freedom instead of the normal quantile, so the intervals are wider for few observations per parameter. Observations with a weight of zero no longer count. See `vignette("confidence-intervals")` (#289, #380).
 - `PIResult$toDataFrame()` with `ciMethod = "PL"` reports the standard error `se` and the relative standard error `rse` instead of the `sd` and `cv` columns, and `toList()` and `print()` also show them (#370).
 - `PIConfiguration$objectiveType` (`"lsq"`, `"mle"`) replaces `objectiveFunctionOptions$objectiveFunctionType` and `modelCostField`. Setting `objectiveFunctionType` stops with an error (#291).
 - `PIConfiguration$blqMethod` selects how observed values at or below the lower limit of quantification (LLOQ) enter the fit. By default they are replaced by half the LLOQ, and simulated values are not changed. Previously, least squares kept the observed values and set simulated values below the lowest LLOQ of the output mapping to half that LLOQ, so results can change for data with an LLOQ (#250).
@@ -29,7 +30,7 @@
 
 ## Minor improvements and bug fixes
 
-- `estimateCI()` with `ciMethod = "hessian"` uses the t quantile with the residual degrees of freedom instead of the normal quantile, so the intervals are wider for few observations per parameter. An interval edge no longer lies outside the parameter bounds, and the CV of an estimate of zero is `NA`. See `vignette("confidence-intervals")` (#289, #380).
+- `estimateCI()` with `ciMethod = "hessian"` keeps the interval edges within the parameter bounds and reports `NA` as the CV of an estimate of zero (#380).
 - With `residualWeightingMethod = "error"` and `scaling = "lin"`, observed values of zero or below with an arithmetic standard deviation are now weighted by `1 / SD` instead of 1 (#377).
 - `PIOutputMapping$setDataTransformations()` with values for single data sets now works instead of failing or reaching the wrong data set (#311).
 - `PIOutputMapping$removeObservedDataSet()` also removes the weights and transformations of the data set (#311).
