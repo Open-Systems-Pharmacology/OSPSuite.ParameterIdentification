@@ -77,6 +77,22 @@
       Error in `.validateSubjectCounts()`:
       ! The aggregated data set(s) "AciclovirLaskinData.Laskin 1982.Group A" have no subject count. Bootstrap confidence intervals redraw the means of aggregated data from their mean and SD divided by the square root of the number of subjects, so call `PIOutputMapping$setSubjectCount()` on their output mapping with that number.
 
+# run() that stops on the observed data keeps the previous fit
+
+    Code
+      suppressMessages(task$run())
+    Condition
+      Error:
+      ! `blqRemove = "always"` removes every observed value of the output mapping for "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)", because all are below the LLOQ. Choose another `blqRemove`.
+
+# bootstrap warns about replicates drawn again because of blqRemove
+
+    Code
+      result <- suppressMessages(piTask$estimateCI())
+    Condition
+      Warning:
+      The means of 1 of 10 bootstrap replicates were drawn again for "Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral Venous Blood)", because `blqRemove = "always"` would have removed all of them. The confidence intervals can be biased. Consider another `blqRemove`.
+
 # estimateCI() outputs expected messages for mixed datasets
 
     Code

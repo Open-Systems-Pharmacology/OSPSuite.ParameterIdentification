@@ -126,7 +126,10 @@ ParameterIdentification <- R6::R6Class(
         )
       }
       if (is.null(private$.objective)) {
-        private$.data <- PIObservations$new(private$.outputMappings)
+        private$.data <- PIObservations$new(
+          private$.outputMappings,
+          private$.configuration$blqRemove
+        )
         private$.objective <- PIObjective$new(
           model = private$.model,
           data = private$.data,
@@ -285,13 +288,16 @@ ParameterIdentification <- R6::R6Class(
       lower <- sapply(private$.piParameters, `[[`, "minValue")
       upper <- sapply(private$.piParameters, `[[`, "maxValue")
 
+      # The objective reads the observed data, whose errors come before a
+      # simulation
+      objective <- private$.objectiveFor()
       private$.checkStartSimulation(startValues)
 
       optimizer <- Optimizer$new(configuration = private$.configuration)
 
       optimResult <- optimizer$run(
         par = startValues,
-        fn = private$.evaluationClosure(private$.objectiveFor()),
+        fn = private$.evaluationClosure(objective),
         lower = lower,
         upper = upper
       )
@@ -319,6 +325,10 @@ ParameterIdentification <- R6::R6Class(
       lower <- sapply(private$.piParameters, `[[`, "minValue")
       upper <- sapply(private$.piParameters, `[[`, "maxValue")
 
+      # The objective reads the observed data, whose errors come before a
+      # simulation
+      objective <- private$.objectiveFor()
+
       # After `run()`, the estimate was evaluated by the optimizer, and a stop
       # would discard the finished fit
       if (!fromRun) {
@@ -342,8 +352,8 @@ ParameterIdentification <- R6::R6Class(
 
       optimizer <- Optimizer$new(configuration = private$.configuration)
 
-      objective <- private$.objectiveFor()
-
+      nReplicates <- 0
+      redrawnPaths <- list()
       ciResult <- optimizer$estimateCI(
         par = currValues,
         fn = private$.evaluationClosure(objective),
@@ -353,13 +363,26 @@ ParameterIdentification <- R6::R6Class(
         # the evaluation counter starting at 0
         replicate = function(seed) {
           private$.fnEvaluations <- 0
-          private$.evaluationClosure(
-            objective$withData(private$.data$resample(seed))
-          )
+          resampled <- private$.data$resample(seed)
+          nReplicates <<- nReplicates + 1
+          redrawnPaths[[nReplicates]] <<- resampled$redrawnPaths
+          private$.evaluationClosure(objective$withData(resampled))
         },
         resetFn = function() private$.fnEvaluations <- 0,
         dataSetStructure = .dataSetStructures(private$.outputMappings)
       )
+      nRedrawn <- sum(lengths(redrawnPaths) > 0)
+      if (nRedrawn > 0) {
+        warning(
+          messages$warningReplicatesRedrawn(
+            nRedrawn,
+            nReplicates,
+            unique(unlist(redrawnPaths)),
+            private$.configuration$blqRemove
+          ),
+          call. = FALSE
+        )
+      }
       if (private$.configuration$ciMethod == "bootstrap") {
         ciResult$details$subjectCounts <- lapply(
           private$.outputMappings,
@@ -507,6 +530,9 @@ ParameterIdentification <- R6::R6Class(
         )
       }
       private$.batchInitialization()
+      # Building the objective checks the observed data and the configuration,
+      # also before the previous results are cleared
+      private$.objectiveFor()
       # Clear previous optimization results and diagnostics
       private$.lastOptimResult <- NULL
       private$.fitCostDetails <- NULL

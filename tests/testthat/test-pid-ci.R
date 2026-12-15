@@ -280,6 +280,40 @@ test_that("run() that stops on a missing subject count keeps the previous fit", 
   expect_no_error(suppressMessages(piTask$estimateCI()))
 })
 
+test_that("run() that stops on the observed data keeps the previous fit", {
+  task <- testPiTask()
+  task$configuration$algorithmOptions <- list(maxeval = 5L)
+  task$configuration$autoEstimateCI <- FALSE
+  suppressMessages(fit <- task$run())
+  for (dataSet in task$outputMappings[[1]]$observedDataSets) {
+    dataSet$LLOQ <- 1e6
+  }
+  task$configuration$blqRemove <- "always"
+  expect_snapshot(suppressMessages(task$run()), error = TRUE)
+  task$configuration$blqRemove <- "none"
+  suppressMessages(result <- task$estimateCI())
+  expect_equal(result$toList()$finalParameters, fit$toList()$finalParameters)
+})
+
+test_that("bootstrap warns about replicates drawn again because of blqRemove", {
+  outputMapping <- aggregatedStudiesMapping()
+  outputMapping$setSubjectCount(2)
+  for (dataSet in outputMapping$observedDataSets) {
+    dataSet$LLOQ <- 19.6
+  }
+  piTask <- ParameterIdentification$new(
+    simulations = testSimulation(),
+    parameters = testParameters(),
+    outputMappings = outputMapping,
+    configuration = bootstrapPiConfiguration(iter = 2, nBootstrap = 10)
+  )
+  piTask$configuration$blqRemove <- "always"
+  piTask$configuration$autoEstimateCI <- FALSE
+  suppressMessages(piTask$run())
+  expect_snapshot(result <- suppressMessages(piTask$estimateCI()))
+  expect_equal(nrow(result$toList()$ciDetails$bootstrapResults), 10)
+})
+
 test_that("bootstrap results report the subject counts used", {
   outputMapping <- PIOutputMapping$new(quantity = testQuantity())
   outputMapping$addObservedDataSets(testObservedData())

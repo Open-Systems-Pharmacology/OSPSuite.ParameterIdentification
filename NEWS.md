@@ -5,6 +5,7 @@
 - `estimateCI()` with `ciMethod = "bootstrap"` no longer fits Gaussian process models to aggregated data sets, so results with aggregated data change, `DiceKriging` is no longer a dependency, and aggregated data now require `PIOutputMapping$setSubjectCount()` (#355, #312, #318).
 - `estimateCI()` with `ciMethod = "bootstrap"` gives different results also for individual data, because a data set drawn `k` times now counts `k` times instead of `k²` and the output mappings of a task are drawn independently of each other (#203).
 - `PIResult$toDataFrame()` with `ciMethod = "PL"` reports the standard error `se` and the relative standard error `rse` instead of the `sd` and `cv` columns, and `toList()` and `print()` also show them (#370).
+- `PIConfiguration$blqMethod` selects how observed values at or below the lower limit of quantification (LLOQ) enter the fit. By default they are replaced by half the LLOQ, and simulated values are not changed. Previously, least squares kept the observed values and set simulated values below the lowest LLOQ of the output mapping to half that LLOQ, so results can change for data with an LLOQ (#250).
 - The M3 method for data below the limit of quantification (BLQ) is set with `PIConfiguration$blqMethod <- "m3"`, and `objectiveFunctionOptions$objectiveFunctionType = "m3"` stops with an error (#248).
 - `PIConfiguration$blqOptions$cv` replaces `linScaleCV` and `logScaleSD` of `objectiveFunctionOptions`, which now stop with an error. `cv` is at most 1, which limits the M3 standard deviation under log scaling to about 0.83 (#375).
 - M3 costs with log scaling change at the default `cv`, because the standard deviation is now derived from `cv` in natural logarithms (#333).
@@ -12,9 +13,11 @@
 - `PIOutputMapping$setDataTransformations()` with one unnamed number reaches only the data sets present at the call. `addObservedDataSets()` warns when a data set is added afterwards.
 - `PIOutputMapping$observedDataSets` stops with an error when a data set was renamed after it was added, instead of silently dropping its weights and transformations.
 - `PIOutputMapping$setDataWeights()` stops for weights that are `NA`, infinite or negative and for a data set named twice.
+- `run()` and `estimateCI()` stop with an error when the data weights of a data set no longer match its number of values, for example after `DataSet$setValues()`. Set the weights again with `PIOutputMapping$setDataWeights()`.
 
 ## Major changes
 
+- `PIConfiguration$blqRemove` removes observations at or below the LLOQ before the fit. `"always"` removes all of them, and `"trailingSingle"` keeps only the first observation of each data set's trailing BLQ run (#249).
 - `PIOutputMapping$setSubjectCount()` sets the number of subjects `n` behind aggregated data, as one number for all data sets of a mapping or a vector named by data set, and bootstrap confidence intervals redraw their means from the reported mean and `SD / sqrt(n)`. See `vignette("confidence-intervals")` (#203).
 - `PIOutputMapping$dataSetStructure` declares which observed points of an output mapping share a deviation from the simulated curve (`"independent"`, `"replicates"` or `"groups"`), and the `hessian` confidence intervals account for it. See `vignette("confidence-intervals")` (#293).
 - `run()` and `estimateCI()` warn when an output mapping holds several data sets without a declared structure and the `hessian` or `PL` confidence intervals treat all their observations as independent (#293).
@@ -25,6 +28,7 @@
 - `PIOutputMapping$removeObservedDataSet()` also removes the weights and transformations of the data set (#311).
 - `PIOutputMapping$setDataWeights()` also accepts a vector named by data set and one number for all data sets.
 - `PIOutputMapping$addObservedDataSets()` removes the weights of a replaced data set with a warning when its number of y-values changed.
+- A missing simulated value no longer stops the objective function when the observed data have an LLOQ. It is left out, as without an LLOQ (#376).
 - `ParameterIdentification$run()` and `estimateCI()` now report in `ciError` why the Hessian confidence interval estimation failed when the Hessian calculation or its inversion fails, for example for a singular Hessian. Previously they returned `NA` standard deviations and confidence intervals without an error message (#360).
 - `estimateCI()` reports the cost details of the fit that `run()` produced instead of the best cost seen during the interval estimation, also in `run()` with `autoEstimateCI = TRUE` (#371).
 - `ParameterIdentification$new()` stops when any simulation of the task has no parameter to vary, also for `pkOutputMappings` mode. Previously, this check was only performed for `outputMappings` mode. (#330)
