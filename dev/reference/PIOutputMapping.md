@@ -44,13 +44,12 @@ to align and compare simulation outputs with empirical data.
 
 - `dataSetStructure`:
 
-  How the observed data sets of the mapping relate to each other, one of
+  Which observed points of the mapping share a deviation from the
+  simulated curve, one of
   [`DataSetStructures`](https://www.open-systems-pharmacology.org/OSPSuite.ParameterIdentification/dev/reference/DataSetStructures.md),
   or `NULL` (default) when not declared. The `hessian` confidence
   intervals use it, see
   [`vignette("confidence-intervals")`](https://www.open-systems-pharmacology.org/OSPSuite.ParameterIdentification/dev/articles/confidence-intervals.md).
-  With `"subjects"`, data sets with the same name on several output
-  mappings count as one subject.
 
 - `transformResultsFunction`:
 

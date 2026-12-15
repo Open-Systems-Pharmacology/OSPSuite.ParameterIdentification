@@ -43,10 +43,10 @@
   redraw their means from the reported mean and `SD / sqrt(n)`. See
   [`vignette("confidence-intervals")`](https://www.open-systems-pharmacology.org/OSPSuite.ParameterIdentification/dev/articles/confidence-intervals.md)
   ([\#203](https://github.com/Open-Systems-Pharmacology/OSPSuite.ParameterIdentification/issues/203)).
-- `PIOutputMapping$dataSetStructure` declares how several data sets on
-  one output mapping relate to each other (`"independent"`,
-  `"replicates"` or `"subjects"`), and the `hessian` confidence
-  intervals account for it. See
+- `PIOutputMapping$dataSetStructure` declares which observed points of
+  an output mapping share a deviation from the simulated curve
+  (`"independent"`, `"replicates"` or `"groups"`), and the `hessian`
+  confidence intervals account for it. See
   [`vignette("confidence-intervals")`](https://www.open-systems-pharmacology.org/OSPSuite.ParameterIdentification/dev/articles/confidence-intervals.md)
   ([\#293](https://github.com/Open-Systems-Pharmacology/OSPSuite.ParameterIdentification/issues/293)).
 - `run()` and `estimateCI()` warn when an output mapping holds several

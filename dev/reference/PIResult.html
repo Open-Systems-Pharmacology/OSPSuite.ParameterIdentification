@@ -9,7 +9,7 @@ optimization results, confidence intervals and parameter metadata."><meta name="
 
     <a class="navbar-brand me-2" href="../index.html">ospsuite.parameteridentification</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">2.3.0.9010</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">2.3.0.9012</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -152,11 +152,26 @@ error, for the profile likelihood method</p></li>
 <p>A named list containing all result values and <code>costDetails</code>,
 a <code>modelCost</code> object: <code>modelCost</code> (the total cost),
 <code>minLogProbability</code>, <code>costVariables</code> (one row with <code>nObservations</code>,
-<code>M3Contribution</code>, <code>rawSSR</code> and <code>weightedSSR</code>) and <code>residualDetails</code>
-(one row per observation with <code>index</code>, <code>dataSet</code>, <code>x</code>, <code>yObserved</code>,
-<code>ySimulated</code>, <code>scaleFactor</code>, <code>errorWeights</code>, <code>robustWeights</code>,
-<code>userWeights</code>, <code>totalWeights</code>, <code>rawResiduals</code> and
-<code>weightedResiduals</code>).</p>
+<code>M3Contribution</code>, <code>rawSSR</code> and <code>weightedSSR</code>) and <code>residualDetails</code>,
+a data frame with one row per observed point and these columns:</p><ul><li><p><code>index</code>: number of the output mapping, in the order of the output
+mappings of the task.</p></li>
+<li><p><code>dataSet</code>: name of the observed data set.</p></li>
+<li><p><code>x</code>: time of the observation.</p></li>
+<li><p><code>yObserved</code>, <code>ySimulated</code>: observed value and simulated value at
+that time, on the scale of the output mapping (<code>lin</code> or <code>log</code>).</p></li>
+<li><p><code>rawResiduals</code>: <code>ySimulated - yObserved</code>.</p></li>
+<li><p><code>scaleFactor</code>: 1, or 1 divided by the number of observations of the
+output mapping when <code>scaleVar</code> in <code>objectiveFunctionOptions</code> is
+<code>TRUE</code>.</p></li>
+<li><p><code>errorWeights</code>: 1 divided by the standard deviation of the observed value on the scale of the output mapping, converted from the reported SD or GSD, with <code>residualWeightingMethod = "error"</code>, otherwise 1 (also for points without a usable error value).</p></li>
+<li><p><code>userWeights</code>: the data weights of the output mapping (see
+<code>PIOutputMapping$setDataWeights()</code>), otherwise 1.</p></li>
+<li><p><code>robustWeights</code>: the weights of the <code>robustMethod</code> (<code>"huber"</code> or
+<code>"bisquare"</code>), otherwise 1.</p></li>
+<li><p><code>totalWeights</code>: <code>errorWeights * userWeights * robustWeights</code>.</p></li>
+<li><p><code>weightedResiduals</code>: <code>rawResiduals * scaleFactor * totalWeights</code>.
+The sum of their squares is <code>weightedSSR</code>.</p></li>
+</ul><p></p>
 </div>
 
 </div>

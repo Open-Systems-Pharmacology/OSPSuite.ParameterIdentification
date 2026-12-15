@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ospsuite.parameteridentification</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">2.3.0.9010</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">2.3.0.9012</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -69,7 +69,7 @@
 <ul><li>
 <code>PIOutputMapping$setSubjectCount()</code> sets the number of subjects <code>n</code> behind aggregated data, as one number for all data sets of a mapping or a vector named by data set, and bootstrap confidence intervals redraw their means from the reported mean and <code>SD / sqrt(n)</code>. See <code><a href="../articles/confidence-intervals.html">vignette("confidence-intervals")</a></code> (<a href="https://github.com/Open-Systems-Pharmacology/OSPSuite.ParameterIdentification/issues/203" class="external-link">#203</a>).</li>
 <li>
-<code>PIOutputMapping$dataSetStructure</code> declares how several data sets on one output mapping relate to each other (<code>"independent"</code>, <code>"replicates"</code> or <code>"subjects"</code>), and the <code>hessian</code> confidence intervals account for it. See <code><a href="../articles/confidence-intervals.html">vignette("confidence-intervals")</a></code> (<a href="https://github.com/Open-Systems-Pharmacology/OSPSuite.ParameterIdentification/issues/293" class="external-link">#293</a>).</li>
+<code>PIOutputMapping$dataSetStructure</code> declares which observed points of an output mapping share a deviation from the simulated curve (<code>"independent"</code>, <code>"replicates"</code> or <code>"groups"</code>), and the <code>hessian</code> confidence intervals account for it. See <code><a href="../articles/confidence-intervals.html">vignette("confidence-intervals")</a></code> (<a href="https://github.com/Open-Systems-Pharmacology/OSPSuite.ParameterIdentification/issues/293" class="external-link">#293</a>).</li>
 <li>
 <code>run()</code> and <code>estimateCI()</code> warn when an output mapping holds several data sets without a declared structure and the <code>hessian</code> or <code>PL</code> confidence intervals treat all their observations as independent (<a href="https://github.com/Open-Systems-Pharmacology/OSPSuite.ParameterIdentification/issues/293" class="external-link">#293</a>).</li>
 </ul></div>

@@ -24,5 +24,5 @@ an error is thrown.
 ``` r
 getOSPSuitePISetting("packageVersion")
 #>      version 
-#> "2.3.0.9010" 
+#> "2.3.0.9012" 
 ```

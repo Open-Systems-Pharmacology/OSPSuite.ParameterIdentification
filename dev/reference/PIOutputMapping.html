@@ -11,7 +11,7 @@ instances to align and compare simulation outputs with empirical data."><meta na
 
     <a class="navbar-brand me-2" href="../index.html">ospsuite.parameteridentification</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">2.3.0.9010</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="In-development version">2.3.0.9012</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -101,11 +101,11 @@ logarithmic.</p></dd>
 
 
     <dt><code>dataSetStructure</code></dt>
-<dd><p>How the observed data sets of the mapping relate
-to each other, one of <code><a href="DataSetStructures.html">DataSetStructures</a></code>, or <code>NULL</code> (default) when
-not declared. The <code>hessian</code> confidence intervals use it, see
-<code><a href="../articles/confidence-intervals.html">vignette("confidence-intervals")</a></code>. With <code>"subjects"</code>, data sets with
-the same name on several output mappings count as one subject.</p></dd>
+<dd><p>Which observed points of the mapping share a
+deviation from the simulated curve, one of <code><a href="DataSetStructures.html">DataSetStructures</a></code>, or
+<code>NULL</code> (default) when not declared. The <code>hessian</code> confidence intervals
+use it, see
+<code><a href="../articles/confidence-intervals.html">vignette("confidence-intervals")</a></code>.</p></dd>
 
 
     <dt><code>transformResultsFunction</code></dt>
