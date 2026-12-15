@@ -937,6 +937,23 @@ test_that("Hessian CI under least squares equals the t interval of a linear fit"
   )
 })
 
+test_that("Hessian CI does not count observations with a weight of zero", {
+  fn <- fnReplicates(
+    function(p) p[1] + p[2] * replicateTimes,
+    weights = c(1, 1, 1, 0)
+  )
+  lineFit <- lm(
+    as.vector(t(replicateValues[1:3, ])) ~ rep(replicateTimes, times = 3)
+  )
+  ciResult <- hessianCI(par = unname(coef(lineFit)), fn = fn)
+  expect_null(ciResult$error)
+  expect_equal(
+    cbind(ciResult$lowerCI, ciResult$upperCI),
+    unname(confint(lineFit)),
+    tolerance = 1e-6
+  )
+})
+
 test_that("Hessian CI keeps one degree of freedom with as many parameters as observations", {
   # Two observations and two parameters, with residuals that leave no
   # degree of freedom
@@ -1167,6 +1184,83 @@ test_that("Hessian CI under mle with measured errors is the inverse Hessian with
     qnorm(0.975) * sqrt(diag(solve(crossprod(design)))),
     tolerance = 1e-6
   )
+})
+
+test_that("Hessian CI with censored observations is that of the censored likelihood", {
+  x <- c(1, 2, 3, 4, 5, 6, 7, 8)
+  y <- c(8.2, 6.7, 6.1, 4.6, 4.1, 2.8, 1, 1)
+  lloq <- 1.5
+  isCensored <- y <= lloq
+  quantified <- x[!isCensored]
+  errorSd <- 0.3
+  cv <- 0.2
+  fnCensored <- function(method) {
+    function(p, ...) {
+      terms <- .costKernel(
+        simulatedX = x,
+        simulatedY = p[1] + p[2] * x,
+        observedX = x,
+        observedY = y,
+        userWeights = rep(NA_real_, 8),
+        yErrorValues = rep(errorSd, 8),
+        yErrorType = rep("ArithmeticStdDev", 8),
+        residualWeightingMethod = method,
+        robustMethod = "none",
+        scaleVar = FALSE,
+        index = 1L,
+        lloq = rep(lloq, 8),
+        blqMethod = "m3",
+        scaling = "lin",
+        cv = cv,
+        observedYLinear = y,
+        lloqLinear = rep(lloq, 8),
+        censored = isCensored,
+        lloqHalf = rep(lloq / 2, 8),
+        lloqHalfLinear = rep(lloq / 2, 8)
+      )
+      .finalizeObjective(.combineCostTerms(list(terms), method), "mle")
+    }
+  }
+  # The negative log-likelihood written out, with the standard deviation of
+  # the quantified observations estimated (`none`) or measured (`error`)
+  negLogLikelihood <- function(p, method) {
+    residuals <- y[!isCensored] - p[1] - p[2] * quantified
+    sigma <- if (method == "none") sqrt(mean(residuals^2)) else errorSd
+    sigmaCensored <- if (method == "none") sigma else cv * lloq
+    predicted <- p[1] + p[2] * x[isCensored]
+    -sum(dnorm(residuals, sd = sigma, log = TRUE)) -
+      sum(pnorm(lloq, predicted, sigmaCensored, log.p = TRUE))
+  }
+  n <- length(quantified)
+  for (method in c("none", "error")) {
+    par <- optim(
+      c(9, -1),
+      function(p) negLogLikelihood(p, method),
+      control = list(reltol = 1e-14)
+    )$par
+    covMat <- solve(optimHess(
+      par,
+      function(p) negLogLikelihood(p, method),
+      control = list(ndeps = rep(1e-4, 2))
+    ))
+    quantile <- qnorm(0.975)
+    if (method == "none") {
+      covMat <- covMat * n / (n - 2)
+      quantile <- qt(0.975, df = n - 2)
+    }
+    ciResult <- hessianCI(
+      par,
+      fnCensored(method),
+      ciOptions = utils::modifyList(CIOptions_hessian, list(d = 0.001))
+    )
+    expect_null(ciResult$error)
+    expect_equal(ciResult$details$covMat, covMat, tolerance = 1e-3)
+    expect_equal(
+      ciResult$upperCI - par,
+      quantile * sqrt(diag(covMat)),
+      tolerance = 1e-3
+    )
+  }
 })
 
 test_that("Hessian CI reports an infinite cost at the estimate", {

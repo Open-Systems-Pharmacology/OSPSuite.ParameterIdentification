@@ -151,7 +151,7 @@ Optimizer <- R6::R6Class(
       if (length(missingFields) > 0) {
         stop(messages$errorHessianCostVariables(missingFields))
       }
-      nObs <- costVariables[["nObservations"]]
+      nObs <- .nWeightedObservations(cost)
       dof <- max(1, nObs - length(par)) # ensure DoF ≥ 1
       sigma2 <- costVariables[["weightedSSR"]] / dof
       quantile <- stats::qt(upperLevel, dof)

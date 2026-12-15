@@ -81,3 +81,17 @@
   }
   cost
 }
+
+#' Number of observations that inform the residual spread
+#'
+#' An observation with a weight of zero has no share in the sum of squares, so
+#' it gives no degree of freedom.
+#'
+#' @param cost A `modelCost` object.
+#' @return The number of residuals with a weight other than zero.
+#' @keywords internal
+#' @noRd
+.nWeightedObservations <- function(cost) {
+  cost$costVariables[["nObservations"]] -
+    sum(cost$residualDetails$totalWeights == 0, na.rm = TRUE)
+}
