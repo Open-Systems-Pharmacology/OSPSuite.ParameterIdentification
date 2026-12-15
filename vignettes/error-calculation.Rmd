@@ -20,7 +20,7 @@ knitr::opts_knit$set(
 
 ## Introduction
 
-In the parameter identification (PI) process, measuring the discrepancy between simulated results and observed data is crucial. `ospsuite.parameteridentification` controls this through two independent settings on `PIConfiguration`: `objectiveFunctionType` selects the error model that scores the fit, while `blqMethod` and `blqRemove` control how measurements below the limit of quantification (BLQ) contribute to that score. The error calculation runs within each `PIOutputMapping` and is aggregated across all mappings to drive the optimization.
+In the parameter identification (PI) process, measuring the discrepancy between simulated results and observed data is crucial. `ospsuite.parameteridentification` controls this through settings on `PIConfiguration`: `objectiveFunctionType` selects the error model that scores the fit, while `blqMethod` and `blqRemove` control how measurements below the limit of quantification (BLQ) contribute to that score. The error calculation runs within each `PIOutputMapping` and is aggregated across all mappings to drive the optimization.
 
 
 ## Error Model
@@ -51,13 +51,13 @@ piConfiguration$objectiveFunctionOptions$objectiveFunctionType <- "lsq"
 
 ## Handling Data Below the Quantification Limit (BLQ)
 
-A BLQ measurement is known only to lie between zero and the LLOQ. An observation counts as BLQ when it has an LLOQ and its value is at or below that LLOQ. Each observation is compared with the LLOQ of its own data set. Two `PIConfiguration` settings control how BLQ observations are treated.
+A BLQ measurement is known only to lie between zero and the LLOQ. An observation counts as BLQ when it has an LLOQ and its value is at or below that LLOQ. Set the LLOQ of a data set with `DataSet$LLOQ`. Each observation is compared with the LLOQ of its own data set. The exception is the `m3` method, which also treats an observation without an LLOQ as BLQ when its value is at or below the smallest LLOQ of its output mapping. Two `PIConfiguration` settings control how BLQ observations are treated.
 
 `blqRemove` selects which BLQ observations enter the fit. The selection is made once, before the first simulation, and the removed observations are left out of every evaluation:
 
 - **`none`** (default): all BLQ observations are kept.
 - **`always`**: all BLQ observations are removed (Beal's M1 method). If this leaves an output mapping without observations, the parameter identification stops with an error that names the mapping.
-- **`trailingSingle`**: in each data set, the BLQ observations after the last quantified observation form a trailing run. The earliest observation of that run is kept and the others are removed (Beal's M6 method). BLQ observations between quantified ones are kept.
+- **`trailingSingle`**: in each data set, the BLQ observations after the last quantified observation form a trailing run. The earliest observation of that run is kept and the others are removed (Beal's M6 method when combined with `lloqHalf`). All other BLQ observations are kept.
 
 `blqMethod` selects how each kept BLQ observation contributes to the error:
 
@@ -66,7 +66,9 @@ A BLQ measurement is known only to lie between zero and the LLOQ. An observation
 - **`lloqHalf`** (default): the observed value is replaced by half its LLOQ (Beal's M5 method).
 - **`m3`**: the BLQ observation keeps its residual, and a term for the probability that the prediction lies below the LLOQ is added to the cost. This is a variant of Beal's M3 method. `blqOptions$cv` sets the coefficient of variation of a measurement at the LLOQ (default `0.2`, at most `1`).
 
-The substitutions change only the observed value. With `residualWeightingMethod = "error"`, the substituted value is also the one its error weight is computed from.
+The substitutions change only the observed value. With `residualWeightingMethod = "error"`, an error weight that depends on the observed value is computed from the substituted value.
+
+Keep the default `lloqHalf` when few observations are BLQ. A substituted value is fitted as if it had been measured, so the estimates can be biased when a large share of the observations is BLQ, for example most of the terminal phase.
 
 The data transformations of an output mapping apply to the LLOQ as well. With a y offset, a BLQ measurement lies between the transformed value of zero and the transformed LLOQ, and `lloqHalf` uses the midpoint of that interval. For example, an LLOQ of 2 with a y offset of 2 becomes an LLOQ of 4, and `lloqHalf` substitutes 3. With log scaling, the LLOQ must be positive after the transformations, and for `lloqHalf` the midpoint as well. Otherwise the parameter identification stops with an error that names the data sets.
 

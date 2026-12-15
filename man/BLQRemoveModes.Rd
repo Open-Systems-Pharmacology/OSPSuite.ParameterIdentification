@@ -16,7 +16,7 @@ The available modes are:
 \item \strong{\code{none}}: Keep all BLQ observations (default).
 \item \strong{\code{always}}: Remove all BLQ observations (Beal M1, PK-Sim "Always").
 \item \strong{\code{trailingSingle}}: Keep the first point of each trailing BLQ run per
-dataset and remove the rest (Beal M6, PK-Sim "Reduce trailing"). With
+dataset and remove the rest (Beal M6 when combined with \code{lloqHalf}). With
 \code{blqMethod = "m3"} the kept first point of each trailing run is censored.
 }
 

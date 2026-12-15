@@ -6,8 +6,8 @@
 #' the same cost on numeric vectors with `.mappingCostTerms()`. Both use
 #' `.costKernel()`. Without LLOQ data, the tests compare both with the
 #' calculation of version 2.2.0.9009 by `identical()` (see
-#' `tests/testthat/helper-frozen-objective-function.R`); with LLOQ data, whose
-#' handling changed since, with recorded costs.
+#' `tests/testthat/helper-frozen-objective-function.R`). With LLOQ data, whose
+#' handling changed since, they compare both with recorded costs.
 #'
 #' @param df A dataframe containing the combined data for simulation and
 #'   observation. Supports dataframes created from a `DataCombined` object via
@@ -137,7 +137,8 @@
     simulatedY = simulatedData[["yValues"]],
     observedX = observedData[["xValues"]],
     observedY = observedData[["yValues"]],
-    userWeights = observedData$weights,
+    userWeights = observedData[["weights"]] %||%
+      rep(NA_real_, nrow(observedData)),
     yErrorValues = observedData[["yErrorValues"]],
     yErrorType = observedData[["yErrorType"]],
     residualWeightingMethod = residualWeightingMethod,
@@ -226,7 +227,7 @@
     simulatedYApprox <- simulatedY[match(observedX, simulatedX)]
   }
 
-  # Substitute on both scales; the linear values give the error weights
+  # Substitute on both scales. The linear values give the error weights
   observedYLinear <- .applyBlqSubstitution(
     observedYLinear,
     lloqLinear,
