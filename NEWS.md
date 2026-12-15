@@ -13,6 +13,7 @@
 - `PIOutputMapping$setDataTransformations()` with one unnamed number reaches only the data sets present at the call. `addObservedDataSets()` warns when a data set is added afterwards.
 - `PIOutputMapping$observedDataSets` stops with an error when a data set was renamed after it was added, instead of silently dropping its weights and transformations.
 - `PIOutputMapping$setDataWeights()` stops for weights that are `NA`, infinite or negative and for a data set named twice.
+- `run()` and `estimateCI()` stop with an error when the data weights of a data set no longer match its number of values, for example after `DataSet$setValues()`. Set the weights again with `PIOutputMapping$setDataWeights()`.
 
 ## Major changes
 
