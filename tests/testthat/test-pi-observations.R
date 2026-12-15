@@ -347,12 +347,12 @@ test_that("resample() applies blqRemove to the redrawn values", {
   mapping <- aggregatedStudiesMapping()
   mapping$setSubjectCount(4)
   for (dataSet in mapping$observedDataSets) {
-    dataSet$LLOQ <- 10
+    dataSet$LLOQ <- 9
   }
-  # The means at 1 h equal the LLOQ, so the original data drop them
+  # The means at 1 h are just above the LLOQ, so the original data keep them
   original <- PIObservations$new(list(mapping), "always")
-  expect_identical(original$observedData[[1]]$dataSetIndex, c(2L, 2L))
-  keptFirstPoint <- FALSE
+  expect_identical(original$observedData[[1]]$dataSetIndex, c(1L, 2L, 1L, 2L))
+  droppedPoint <- FALSE
   for (seed in 1:10) {
     redrawn <- PIObservations$new(list(mapping))$resample(seed)
     observed <- redrawn$observedData[[1]]
@@ -361,7 +361,24 @@ test_that("resample() applies blqRemove to the redrawn values", {
     ]
     kept <- original$resample(seed)$observedData[[1]]$dataSetIndex
     expect_identical(kept, expected)
-    keptFirstPoint <- keptFirstPoint || 1L %in% kept
+    droppedPoint <- droppedPoint || length(kept) < 4
   }
-  expect_true(keptFirstPoint)
+  expect_true(droppedPoint)
+})
+
+test_that("resample() keeps the BLQ means of the original data", {
+  mapping <- aggregatedStudiesMapping()
+  mapping$setSubjectCount(4)
+  for (dataSet in mapping$observedDataSets) {
+    dataSet$LLOQ <- 10
+  }
+  data <- PIObservations$new(list(mapping))
+  # The means at 1 h equal the LLOQ, those at 2 h are twice the LLOQ
+  isBlq <- data$observedData[[1]]$dataSetIndex == 1L
+  original <- data$observedData[[1]]$yValues
+  for (seed in 1:5) {
+    redrawn <- data$resample(seed)$observedData[[1]]$yValues
+    expect_identical(redrawn[isBlq], original[isBlq])
+    expect_false(any(redrawn[!isBlq] == original[!isBlq]))
+  }
 })

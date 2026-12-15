@@ -61,7 +61,9 @@ PIObservations <- R6::R6Class(
     },
 
     # The means of an aggregated data set redrawn for `subjectCount` subjects
-    # (see `.resampleDataSetValues()`), the values of other data sets
+    # (see `.resampleDataSetValues()`), the values of other data sets. A BLQ
+    # mean records a convention and no measured mean, so it keeps its value and
+    # `blqRemove` and `blqMethod` treat it as in the fit.
     .redrawMeans = function(dataSet, subjectCount) {
       yErrorValues <- dataSet$yErrorValues
       # An arithmetic SD may be in another unit than the means
@@ -73,12 +75,15 @@ PIObservations <- R6::R6Class(
           sourceUnit = dataSet$yErrorUnit
         )
       }
-      .resampleDataSetValues(
+      yValues <- .resampleDataSetValues(
         dataSet$yValues,
         yErrorValues,
         dataSet$yErrorType,
         subjectCount
       )
+      isBlq <- .isBlqValues(dataSet$yValues, dataSet$LLOQ %||% NA_real_)
+      yValues[isBlq] <- dataSet$yValues[isBlq]
+      yValues
     }
   ),
   active = list(
