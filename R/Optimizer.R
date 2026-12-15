@@ -321,6 +321,7 @@ Optimizer <- R6::R6Class(
         if (is.null(nObs)) {
           stop(messages$errorProfileLikelihoodCostVariables())
         }
+        nObs <- .nWeightedObservations(cost)
         # The residual spread is estimated, so the sum of squares may rise
         # by the factor 1 + F / (n - p), which the likelihood holds as
         # n / 2 * log(SSR / n)

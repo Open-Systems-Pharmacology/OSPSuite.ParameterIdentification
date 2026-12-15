@@ -1370,6 +1370,24 @@ test_that("Profile likelihood CI under least squares equals the t interval of a 
   expect_true(all(abs(ciResult$se - lineStandardErrors) <= lineEpsilon))
 })
 
+test_that("Profile likelihood CI does not count observations with a weight of zero", {
+  fn <- fnReplicates(
+    function(p) p[1] + p[2] * replicateTimes,
+    weights = c(1, 1, 1, 0)
+  )
+  lineFit <- lm(
+    as.vector(t(replicateValues[1:3, ])) ~ rep(replicateTimes, times = 3)
+  )
+  epsilon <- unname(summary(lineFit)$coefficients[, "Std. Error"]) / 16
+  ciResult <- profileCI(unname(coef(lineFit)), fn, epsilon)
+  expect_within_one_step(
+    ciResult,
+    unname(confint(lineFit)[, 1]),
+    unname(confint(lineFit)[, 2]),
+    epsilon
+  )
+})
+
 test_that("Profile likelihood CI under mle with the constant model equals the least-squares interval", {
   par <- unname(coef(pooledLineFit))
   lsq <- profileCI(par, fnLine, lineEpsilon)
