@@ -35,7 +35,7 @@ Imports:
     dfoptim,
     ggplot2,
     ggtext,
-    lifecycle,
+    lifecycle (>= 1.0.0),
     nloptr,
     numDeriv,
     ospsuite.utils (>= 1.9.0),
