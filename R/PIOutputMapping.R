@@ -334,6 +334,8 @@ PIOutputMapping <- R6::R6Class(
     #'   `(x + xOffset) * xFactor` and the y-values `(y + yOffset) * yFactor`,
     #'   with offsets in the units of the data set.
     #'
+    #' @param labels Deprecated. Names of the observed data sets that the values
+    #'   apply to. Name the values by data set instead, for example `xOffsets = c(studyA = 0.5)`.
     #' @param xOffsets,yOffsets,xFactors,yFactors `NULL` (default) to keep the
     #'   current values, one unnamed number for every observed data set, or a
     #'   numeric vector named by observed data sets. Named values change only
@@ -341,11 +343,21 @@ PIOutputMapping <- R6::R6Class(
     #'   number reaches the data sets present at the call, not data sets added
     #'   later. All values must be finite.
     setDataTransformations = function(
+      labels = NULL,
       xOffsets = NULL,
       yOffsets = NULL,
       xFactors = NULL,
       yFactors = NULL
     ) {
+      if (!is.null(labels)) {
+        ospsuite.utils::validateIsString(labels)
+        lifecycle::deprecate_warn(
+          when = "2.4.0",
+          what = "PIOutputMapping$setDataTransformations(labels)",
+          details = "Name the values by data set instead, for example `xOffsets = c(studyA = 0.5)`."
+        )
+      }
+
       dataSetNames <- names(self$observedDataSets)
       values <- list(
         xOffsets = xOffsets,
@@ -364,15 +376,22 @@ PIOutputMapping <- R6::R6Class(
         ) {
           stop(messages$errorTransformationValues(key))
         }
-        labels <- names(value)
-        if (is.null(labels) && length(value) == 1) {
-          labels <- dataSetNames
+        if (!is.null(labels)) {
+          if (length(value) == 1) {
+            value <- rep(value, length(labels))
+          }
+          ospsuite.utils::validateIsSameLength(value, labels)
+          names(value) <- labels
+        }
+        valueNames <- names(value)
+        if (is.null(valueNames) && length(value) == 1) {
+          valueNames <- dataSetNames
         }
         private$.validateLabels(
-          labels,
-          messages$errorDataSetNames(key, labels, dataSetNames)
+          valueNames,
+          messages$errorDataSetNames(key, valueNames, dataSetNames)
         )
-        transformations[[key]][labels] <- unname(value)
+        transformations[[key]][valueNames] <- unname(value)
       }
       private$.dataTransformations <- transformations
       invisible(self)

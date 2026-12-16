@@ -160,6 +160,65 @@ test_that("setDataTransformations() keeps the arguments it is not given", {
   )
 })
 
+test_that("setDataTransformations() still accepts the deprecated labels", {
+  # Otherwise the warning is shown only once per session
+  previous <- options(lifecycle_verbosity = "warning")
+  on.exit(options(previous))
+
+  mapping <- twoStudyMapping()
+  mapping$setDataTransformations(yOffsets = 3)
+  expect_snapshot(
+    mapping$setDataTransformations("studyB", xOffsets = 0.5, yFactors = 0.8)
+  )
+  expect_identical(
+    mapping$dataTransformations,
+    list(
+      xOffsets = c(studyA = 0, studyB = 0.5),
+      yOffsets = c(studyA = 3, studyB = 3),
+      xFactors = c(studyA = 1, studyB = 1),
+      yFactors = c(studyA = 1, studyB = 0.8)
+    )
+  )
+})
+
+test_that("setDataTransformations() matches the deprecated labels with the values", {
+  previous <- options(lifecycle_verbosity = "quiet")
+  on.exit(options(previous))
+
+  mapping <- twoStudyMapping()
+  mapping$setDataTransformations(
+    labels = c("studyB", "studyA"),
+    xOffsets = c(2, 1),
+    xFactors = 4
+  )
+  expect_identical(
+    mapping$dataTransformations$xOffsets,
+    c(studyA = 1, studyB = 2)
+  )
+  expect_identical(
+    mapping$dataTransformations$xFactors,
+    c(studyA = 4, studyB = 4)
+  )
+
+  transformations <- mapping$dataTransformations
+  expect_snapshot(
+    mapping$setDataTransformations(labels = "studyA", xOffsets = c(1, 2)),
+    error = TRUE
+  )
+  expect_snapshot(
+    mapping$setDataTransformations(
+      labels = c("studyA", "studyB", "studyC"),
+      xOffsets = c(1, 2)
+    ),
+    error = TRUE
+  )
+  expect_snapshot(
+    mapping$setDataTransformations(labels = "studyC", xOffsets = 1),
+    error = TRUE
+  )
+  expect_identical(mapping$dataTransformations, transformations)
+})
+
 test_that("setDataTransformations() and setSubjectCount() name the data sets that are not found", {
   mapping <- twoStudyMapping()
   expect_snapshot(

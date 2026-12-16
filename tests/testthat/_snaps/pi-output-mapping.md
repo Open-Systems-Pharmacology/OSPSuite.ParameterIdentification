@@ -27,6 +27,40 @@
       Error in `ospsuite.utils::validateIsOfLength()`:
       ! `<caller>()`: Object should be of length 1, but is of length 2 instead.
 
+# setDataTransformations() still accepts the deprecated labels
+
+    Code
+      mapping$setDataTransformations("studyB", xOffsets = 0.5, yFactors = 0.8)
+    Condition
+      Warning:
+      The `labels` argument of `PIOutputMapping$setDataTransformations()` is deprecated as of ospsuite.parameteridentification 2.4.0.
+      i Name the values by data set instead, for example `xOffsets = c(studyA = 0.5)`.
+
+# setDataTransformations() matches the deprecated labels with the values
+
+    Code
+      mapping$setDataTransformations(labels = "studyA", xOffsets = c(1, 2))
+    Condition
+      Error in `ospsuite.utils::validateIsSameLength()`:
+      ! Arguments "value, labels" must have the same length, but they don't!
+
+---
+
+    Code
+      mapping$setDataTransformations(labels = c("studyA", "studyB", "studyC"),
+      xOffsets = c(1, 2))
+    Condition
+      Error in `ospsuite.utils::validateIsSameLength()`:
+      ! Arguments "value, labels" must have the same length, but they don't!
+
+---
+
+    Code
+      mapping$setDataTransformations(labels = "studyC", xOffsets = 1)
+    Condition
+      Error in `mapping$setDataTransformations()`:
+      ! Data set "studyC" not found in the output mapping.
+
 # setDataTransformations() and setSubjectCount() name the data sets that are not found
 
     Code
