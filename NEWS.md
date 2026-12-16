@@ -6,7 +6,8 @@
 - `estimateCI()` with `ciMethod = "bootstrap"` gives different results also for individual data, because a data set drawn `k` times now counts `k` times instead of `k²` and the output mappings of a task are drawn independently of each other (#203).
 - `PIResult$toDataFrame()` with `ciMethod = "PL"` reports the standard error `se` and the relative standard error `rse` instead of the `sd` and `cv` columns, and `toList()` and `print()` also show them (#370).
 - `PIOutputMapping$setDataTransformations()` keeps the current values of arguments that are not given, instead of resetting them to 0 or 1 (#311).
-- `PIOutputMapping$setDataTransformations()` with one unnamed number reaches only the data sets present at the call, and stops when the mapping has none.
+- `PIOutputMapping$setDataTransformations()` with one unnamed number reaches only the data sets present at the call, and stops when the mapping has none. A data set added later used to get the same number and now needs its own call.
+- `PIOutputMapping$removeObservedDataSet()` stops for a data set that the mapping does not hold.
 - `PIOutputMapping$dataTransformations` holds one value per data set, named by data set (#311).
 - `PIOutputMapping$setDataWeights()` stops for weights that are `NA`, infinite or negative and for a data set named twice.
 

@@ -136,9 +136,9 @@ messages$errorDataSetNames <- function(argument, labels, dataSetNames) {
   )
 }
 
-messages$errorDuplicateDataSetNames <- function(dataSetNames) {
+messages$errorDuplicateDataSetNames <- function(oldNames, newNames) {
   ospsuite.utils::cliFormat(
-    "Several observed data sets of the output mapping have the name {.val {dataSetNames}}. Rename them so that every name is unique."
+    "The observed data sets added as {.val {oldNames}} now share the name {.val {newNames}}. Give each of them its own name, or remove one with {.fn PIOutputMapping$removeObservedDataSet} under the name it was added with."
   )
 }
 

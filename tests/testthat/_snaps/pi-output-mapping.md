@@ -173,6 +173,22 @@
       Error in `mapping$removeObservedDataSet()`:
       ! `label` must be the name of one observed data set, given as a single string.
 
+# removeObservedDataSet() stops for a data set that the mapping does not hold
+
+    Code
+      mapping$removeObservedDataSet("studyB")
+    Condition
+      Error in `mapping$removeObservedDataSet()`:
+      ! Data set "studyB" not found in the output mapping.
+
+# setDataTransformations() stops after the last data set was removed
+
+    Code
+      mapping$setDataTransformations(xOffsets = 1)
+    Condition
+      Error in `mapping$setDataTransformations()`:
+      ! `xOffsets` must be one unnamed number for all data sets, or a vector named by the observed data sets, with each name used once. The output mapping has 0 observed data sets.
+
 # removing a data set drops its transformations and weights
 
     Code
@@ -228,7 +244,7 @@
       mapping$observedDataSets
     Condition
       Error:
-      ! Several observed data sets of the output mapping have the name "studyA". Rename them so that every name is unique.
+      ! The observed data sets added as "studyA" and "studyB" now share the name "studyA". Give each of them its own name, or remove one with `PIOutputMapping$removeObservedDataSet()` under the name it was added with.
 
 # PIOutputMapping cannot set weights with invalid input
 

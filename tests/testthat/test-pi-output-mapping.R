@@ -84,6 +84,11 @@ twoStudyMapping <- function() {
   mapping
 }
 
+renameDataSet <- function(mapping, from, to) {
+  dataSet <- mapping$observedDataSets[[from]]
+  dataSet$name <- to
+}
+
 test_that("dataTransformations gives no transformation to every data set", {
   expect_identical(
     twoStudyMapping()$dataTransformations,
@@ -316,6 +321,20 @@ test_that("removeObservedDataSet() rejects anything but one string and changes n
   expect_named(mapping$dataWeights, "studyA")
 })
 
+test_that("removeObservedDataSet() stops for a data set that the mapping does not hold", {
+  mapping <- twoStudyMapping()
+  renameDataSet(mapping, "studyB", "studyB revised")
+  expect_snapshot(mapping$removeObservedDataSet("studyB"), error = TRUE)
+  expect_named(mapping$observedDataSets, c("studyA", "studyB revised"))
+})
+
+test_that("setDataTransformations() stops after the last data set was removed", {
+  mapping <- twoStudyMapping()
+  mapping$removeObservedDataSet("studyA")
+  mapping$removeObservedDataSet("studyB")
+  expect_snapshot(mapping$setDataTransformations(xOffsets = 1), error = TRUE)
+})
+
 test_that("removing a data set drops its transformations and weights", {
   mapping <- twoStudyMapping()
   studyB <- mapping$observedDataSets$studyB
@@ -427,11 +446,6 @@ test_that("a data set without values takes empty weights and loses them when it 
   expect_null(mapping$dataWeights)
 })
 
-renameDataSet <- function(mapping, from, to) {
-  dataSet <- mapping$observedDataSets[[from]]
-  dataSet$name <- to
-}
-
 test_that("a renamed data set keeps its transformations, weights and subject count", {
   renamedMapping <- function() {
     mapping <- twoStudyMapping()
@@ -510,6 +524,15 @@ test_that("a data set renamed to the name of another one stops until the names d
     mapping$dataTransformations$xOffsets,
     c(studyA = 1, studyC = 2)
   )
+})
+
+test_that("a mapping with two data sets of the same name can be printed and repaired", {
+  mapping <- twoStudyMapping()
+  mapping$setDataTransformations(xOffsets = c(studyA = 1, studyB = 2))
+  renameDataSet(mapping, "studyB", "studyA")
+  expect_output(print(mapping), "studyA, studyB")
+  mapping$removeObservedDataSet("studyB")
+  expect_identical(mapping$dataTransformations$xOffsets, c(studyA = 1))
 })
 
 test_that("PIOutputMapping errors when non-function passed to transformResultsFunction", {

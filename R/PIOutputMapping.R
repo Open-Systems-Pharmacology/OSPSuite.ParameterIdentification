@@ -152,7 +152,7 @@ PIOutputMapping <- R6::R6Class(
     .dataSetStructure = NULL,
     # Everything set for a data set is stored under its name, so the stored
     # names must change together with the name of the data set
-    .followRenamedDataSets = function() {
+    .followRenamedDataSets = function(stopOnDuplicates = TRUE) {
       oldNames <- names(private$.observedDataSets)
       newNames <- vapply(
         private$.observedDataSets,
@@ -163,10 +163,15 @@ PIOutputMapping <- R6::R6Class(
       if (all(newNames == oldNames)) {
         return(invisible())
       }
-      if (anyDuplicated(newNames) > 0) {
+      duplicates <- unique(newNames[duplicated(newNames)])
+      if (length(duplicates) > 0) {
+        if (!stopOnDuplicates) {
+          return(invisible())
+        }
         stop(
           messages$errorDuplicateDataSetNames(
-            unique(newNames[duplicated(newNames)])
+            oldNames[newNames %in% duplicates],
+            duplicates
           ),
           call. = FALSE
         )
@@ -193,7 +198,7 @@ PIOutputMapping <- R6::R6Class(
     },
     .validateLabels = function(labels, message) {
       if (
-        is.null(labels) ||
+        length(labels) == 0 ||
           any(!labels %in% names(private$.observedDataSets)) ||
           anyDuplicated(labels) > 0
       ) {
@@ -316,7 +321,13 @@ PIOutputMapping <- R6::R6Class(
       if (!is.character(label) || length(label) != 1 || is.na(label)) {
         stop(messages$errorDataSetLabel())
       }
-      private$.followRenamedDataSets()
+      # Removing one of two data sets with the same name repairs the mapping
+      private$.followRenamedDataSets(stopOnDuplicates = FALSE)
+      dataSetNames <- names(private$.observedDataSets)
+      private$.validateLabels(
+        label,
+        messages$errorDataSetNames("label", label, dataSetNames)
+      )
       private$.dropSubjectCount(label)
       private$.dataWeights <- private$.dataWeights[
         names(private$.dataWeights) != label
@@ -502,12 +513,15 @@ PIOutputMapping <- R6::R6Class(
 
     #' @description Prints a summary of the PIOutputMapping.
     print = function() {
+      private$.followRenamedDataSets(stopOnDuplicates = FALSE)
       ospsuite.utils::ospPrintClass(self)
       ospsuite.utils::ospPrintItems(
         list(
           "Output path" = private$.quantity$path,
-          "Observed data labels" = names(self$observedDataSets),
-          "Data weight labels" = names(self$dataWeights),
+          "Observed data labels" = names(private$.observedDataSets),
+          "Data weight labels" = if (length(private$.dataWeights) > 0) {
+            names(private$.dataWeights)
+          },
           "Scaling" = private$.scaling
         ),
         print_empty = TRUE
