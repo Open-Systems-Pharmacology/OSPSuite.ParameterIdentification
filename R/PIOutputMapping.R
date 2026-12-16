@@ -219,9 +219,7 @@ PIOutputMapping <- R6::R6Class(
     #' @details Replaces any existing dataset with the same label. A replaced
     #'   data set keeps its weights and transformations, and loses its subject
     #'   count. Its weights are removed with a warning when the number of
-    #'   y-values changed and the call passes no new weights for it. Warns when
-    #'   a data set with a new name is added after weights or transformations
-    #'   were set, because the new data set has none.
+    #'   y-values changed and the call passes no new weights for it.
     #' @param data A `DataSet` object or a list thereof, matching the simulation
     #'   quantity dimensions.
     #' @param weights `NULL` (default) to set no weights, or weights that are
@@ -241,13 +239,6 @@ PIOutputMapping <- R6::R6Class(
         if (any(!newLabels %in% existingLabels)) {
           warning(messages$warningDataWeightsPresent())
         }
-      }
-      addedLabels <- setdiff(newLabels, names(private$.observedDataSets))
-      if (
-        length(addedLabels) > 0 &&
-          any(lengths(private$.dataTransformations) > 0)
-      ) {
-        warning(messages$warningDataTransformationsPresent(addedLabels))
       }
 
       # Warns also when the new weights are rejected at the end of the call
@@ -356,10 +347,6 @@ PIOutputMapping <- R6::R6Class(
       yFactors = NULL
     ) {
       dataSetNames <- names(self$observedDataSets)
-      if (length(dataSetNames) == 0) {
-        stop(messages$errorNoObservedDataSetsForTransformations())
-      }
-
       values <- list(
         xOffsets = xOffsets,
         yOffsets = yOffsets,
@@ -383,7 +370,7 @@ PIOutputMapping <- R6::R6Class(
         }
         private$.validateLabels(
           labels,
-          messages$errorTransformationNames(key, dataSetNames)
+          messages$errorDataSetNames(key, labels, dataSetNames)
         )
         transformations[[key]][labels] <- unname(value)
       }
@@ -487,7 +474,7 @@ PIOutputMapping <- R6::R6Class(
       }
       private$.validateLabels(
         labels,
-        messages$errorSubjectCountNames(dataSetNames)
+        messages$errorDataSetNames("n", labels, dataSetNames)
       )
 
       private$.subjectCount[labels] <- as.integer(n)

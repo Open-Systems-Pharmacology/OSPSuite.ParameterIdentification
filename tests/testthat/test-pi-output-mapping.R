@@ -160,6 +160,21 @@ test_that("setDataTransformations() keeps the arguments it is not given", {
   )
 })
 
+test_that("setDataTransformations() and setSubjectCount() name the data sets that are not found", {
+  mapping <- twoStudyMapping()
+  expect_snapshot(
+    mapping$setDataTransformations(
+      xOffsets = c(studyA = 1, studyC = 1, studyD = 1)
+    ),
+    error = TRUE
+  )
+  expect_snapshot(mapping$setSubjectCount(c(studyC = 12)), error = TRUE)
+  expect_identical(
+    mapping$dataTransformations,
+    twoStudyMapping()$dataTransformations
+  )
+})
+
 test_that("setDataTransformations() rejects invalid values and changes nothing", {
   expect_snapshot(
     PIOutputMapping$new(quantity = testQuantity)$setDataTransformations(
@@ -215,14 +230,12 @@ test_that("replacing a data set keeps its transformations and weights", {
   expect_identical(mapping$dataWeights, list(studyB = c(2, 2, 2)))
 })
 
-test_that("adding a data set warns only when transformations were set before", {
+test_that("a data set added after transformations were set has none", {
   studyC <- DataSet$new(name = "studyC")
   studyC$setValues(xValues = c(1, 2), yValues = c(15, 25))
   mapping <- twoStudyMapping()
-  expect_no_warning(mapping$addObservedDataSets(studyC))
-  mapping$removeObservedDataSet("studyC")
   mapping$setDataTransformations(xOffsets = 0.5)
-  expect_snapshot(mapping$addObservedDataSets(studyC))
+  expect_no_warning(mapping$addObservedDataSets(studyC))
   expect_identical(
     mapping$dataTransformations$xOffsets,
     c(studyA = 0.5, studyB = 0.5, studyC = 0)

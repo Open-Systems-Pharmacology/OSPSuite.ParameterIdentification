@@ -27,13 +27,29 @@
       Error in `ospsuite.utils::validateIsOfLength()`:
       ! `<caller>()`: Object should be of length 1, but is of length 2 instead.
 
+# setDataTransformations() and setSubjectCount() name the data sets that are not found
+
+    Code
+      mapping$setDataTransformations(xOffsets = c(studyA = 1, studyC = 1, studyD = 1))
+    Condition
+      Error in `mapping$setDataTransformations()`:
+      ! Data sets "studyC" and "studyD" not found in the output mapping.
+
+---
+
+    Code
+      mapping$setSubjectCount(c(studyC = 12))
+    Condition
+      Error in `mapping$setSubjectCount()`:
+      ! Data set "studyC" not found in the output mapping.
+
 # setDataTransformations() rejects invalid values and changes nothing
 
     Code
       PIOutputMapping$new(quantity = testQuantity)$setDataTransformations(xOffsets = 1)
     Condition
       Error:
-      ! Cannot set data transformations: no observed data sets defined. Add the data sets with `PIOutputMapping$addObservedDataSets()` first.
+      ! `xOffsets` must be one unnamed number for all data sets, or a vector named by the observed data sets, with each name used once. The output mapping has 0 observed data sets.
 
 ---
 
@@ -41,7 +57,7 @@
       mapping$setDataTransformations(xOffsets = c(studyC = 1))
     Condition
       Error in `mapping$setDataTransformations()`:
-      ! `xOffsets` must be one unnamed number for all data sets, or a vector named by the observed data sets "studyA" and "studyB", with each name used once.
+      ! Data set "studyC" not found in the output mapping.
 
 ---
 
@@ -49,7 +65,7 @@
       mapping$setDataTransformations(xOffsets = c(1, 2))
     Condition
       Error in `mapping$setDataTransformations()`:
-      ! `xOffsets` must be one unnamed number for all data sets, or a vector named by the observed data sets "studyA" and "studyB", with each name used once.
+      ! `xOffsets` must be one unnamed number for all data sets, or a vector named by the observed data sets, with each name used once. The output mapping has 2 observed data sets.
 
 ---
 
@@ -81,7 +97,7 @@
       mapping$setDataTransformations(xOffsets = 1, yFactors = c(studyC = 1))
     Condition
       Error in `mapping$setDataTransformations()`:
-      ! `yFactors` must be one unnamed number for all data sets, or a vector named by the observed data sets "studyA" and "studyB", with each name used once.
+      ! Data set "studyC" not found in the output mapping.
 
 ---
 
@@ -97,15 +113,7 @@
       mapping$setDataTransformations(xOffsets = c(studyA = 1, studyA = 2))
     Condition
       Error in `mapping$setDataTransformations()`:
-      ! `xOffsets` must be one unnamed number for all data sets, or a vector named by the observed data sets "studyA" and "studyB", with each name used once.
-
-# adding a data set warns only when transformations were set before
-
-    Code
-      mapping$addObservedDataSets(studyC)
-    Condition
-      Warning in `mapping$addObservedDataSets()`:
-      Data transformations have already been set. The added data set(s) "studyC" have none, so set them with `PIOutputMapping$setDataTransformations()` if they need any.
+      ! `xOffsets` must be one unnamed number for all data sets, or a vector named by the observed data sets, with each name used once. The output mapping has 2 observed data sets.
 
 # removeObservedDataSet() rejects anything but one string and changes nothing
 
@@ -138,8 +146,6 @@
     Condition
       Warning in `mapping$addObservedDataSets()`:
       Data weights have already been set. Check if they are still valid after adding new datasets.
-      Warning in `mapping$addObservedDataSets()`:
-      Data transformations have already been set. The added data set(s) "studyB" have none, so set them with `PIOutputMapping$setDataTransformations()` if they need any.
 
 # replacing a data set with another number of y-values drops its weights
 
@@ -376,7 +382,7 @@
       mapping$setSubjectCount(numeric())
     Condition
       Error in `mapping$setSubjectCount()`:
-      ! Subject counts must be one unnamed number for all data sets, or a vector named by the observed data sets "AciclovirLaskinData.Laskin 1982.Group A", with each name used once.
+      ! `n` must be one unnamed number for all data sets, or a vector named by the observed data sets, with each name used once. The output mapping has 1 observed data set.
 
 ---
 
@@ -384,7 +390,7 @@
       mapping$setSubjectCount(c(3, 4))
     Condition
       Error in `mapping$setSubjectCount()`:
-      ! Subject counts must be one unnamed number for all data sets, or a vector named by the observed data sets "AciclovirLaskinData.Laskin 1982.Group A", with each name used once.
+      ! `n` must be one unnamed number for all data sets, or a vector named by the observed data sets, with each name used once. The output mapping has 1 observed data set.
 
 ---
 
@@ -392,7 +398,7 @@
       mapping$setSubjectCount(c(unknownStudy = 12))
     Condition
       Error in `mapping$setSubjectCount()`:
-      ! Subject counts must be one unnamed number for all data sets, or a vector named by the observed data sets "AciclovirLaskinData.Laskin 1982.Group A", with each name used once.
+      ! Data set "unknownStudy" not found in the output mapping.
 
 ---
 
@@ -400,7 +406,7 @@
       mapping$setSubjectCount(setNames(c(12, 13), c(label, label)))
     Condition
       Error in `mapping$setSubjectCount()`:
-      ! Subject counts must be one unnamed number for all data sets, or a vector named by the observed data sets "AciclovirLaskinData.Laskin 1982.Group A", with each name used once.
+      ! `n` must be one unnamed number for all data sets, or a vector named by the observed data sets, with each name used once. The output mapping has 1 observed data set.
 
 ---
 
