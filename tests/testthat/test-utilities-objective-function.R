@@ -531,7 +531,9 @@ test_that("a censored time off the simulated grid gets a finite cost", {
   # The observed time differs from the simulated time in the last bit
   terms <- censoredTerms(observedX = c(1, 2 + 2^-51, 3))
   expect_equal(terms$censoredSimulated, 2)
-  expect_true(is.finite(.combineCostTerms(list(terms), "none")$negLogLikelihood))
+  expect_true(is.finite(
+    .combineCostTerms(list(terms), "none")$negLogLikelihood
+  ))
 })
 
 test_that("an exact fit keeps the censored contribution finite", {
