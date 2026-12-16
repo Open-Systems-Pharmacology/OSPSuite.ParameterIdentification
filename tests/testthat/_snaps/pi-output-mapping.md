@@ -182,13 +182,13 @@
       Warning in `mapping$addObservedDataSets()`:
       The weights of "studyC" were removed, because its number of y-values changed. Set them again with `PIOutputMapping$setDataWeights()`.
 
-# observedDataSets stops when a data set was renamed after adding it
+# a data set renamed to the name of another one stops until the names differ
 
     Code
       mapping$observedDataSets
     Condition
       Error:
-      ! The observed data set(s) "studyB" were renamed to "studyB revised" after they were added to the output mapping. Remove them with `PIOutputMapping$removeObservedDataSet()` under the old name and add them again, then set their weights, transformations and subject count again.
+      ! Several observed data sets of the output mapping have the name "studyA". Rename them so that every name is unique.
 
 # PIOutputMapping cannot set weights with invalid input
 
