@@ -262,6 +262,8 @@ outputMapping <- PIOutputMapping$new(
 outputMapping$addObservedDataSets(
   observedData$`AciclovirLaskinData.Laskin 1982.Group A`
 )
+# Laskin 1982, group A: 13 subjects
+outputMapping$setSubjectCount(13)
 outputMapping$scaling <- "log"
 outputMappings <- c(outputMapping)
 
@@ -279,7 +281,7 @@ test_that("Estimated lipophilicity parameter equals expected value", {
 })
 
 test_that("Bootstrap standard deviation equals expected value", {
-  expect_equal(piResult$toList()$sd, 0.170, tolerance = 0.01)
+  expect_equal(piResult$toList()$sd, 0.01306, tolerance = 0.01)
 })
 
 
@@ -333,6 +335,8 @@ outputMapping <- PIOutputMapping$new(
 outputMapping$addObservedDataSets(
   observedData$`AciclovirLaskinData.Laskin 1982.Group A`
 )
+# Laskin 1982, group A: 13 subjects
+outputMapping$setSubjectCount(13)
 outputMapping$scaling <- "log"
 outputMappings <- c(outputMapping)
 
@@ -351,5 +355,5 @@ test_that("Estimated lipophilicity parameter equals expected value", {
 })
 
 test_that("Bootstrap standard deviation equals expected value", {
-  expect_equal(piResult$toList()$sd, 0.157, tolerance = 0.01)
+  expect_equal(piResult$toList()$sd, 0.01277, tolerance = 0.01)
 })
