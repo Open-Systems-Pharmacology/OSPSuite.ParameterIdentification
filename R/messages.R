@@ -46,12 +46,6 @@ messages$errorNoObservedDataSetsForSubjectCount <- function() {
   )
 }
 
-messages$errorSubjectCountNames <- function(dataSetNames) {
-  ospsuite.utils::cliFormat(
-    "Subject counts must be one unnamed number for all data sets, or a vector named by the observed data sets {.val {dataSetNames}}, with each name used once."
-  )
-}
-
 messages$warningDataSetStructureUndeclared <- function(paths, ciMethod) {
   ospsuite.utils::cliFormat(
     "Output mappings with several data sets and no declared structure: {.val {paths}}. The {.val {ciMethod}} confidence intervals treat all their observations as independent, which can make the intervals too narrow. Declare the structure with {.field PIOutputMapping$dataSetStructure}, see {.code vignette(\"confidence-intervals\")}."
@@ -124,39 +118,33 @@ messages$errorGroupsCensored <- function() {
   )
 }
 
-messages$errorNoObservedDataSetsForTransformations <- function() {
-  ospsuite.utils::cliFormat(
-    "Cannot set data transformations: no observed data sets defined. Add the data sets with {.fn PIOutputMapping$addObservedDataSets} first."
-  )
-}
-
 messages$errorTransformationValues <- function(argument) {
   ospsuite.utils::cliFormat(
     "{.arg {argument}} must be a numeric vector of finite numbers."
   )
 }
 
-messages$errorTransformationNames <- function(argument, dataSetNames) {
+messages$errorDataSetNames <- function(argument, labels, dataSetNames) {
+  unknown <- setdiff(labels, dataSetNames)
+  if (length(unknown) > 0) {
+    return(ospsuite.utils::cliFormat(
+      "Data set{?s} {.val {unknown}} not found in the output mapping."
+    ))
+  }
   ospsuite.utils::cliFormat(
-    "{.arg {argument}} must be one unnamed number for all data sets, or a vector named by the observed data sets {.val {dataSetNames}}, with each name used once."
+    "{.arg {argument}} must be one unnamed number for all data sets, or a vector named by the observed data sets, with each name used once. The output mapping has {length(dataSetNames)} observed data set{?s}."
   )
 }
 
-messages$errorRenamedDataSets <- function(oldNames, newNames) {
+messages$errorDuplicateDataSetNames <- function(oldNames, newNames) {
   ospsuite.utils::cliFormat(
-    "The observed data set(s) {.val {oldNames}} were renamed to {.val {newNames}} after they were added to the output mapping. Remove them with {.fn PIOutputMapping$removeObservedDataSet} under the old name and add them again, then set their weights, transformations and subject count again."
+    "The observed data sets added as {.val {oldNames}} now share the name {.val {newNames}}. Give each of them its own name, or remove one with {.fn PIOutputMapping$removeObservedDataSet} under the name it was added with."
   )
 }
 
 messages$errorDataSetLabel <- function() {
   ospsuite.utils::cliFormat(
     "{.arg label} must be the name of one observed data set, given as a single string."
-  )
-}
-
-messages$warningDataTransformationsPresent <- function(dataSetNames) {
-  ospsuite.utils::cliFormat(
-    "Data transformations have already been set. The added data set(s) {.val {dataSetNames}} have none, so set them with {.fn PIOutputMapping$setDataTransformations} if they need any."
   )
 }
 
