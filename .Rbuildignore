@@ -10,4 +10,5 @@
 ^_pkgdown\.yml$
 ^\.lintr$
 ^air\.toml$
+^\.pre-commit-config\.yaml$
 ^NEWS\.md$
