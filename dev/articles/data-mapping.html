@@ -295,18 +295,15 @@ comparability with the corresponding simulation output, for example to
 account for systematic shifts between experiments or to align starting
 points across datasets. Each dataset has its own offsets and factors for
 the x- and y-values. The x-values become
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo>+</mo><msub><mi>x</mi><mrow><mi>o</mi><mi>f</mi><mi>f</mi><mi>s</mi><mi>e</mi><mi>t</mi></mrow></msub><mo stretchy="false" form="postfix">)</mo><mo>⋅</mo><msub><mi>x</mi><mrow><mi>f</mi><mi>a</mi><mi>c</mi><mi>t</mi><mi>o</mi><mi>r</mi></mrow></msub></mrow><annotation encoding="application/x-tex">(x + x_{offset}) \cdot x_{factor}</annotation></semantics></math>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>x</mi><mo>+</mo><msub><mi>x</mi><mrow><mi>o</mi><mi>f</mi><mi>f</mi><mi>s</mi><mi>e</mi><mi>t</mi></mrow></msub><mo stretchy="false" form="postfix">)</mo><mo>×</mo><msub><mi>x</mi><mrow><mi>f</mi><mi>a</mi><mi>c</mi><mi>t</mi><mi>o</mi><mi>r</mi></mrow></msub></mrow><annotation encoding="application/x-tex">(x + x_{offset}) \times x_{factor}</annotation></semantics></math>
 and the y-values
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>+</mo><msub><mi>y</mi><mrow><mi>o</mi><mi>f</mi><mi>f</mi><mi>s</mi><mi>e</mi><mi>t</mi></mrow></msub><mo stretchy="false" form="postfix">)</mo><mo>⋅</mo><msub><mi>y</mi><mrow><mi>f</mi><mi>a</mi><mi>c</mi><mi>t</mi><mi>o</mi><mi>r</mi></mrow></msub></mrow><annotation encoding="application/x-tex">(y + y_{offset}) \cdot y_{factor}</annotation></semantics></math>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>y</mi><mo>+</mo><msub><mi>y</mi><mrow><mi>o</mi><mi>f</mi><mi>f</mi><mi>s</mi><mi>e</mi><mi>t</mi></mrow></msub><mo stretchy="false" form="postfix">)</mo><mo>×</mo><msub><mi>y</mi><mrow><mi>f</mi><mi>a</mi><mi>c</mi><mi>t</mi><mi>o</mi><mi>r</mi></mrow></msub></mrow><annotation encoding="application/x-tex">(y + y_{offset}) \times y_{factor}</annotation></semantics></math>,
 with the offsets in the units of the dataset. A dataset without
 transformations has offsets of 0 and factors of 1.</p>
 <p>Like weights, transformations are set by dataset name with
 <code>setDataTransformations()</code>. A named vector changes the named
 datasets and keeps the values of the others. A single unnamed number
-applies to every dataset that the mapping holds at that moment. A
-dataset added later starts without transformations, and
-<code>addObservedDataSets()</code> warns about it. Arguments that are
-not given keep their current values.</p>
+applies to every dataset that the mapping holds at that moment.</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">outputMapping</span><span class="op">$</span><span class="fu">setDataTransformations</span><span class="op">(</span></span>
 <span>  xOffsets <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Aciclovir_Profiles.Vergin 1995.Iv.250 mg"</span> <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span></span>
@@ -330,9 +327,7 @@ not given keep their current values.</p>
 <span><span class="co">#&gt;                                        1</span></span></code></pre></div>
 <p>The <code>dataTransformations</code> field holds one value per
 dataset for each of <code>xOffsets</code>, <code>yOffsets</code>,
-<code>xFactors</code> and <code>yFactors</code>. Removing a dataset with
-<code>removeObservedDataSet()</code> also removes its weights and
-transformations.</p>
+<code>xFactors</code> and <code>yFactors</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="practical-tips">Practical tips<a class="anchor" aria-label="anchor" href="#practical-tips"></a>

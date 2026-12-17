@@ -9,9 +9,7 @@ to align and compare simulation outputs with empirical data.
 - `observedDataSets`:
 
   A named list containing `DataSet` objects for comparison with
-  simulation outcomes. Stops if a data set was renamed after it was
-  added, because its weights, transformations and subject count are kept
-  under the name it was added with.
+  simulation outcomes.
 
 - `dataTransformations`:
 
@@ -126,9 +124,7 @@ Adds or updates observed data using `DataSet` objects.
 Replaces any existing dataset with the same label. A replaced data set
 keeps its weights and transformations, and loses its subject count. Its
 weights are removed with a warning when the number of y-values changed
-and the call passes no new weights for it. Warns when a data set with a
-new name is added after weights or transformations were set, because the
-new data set has none.
+and the call passes no new weights for it.
 
 ------------------------------------------------------------------------
 
@@ -159,6 +155,7 @@ with offsets in the units of the data set.
 #### Usage
 
     PIOutputMapping$setDataTransformations(
+      labels = NULL,
       xOffsets = NULL,
       yOffsets = NULL,
       xFactors = NULL,
@@ -166,6 +163,12 @@ with offsets in the units of the data set.
     )
 
 #### Arguments
+
+- `labels`:
+
+  Deprecated. Names of the observed data sets that the values apply to.
+  Name the values by data set instead, for example
+  `xOffsets = c(studyA = 0.5)`.
 
 - `xOffsets, yOffsets, xFactors, yFactors`:
 

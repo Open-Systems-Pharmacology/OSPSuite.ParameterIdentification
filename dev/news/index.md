@@ -21,17 +21,18 @@
   and `cv` columns, and `toList()` and
   [`print()`](https://rdrr.io/r/base/print.html) also show them
   ([\#370](https://github.com/Open-Systems-Pharmacology/OSPSuite.ParameterIdentification/issues/370)).
-- `PIOutputMapping$setDataTransformations()` no longer has a `labels`
-  argument. Each of `xOffsets`, `yOffsets`, `xFactors` and `yFactors`
-  takes one number for all data sets or a vector named by data set, and
-  `dataTransformations` holds one value per data set
+- `PIOutputMapping$setDataTransformations()` keeps the current values of
+  arguments that are not given, instead of resetting them to 0 or 1
   ([\#311](https://github.com/Open-Systems-Pharmacology/OSPSuite.ParameterIdentification/issues/311)).
 - `PIOutputMapping$setDataTransformations()` with one unnamed number
-  reaches only the data sets present at the call.
-  `addObservedDataSets()` warns when a data set is added afterwards.
-- `PIOutputMapping$observedDataSets` stops with an error when a data set
-  was renamed after it was added, instead of silently dropping its
-  weights and transformations.
+  reaches only the data sets present at the call, and stops when the
+  mapping has none. A data set added later used to get the same number
+  and now needs its own call.
+- `PIOutputMapping$removeObservedDataSet()` stops for a data set that
+  the mapping does not hold.
+- `PIOutputMapping$dataTransformations` holds one value per data set,
+  named by data set
+  ([\#311](https://github.com/Open-Systems-Pharmacology/OSPSuite.ParameterIdentification/issues/311)).
 - `PIOutputMapping$setDataWeights()` stops for weights that are `NA`,
   infinite or negative and for a data set named twice.
 
@@ -56,9 +57,15 @@
 
 ### Minor improvements and bug fixes
 
-- `PIOutputMapping$setDataTransformations()` with values for single data
-  sets now works instead of failing or reaching the wrong data set
+- `PIOutputMapping$setDataTransformations()` accepts vectors named by
+  data set, for example `xOffsets = c(studyA = 0.5)`, and values for
+  single data sets no longer fail or reach the wrong data set
   ([\#311](https://github.com/Open-Systems-Pharmacology/OSPSuite.ParameterIdentification/issues/311)).
+- `PIOutputMapping$setDataTransformations()` deprecates the argument
+  `labels`. Name the values by data set instead
+  ([\#407](https://github.com/Open-Systems-Pharmacology/OSPSuite.ParameterIdentification/issues/407)).
+- `PIOutputMapping` keeps the weights, transformations and subject count
+  of a data set that is renamed after it was added.
 - `PIOutputMapping$removeObservedDataSet()` also removes the weights and
   transformations of the data set
   ([\#311](https://github.com/Open-Systems-Pharmacology/OSPSuite.ParameterIdentification/issues/311)).

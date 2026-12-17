@@ -61,9 +61,7 @@ instances to align and compare simulation outputs with empirical data.</p>
     <h2 id="active-bindings">Active bindings<a class="anchor" aria-label="anchor" href="#active-bindings"></a></h2>
     <p></p><div class="r6-active-bindings"><dl><dt><code>observedDataSets</code></dt>
 <dd><p>A named list containing <code>DataSet</code> objects for
-comparison with simulation outcomes. Stops if a data set was renamed
-after it was added, because its weights, transformations and subject
-count are kept under the name it was added with.</p></dd>
+comparison with simulation outcomes.</p></dd>
 
 
     <dt><code>dataTransformations</code></dt>
@@ -173,9 +171,7 @@ the data sets that the mapping already holds.</p></dd>
 <p>Replaces any existing dataset with the same label. A replaced
 data set keeps its weights and transformations, and loses its subject
 count. Its weights are removed with a warning when the number of
-y-values changed and the call passes no new weights for it. Warns when
-a data set with a new name is added after weights or transformations
-were set, because the new data set has none.</p>
+y-values changed and the call passes no new weights for it.</p>
 </div>
 
 </div>
@@ -205,6 +201,7 @@ before they are compared with the simulation. The x-values become
 with offsets in the units of the data set.</p><div class="section">
 <h4 id="usage-3">Usage<a class="anchor" aria-label="anchor" href="#usage-3"></a></h4>
 <p></p><div class="r"><div class="sourceCode"><pre><code><span><span class="va">PIOutputMapping</span><span class="op">$</span><span class="fu">setDataTransformations</span><span class="op">(</span></span>
+<span>  labels <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  xOffsets <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  yOffsets <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  xFactors <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -212,7 +209,11 @@ with offsets in the units of the data set.</p><div class="section">
 <span><span class="op">)</span></span></code></pre></div><p></p></div>
 </div><p></p><div class="section">
 <h4 id="arguments-3">Arguments<a class="anchor" aria-label="anchor" href="#arguments-3"></a></h4>
-<p></p><div class="arguments"><dl><dt><code>xOffsets, yOffsets, xFactors, yFactors</code></dt>
+<p></p><div class="arguments"><dl><dt><code>labels</code></dt>
+<dd><p>Deprecated. Names of the observed data sets that the values
+apply to. Name the values by data set instead, for example <code>xOffsets = c(studyA = 0.5)</code>.</p></dd>
+
+      <dt><code>xOffsets, yOffsets, xFactors, yFactors</code></dt>
 <dd><p><code>NULL</code> (default) to keep the
 current values, one unnamed number for every observed data set, or a
 numeric vector named by observed data sets. Named values change only
