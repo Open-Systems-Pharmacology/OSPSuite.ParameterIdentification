@@ -354,8 +354,9 @@ print(outputMapping_250mg)
 #>   • Output path: Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral
 #>   Venous Blood)
 #>   • Observed data labels: Aciclovir_Profiles.Vergin 1995.Iv.250 mg
-#>   • Data weight labels: NULL
 #>   • Scaling: lin
+#> Data set weights:
+#>   • Aciclovir_Profiles.Vergin 1995.Iv.250 mg: 1 (default)
 ```
 
 The scaling of the output mapping defines how the residuals between
@@ -504,8 +505,8 @@ print(piResult)
 #>   • Objective value: 6.536
 #>   • Iterations: 112
 #>   • Function evaluations: 114
-#>   • Elapsed (optimization): 7.315 s
-#>   • Elapsed (CI): 3.187 s
+#>   • Elapsed (optimization): 10.49 s
+#>   • Elapsed (CI): 4.508 s
 #> Parameter Estimates:
 #>   • Lipophilicity: Estimate = -1.282, SD = 0.1090, CV = 0.08503, CI = [-1.495,
 #>   -1.068]

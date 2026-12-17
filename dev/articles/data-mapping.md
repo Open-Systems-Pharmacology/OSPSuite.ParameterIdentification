@@ -164,8 +164,9 @@ print(outputMapping)
 #>   • Output path: Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral
 #>   Venous Blood)
 #>   • Observed data labels: Aciclovir_Profiles.Vergin 1995.Iv.250 mg
-#>   • Data weight labels: Aciclovir_Profiles.Vergin 1995.Iv.250 mg
 #>   • Scaling: log
+#> Data set weights:
+#>   • Aciclovir_Profiles.Vergin 1995.Iv.250 mg: 0.3 to 1 (13 values)
 ```
 
 The assigned weights can also be accessed directly via the dataWeights
