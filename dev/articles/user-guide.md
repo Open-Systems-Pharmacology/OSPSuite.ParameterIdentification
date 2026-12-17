@@ -505,8 +505,8 @@ print(piResult)
 #>   • Objective value: 6.536
 #>   • Iterations: 112
 #>   • Function evaluations: 114
-#>   • Elapsed (optimization): 10.49 s
-#>   • Elapsed (CI): 4.508 s
+#>   • Elapsed (optimization): 10.58 s
+#>   • Elapsed (CI): 4.635 s
 #> Parameter Estimates:
 #>   • Lipophilicity: Estimate = -1.282, SD = 0.1090, CV = 0.08503, CI = [-1.495,
 #>   -1.068]
