@@ -519,13 +519,45 @@ PIOutputMapping <- R6::R6Class(
         list(
           "Output path" = private$.quantity$path,
           "Observed data labels" = names(private$.observedDataSets),
-          "Data weight labels" = if (length(private$.dataWeights) > 0) {
-            names(private$.dataWeights)
-          },
           "Scaling" = private$.scaling
         ),
         print_empty = TRUE
       )
+      dataSetNames <- names(private$.observedDataSets)
+      if (length(dataSetNames) > 0) {
+        weightSummaries <- lapply(dataSetNames, function(dataSetName) {
+          .summarizeDataSetWeights(private$.dataWeights[[dataSetName]])
+        })
+        names(weightSummaries) <- dataSetNames
+        ospsuite.utils::ospPrintItems(
+          weightSummaries,
+          title = "Data set weights"
+        )
+      }
+      invisible(self)
     }
   )
 )
+
+#' Summarize the weights of one data set for printing
+#'
+#' @param weights Numeric vector of the weights of the data set, or `NULL`
+#'   when none are set.
+#' @return A string: the default weight, the one weight of all points, or the
+#'   range of the weights with their number.
+#' @keywords internal
+#' @noRd
+.summarizeDataSetWeights <- function(weights) {
+  if (is.null(weights)) {
+    return("1 (default)")
+  }
+  if (length(unique(weights)) == 1) {
+    return(format(weights[[1]]))
+  }
+  sprintf(
+    "%s to %s (%d values)",
+    format(min(weights)),
+    format(max(weights)),
+    length(weights)
+  )
+}

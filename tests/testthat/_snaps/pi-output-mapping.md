@@ -7,8 +7,22 @@
         * Output path: Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral
         Venous Blood)
         * Observed data labels: NULL
-        * Data weight labels: NULL
         * Scaling: lin
+
+# PIOutputMapping prints the weights of every data set
+
+    Code
+      print(outputMapping)
+    Output
+      <PIOutputMapping>
+        * Output path: Organism|PeripheralVenousBlood|Aciclovir|Plasma (Peripheral
+        Venous Blood)
+        * Observed data labels: dataSet1, dataSet2, dataSet3
+        * Scaling: lin
+      Data set weights:
+        * dataSet1: 1 (default)
+        * dataSet2: 0.5 to 2 (10 values)
+        * dataSet3: 3
 
 # PIOutputMapping rejects an unknown data set structure
 
