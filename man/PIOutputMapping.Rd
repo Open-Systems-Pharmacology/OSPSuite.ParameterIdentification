@@ -13,9 +13,7 @@ instances to align and compare simulation outputs with empirical data.
   \if{html}{\out{<div class="r6-active-bindings">}}
   \describe{
     \item{\code{observedDataSets}}{A named list containing \code{DataSet} objects for
-comparison with simulation outcomes. Stops if a data set was renamed
-after it was added, because its weights, transformations and subject
-count are kept under the name it was added with.}
+comparison with simulation outcomes.}
 
     \item{\code{dataTransformations}}{A list with the numeric vectors \code{xOffsets},
 \code{yOffsets}, \code{xFactors} and \code{yFactors}. Each vector has one value per
@@ -113,9 +111,7 @@ the data sets that the mapping already holds.}
     Replaces any existing dataset with the same label. A replaced
 data set keeps its weights and transformations, and loses its subject
 count. Its weights are removed with a warning when the number of
-y-values changed and the call passes no new weights for it. Warns when
-a data set with a new name is added after weights or transformations
-were set, because the new data set has none.
+y-values changed and the call passes no new weights for it.
   }
 }
 
@@ -150,6 +146,7 @@ with offsets in the units of the data set.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{PIOutputMapping$setDataTransformations(
+  labels = NULL,
   xOffsets = NULL,
   yOffsets = NULL,
   xFactors = NULL,
@@ -160,6 +157,8 @@ with offsets in the units of the data set.
   \subsection{Arguments}{
     \if{html}{\out{<div class="arguments">}}
     \describe{
+      \item{\code{labels}}{Deprecated. Names of the observed data sets that the values
+apply to. Name the values by data set instead, for example \code{xOffsets = c(studyA = 0.5)}.}
       \item{\code{xOffsets, yOffsets, xFactors, yFactors}}{\code{NULL} (default) to keep the
 current values, one unnamed number for every observed data set, or a
 numeric vector named by observed data sets. Named values change only
