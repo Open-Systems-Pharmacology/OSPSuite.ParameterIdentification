@@ -10,21 +10,11 @@ PIOutputMapping <- R6::R6Class(
   cloneable = TRUE,
   active = list(
     #' @field observedDataSets A named list containing `DataSet` objects for
-    #'   comparison with simulation outcomes. Stops if a data set was renamed
-    #'   after it was added, because its weights, transformations and subject
-    #'   count are kept under the name it was added with.
+    #'   comparison with simulation outcomes.
     observedDataSets = function(value) {
       if (missing(value)) {
-        dataSets <- private$.observedDataSets
-        currentNames <- vapply(dataSets, function(dataSet) dataSet$name, "")
-        isRenamed <- names(dataSets) != currentNames
-        if (any(isRenamed)) {
-          stop(messages$errorRenamedDataSets(
-            names(dataSets)[isRenamed],
-            unname(currentNames[isRenamed])
-          ))
-        }
-        as.list(dataSets)
+        private$.followRenamedDataSets()
+        as.list(private$.observedDataSets)
       } else {
         stop(messages$errorPropertyReadOnly("observedDataSets"))
       }
@@ -37,7 +27,7 @@ PIOutputMapping <- R6::R6Class(
     #'   0 and factors of 1.
     dataTransformations = function(value) {
       if (missing(value)) {
-        dataSetNames <- names(private$.observedDataSets)
+        dataSetNames <- names(self$observedDataSets)
         identity <- c(xOffsets = 0, yOffsets = 0, xFactors = 1, yFactors = 1)
         transformations <- list()
         for (key in names(identity)) {
@@ -60,6 +50,7 @@ PIOutputMapping <- R6::R6Class(
     #'   sets with weights, `NULL` when no data set has weights.
     dataWeights = function(value) {
       if (missing(value)) {
+        private$.followRenamedDataSets()
         if (length(private$.dataWeights) > 0) private$.dataWeights
       } else {
         stop(messages$errorPropertyReadOnly(
@@ -74,6 +65,7 @@ PIOutputMapping <- R6::R6Class(
     #'   `$setSubjectCount()`.
     subjectCount = function(value) {
       if (missing(value)) {
+        private$.followRenamedDataSets()
         private$.subjectCount
       } else {
         stop(messages$errorPropertyReadOnly(
@@ -158,6 +150,46 @@ PIOutputMapping <- R6::R6Class(
     .subjectCount = NULL,
     .scaling = NULL,
     .dataSetStructure = NULL,
+    # Everything set for a data set is stored under its name, so the stored
+    # names must change together with the name of the data set
+    .followRenamedDataSets = function(stopOnDuplicates = TRUE) {
+      oldNames <- names(private$.observedDataSets)
+      newNames <- vapply(
+        private$.observedDataSets,
+        function(dataSet) dataSet$name,
+        "",
+        USE.NAMES = FALSE
+      )
+      if (all(newNames == oldNames)) {
+        return(invisible())
+      }
+      duplicates <- unique(newNames[duplicated(newNames)])
+      if (length(duplicates) > 0) {
+        if (!stopOnDuplicates) {
+          return(invisible())
+        }
+        stop(
+          messages$errorDuplicateDataSetNames(
+            oldNames[newNames %in% duplicates],
+            duplicates
+          ),
+          call. = FALSE
+        )
+      }
+      rename <- function(values) {
+        if (!is.null(values)) {
+          names(values) <- newNames[match(names(values), oldNames)]
+        }
+        values
+      }
+      private$.observedDataSets <- rename(private$.observedDataSets)
+      private$.dataWeights <- rename(private$.dataWeights)
+      private$.subjectCount <- rename(private$.subjectCount)
+      private$.dataTransformations <- lapply(
+        private$.dataTransformations,
+        rename
+      )
+    },
     # A replaced or removed data set must not keep the count of the old one
     .dropSubjectCount = function(label) {
       private$.subjectCount <- private$.subjectCount[
@@ -166,7 +198,7 @@ PIOutputMapping <- R6::R6Class(
     },
     .validateLabels = function(labels, message) {
       if (
-        is.null(labels) ||
+        length(labels) == 0 ||
           any(!labels %in% names(private$.observedDataSets)) ||
           anyDuplicated(labels) > 0
       ) {
@@ -192,9 +224,7 @@ PIOutputMapping <- R6::R6Class(
     #' @details Replaces any existing dataset with the same label. A replaced
     #'   data set keeps its weights and transformations, and loses its subject
     #'   count. Its weights are removed with a warning when the number of
-    #'   y-values changed and the call passes no new weights for it. Warns when
-    #'   a data set with a new name is added after weights or transformations
-    #'   were set, because the new data set has none.
+    #'   y-values changed and the call passes no new weights for it.
     #' @param data A `DataSet` object or a list thereof, matching the simulation
     #'   quantity dimensions.
     #' @param weights `NULL` (default) to set no weights, or weights that are
@@ -206,6 +236,7 @@ PIOutputMapping <- R6::R6Class(
     addObservedDataSets = function(data, weights = NULL) {
       ospsuite.utils::validateIsOfType(data, "DataSet")
       data <- ospsuite.utils::toList(data)
+      private$.followRenamedDataSets()
 
       newLabels <- sapply(data, `[[`, "name")
       if (length(private$.dataWeights) > 0) {
@@ -213,13 +244,6 @@ PIOutputMapping <- R6::R6Class(
         if (any(!newLabels %in% existingLabels)) {
           warning(messages$warningDataWeightsPresent())
         }
-      }
-      addedLabels <- setdiff(newLabels, names(private$.observedDataSets))
-      if (
-        length(addedLabels) > 0 &&
-          any(lengths(private$.dataTransformations) > 0)
-      ) {
-        warning(messages$warningDataTransformationsPresent(addedLabels))
       }
 
       # Warns also when the new weights are rejected at the end of the call
@@ -297,6 +321,13 @@ PIOutputMapping <- R6::R6Class(
       if (!is.character(label) || length(label) != 1 || is.na(label)) {
         stop(messages$errorDataSetLabel())
       }
+      # Removing one of two data sets with the same name repairs the mapping
+      private$.followRenamedDataSets(stopOnDuplicates = FALSE)
+      dataSetNames <- names(private$.observedDataSets)
+      private$.validateLabels(
+        label,
+        messages$errorDataSetNames("label", label, dataSetNames)
+      )
       private$.dropSubjectCount(label)
       private$.dataWeights <- private$.dataWeights[
         names(private$.dataWeights) != label
@@ -314,6 +345,8 @@ PIOutputMapping <- R6::R6Class(
     #'   `(x + xOffset) * xFactor` and the y-values `(y + yOffset) * yFactor`,
     #'   with offsets in the units of the data set.
     #'
+    #' @param labels Deprecated. Names of the observed data sets that the values
+    #'   apply to. Name the values by data set instead, for example `xOffsets = c(studyA = 0.5)`.
     #' @param xOffsets,yOffsets,xFactors,yFactors `NULL` (default) to keep the
     #'   current values, one unnamed number for every observed data set, or a
     #'   numeric vector named by observed data sets. Named values change only
@@ -321,16 +354,22 @@ PIOutputMapping <- R6::R6Class(
     #'   number reaches the data sets present at the call, not data sets added
     #'   later. All values must be finite.
     setDataTransformations = function(
+      labels = NULL,
       xOffsets = NULL,
       yOffsets = NULL,
       xFactors = NULL,
       yFactors = NULL
     ) {
-      dataSetNames <- names(private$.observedDataSets)
-      if (length(dataSetNames) == 0) {
-        stop(messages$errorNoObservedDataSetsForTransformations())
+      if (!is.null(labels)) {
+        ospsuite.utils::validateIsString(labels)
+        lifecycle::deprecate_warn(
+          when = "2.4.0",
+          what = "PIOutputMapping$setDataTransformations(labels)",
+          details = "Name the values by data set instead, for example `xOffsets = c(studyA = 0.5)`."
+        )
       }
 
+      dataSetNames <- names(self$observedDataSets)
       values <- list(
         xOffsets = xOffsets,
         yOffsets = yOffsets,
@@ -348,15 +387,22 @@ PIOutputMapping <- R6::R6Class(
         ) {
           stop(messages$errorTransformationValues(key))
         }
-        labels <- names(value)
-        if (is.null(labels) && length(value) == 1) {
-          labels <- dataSetNames
+        if (!is.null(labels)) {
+          if (length(value) == 1) {
+            value <- rep(value, length(labels))
+          }
+          ospsuite.utils::validateIsSameLength(value, labels)
+          names(value) <- labels
+        }
+        valueNames <- names(value)
+        if (is.null(valueNames) && length(value) == 1) {
+          valueNames <- dataSetNames
         }
         private$.validateLabels(
-          labels,
-          messages$errorTransformationNames(key, dataSetNames)
+          valueNames,
+          messages$errorDataSetNames(key, valueNames, dataSetNames)
         )
-        transformations[[key]][labels] <- unname(value)
+        transformations[[key]][valueNames] <- unname(value)
       }
       private$.dataTransformations <- transformations
       invisible(self)
@@ -380,7 +426,7 @@ PIOutputMapping <- R6::R6Class(
     #'   beforehand and provide the combined result as a single numeric vector
     #'   per dataset.
     setDataWeights = function(weights) {
-      dataSetNames <- names(private$.observedDataSets)
+      dataSetNames <- names(self$observedDataSets)
       if (length(dataSetNames) == 0) {
         stop(messages$errorNoObservedDataSets())
       }
@@ -441,7 +487,8 @@ PIOutputMapping <- R6::R6Class(
     #'   match the names of the observed data sets, and set the number of each
     #'   named data set while keeping the others.
     setSubjectCount = function(n) {
-      if (length(private$.observedDataSets) == 0) {
+      dataSetNames <- names(self$observedDataSets)
+      if (length(dataSetNames) == 0) {
         stop(messages$errorNoObservedDataSetsForSubjectCount())
       }
       ospsuite.utils::validateIsNumeric(n)
@@ -453,11 +500,11 @@ PIOutputMapping <- R6::R6Class(
 
       labels <- names(n)
       if (is.null(labels) && length(n) == 1) {
-        labels <- names(private$.observedDataSets)
+        labels <- dataSetNames
       }
       private$.validateLabels(
         labels,
-        messages$errorSubjectCountNames(names(private$.observedDataSets))
+        messages$errorDataSetNames("n", labels, dataSetNames)
       )
 
       private$.subjectCount[labels] <- as.integer(n)
@@ -466,12 +513,15 @@ PIOutputMapping <- R6::R6Class(
 
     #' @description Prints a summary of the PIOutputMapping.
     print = function() {
+      private$.followRenamedDataSets(stopOnDuplicates = FALSE)
       ospsuite.utils::ospPrintClass(self)
       ospsuite.utils::ospPrintItems(
         list(
           "Output path" = private$.quantity$path,
           "Observed data labels" = names(private$.observedDataSets),
-          "Data weight labels" = names(self$dataWeights),
+          "Data weight labels" = if (length(private$.dataWeights) > 0) {
+            names(private$.dataWeights)
+          },
           "Scaling" = private$.scaling
         ),
         print_empty = TRUE

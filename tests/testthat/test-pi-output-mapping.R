@@ -84,6 +84,11 @@ twoStudyMapping <- function() {
   mapping
 }
 
+renameDataSet <- function(mapping, from, to) {
+  dataSet <- mapping$observedDataSets[[from]]
+  dataSet$name <- to
+}
+
 test_that("dataTransformations gives no transformation to every data set", {
   expect_identical(
     twoStudyMapping()$dataTransformations,
@@ -160,6 +165,80 @@ test_that("setDataTransformations() keeps the arguments it is not given", {
   )
 })
 
+test_that("setDataTransformations() still accepts the deprecated labels", {
+  # Otherwise the warning is shown only once per session
+  previous <- options(lifecycle_verbosity = "warning")
+  on.exit(options(previous))
+
+  mapping <- twoStudyMapping()
+  mapping$setDataTransformations(yOffsets = 3)
+  expect_snapshot(
+    mapping$setDataTransformations("studyB", xOffsets = 0.5, yFactors = 0.8)
+  )
+  expect_identical(
+    mapping$dataTransformations,
+    list(
+      xOffsets = c(studyA = 0, studyB = 0.5),
+      yOffsets = c(studyA = 3, studyB = 3),
+      xFactors = c(studyA = 1, studyB = 1),
+      yFactors = c(studyA = 1, studyB = 0.8)
+    )
+  )
+})
+
+test_that("setDataTransformations() matches the deprecated labels with the values", {
+  previous <- options(lifecycle_verbosity = "quiet")
+  on.exit(options(previous))
+
+  mapping <- twoStudyMapping()
+  mapping$setDataTransformations(
+    labels = c("studyB", "studyA"),
+    xOffsets = c(2, 1),
+    xFactors = 4
+  )
+  expect_identical(
+    mapping$dataTransformations$xOffsets,
+    c(studyA = 1, studyB = 2)
+  )
+  expect_identical(
+    mapping$dataTransformations$xFactors,
+    c(studyA = 4, studyB = 4)
+  )
+
+  transformations <- mapping$dataTransformations
+  expect_snapshot(
+    mapping$setDataTransformations(labels = "studyA", xOffsets = c(1, 2)),
+    error = TRUE
+  )
+  expect_snapshot(
+    mapping$setDataTransformations(
+      labels = c("studyA", "studyB", "studyC"),
+      xOffsets = c(1, 2)
+    ),
+    error = TRUE
+  )
+  expect_snapshot(
+    mapping$setDataTransformations(labels = "studyC", xOffsets = 1),
+    error = TRUE
+  )
+  expect_identical(mapping$dataTransformations, transformations)
+})
+
+test_that("setDataTransformations() and setSubjectCount() name the data sets that are not found", {
+  mapping <- twoStudyMapping()
+  expect_snapshot(
+    mapping$setDataTransformations(
+      xOffsets = c(studyA = 1, studyC = 1, studyD = 1)
+    ),
+    error = TRUE
+  )
+  expect_snapshot(mapping$setSubjectCount(c(studyC = 12)), error = TRUE)
+  expect_identical(
+    mapping$dataTransformations,
+    twoStudyMapping()$dataTransformations
+  )
+})
+
 test_that("setDataTransformations() rejects invalid values and changes nothing", {
   expect_snapshot(
     PIOutputMapping$new(quantity = testQuantity)$setDataTransformations(
@@ -215,14 +294,12 @@ test_that("replacing a data set keeps its transformations and weights", {
   expect_identical(mapping$dataWeights, list(studyB = c(2, 2, 2)))
 })
 
-test_that("adding a data set warns only when transformations were set before", {
+test_that("a data set added after transformations were set has none", {
   studyC <- DataSet$new(name = "studyC")
   studyC$setValues(xValues = c(1, 2), yValues = c(15, 25))
   mapping <- twoStudyMapping()
-  expect_no_warning(mapping$addObservedDataSets(studyC))
-  mapping$removeObservedDataSet("studyC")
   mapping$setDataTransformations(xOffsets = 0.5)
-  expect_snapshot(mapping$addObservedDataSets(studyC))
+  expect_no_warning(mapping$addObservedDataSets(studyC))
   expect_identical(
     mapping$dataTransformations$xOffsets,
     c(studyA = 0.5, studyB = 0.5, studyC = 0)
@@ -242,6 +319,20 @@ test_that("removeObservedDataSet() rejects anything but one string and changes n
     c(studyA = 0.5, studyB = 0.5)
   )
   expect_named(mapping$dataWeights, "studyA")
+})
+
+test_that("removeObservedDataSet() stops for a data set that the mapping does not hold", {
+  mapping <- twoStudyMapping()
+  renameDataSet(mapping, "studyB", "studyB revised")
+  expect_snapshot(mapping$removeObservedDataSet("studyB"), error = TRUE)
+  expect_named(mapping$observedDataSets, c("studyA", "studyB revised"))
+})
+
+test_that("setDataTransformations() stops after the last data set was removed", {
+  mapping <- twoStudyMapping()
+  mapping$removeObservedDataSet("studyA")
+  mapping$removeObservedDataSet("studyB")
+  expect_snapshot(mapping$setDataTransformations(xOffsets = 1), error = TRUE)
 })
 
 test_that("removing a data set drops its transformations and weights", {
@@ -355,11 +446,93 @@ test_that("a data set without values takes empty weights and loses them when it 
   expect_null(mapping$dataWeights)
 })
 
-test_that("observedDataSets stops when a data set was renamed after adding it", {
+test_that("a renamed data set keeps its transformations, weights and subject count", {
+  renamedMapping <- function() {
+    mapping <- twoStudyMapping()
+    mapping$setDataTransformations(xOffsets = c(studyB = 0.2))
+    mapping$setDataWeights(c(studyB = 2))
+    mapping$setSubjectCount(c(studyB = 12))
+    renameDataSet(mapping, "studyB", "studyB revised")
+    mapping
+  }
+  # A fresh mapping each, because every getter must follow the rename itself
+  expect_named(
+    renamedMapping()$observedDataSets,
+    c("studyA", "studyB revised")
+  )
+  expect_identical(
+    renamedMapping()$dataTransformations$xOffsets,
+    c(studyA = 0, "studyB revised" = 0.2)
+  )
+  expect_identical(
+    renamedMapping()$dataWeights,
+    list("studyB revised" = c(2, 2, 2))
+  )
+  expect_identical(
+    renamedMapping()$subjectCount,
+    c("studyB revised" = 12L)
+  )
+})
+
+test_that("a renamed data set can be addressed by its new name", {
   mapping <- twoStudyMapping()
-  dataSet <- mapping$observedDataSets$studyB
-  dataSet$name <- "studyB revised"
+  mapping$setDataTransformations(xOffsets = c(studyB = 0.2))
+  renameDataSet(mapping, "studyB", "studyB revised")
+  mapping$setDataTransformations(yFactors = c("studyB revised" = 3))
+  expect_identical(
+    mapping$dataTransformations$yFactors,
+    c(studyA = 1, "studyB revised" = 3)
+  )
+
+  mapping <- twoStudyMapping()
+  renameDataSet(mapping, "studyB", "studyB revised")
+  mapping$removeObservedDataSet("studyB revised")
+  expect_named(mapping$observedDataSets, "studyA")
+})
+
+test_that("data sets that swap their names keep their own transformations", {
+  mapping <- twoStudyMapping()
+  mapping$setDataTransformations(xOffsets = c(studyA = 1, studyB = 2))
+  dataSets <- mapping$observedDataSets
+  dataSets$studyA$name <- "studyB"
+  dataSets$studyB$name <- "studyA"
+  expect_identical(
+    mapping$dataTransformations$xOffsets,
+    c(studyB = 1, studyA = 2)
+  )
+})
+
+test_that("a data set added under the old name of a renamed one does not replace it", {
+  mapping <- twoStudyMapping()
+  mapping$setDataTransformations(xOffsets = c(studyB = 0.2))
+  renameDataSet(mapping, "studyB", "studyB revised")
+  mapping$addObservedDataSets(shortStudyB())
+  expect_identical(
+    mapping$dataTransformations$xOffsets,
+    c(studyA = 0, "studyB revised" = 0.2, studyB = 0)
+  )
+})
+
+test_that("a data set renamed to the name of another one stops until the names differ", {
+  mapping <- twoStudyMapping()
+  mapping$setDataTransformations(xOffsets = c(studyA = 1, studyB = 2))
+  studyB <- mapping$observedDataSets$studyB
+  studyB$name <- "studyA"
   expect_snapshot(mapping$observedDataSets, error = TRUE)
+  studyB$name <- "studyC"
+  expect_identical(
+    mapping$dataTransformations$xOffsets,
+    c(studyA = 1, studyC = 2)
+  )
+})
+
+test_that("a mapping with two data sets of the same name can be printed and repaired", {
+  mapping <- twoStudyMapping()
+  mapping$setDataTransformations(xOffsets = c(studyA = 1, studyB = 2))
+  renameDataSet(mapping, "studyB", "studyA")
+  expect_output(print(mapping), "studyA, studyB")
+  mapping$removeObservedDataSet("studyB")
+  expect_identical(mapping$dataTransformations$xOffsets, c(studyA = 1))
 })
 
 test_that("PIOutputMapping errors when non-function passed to transformResultsFunction", {
