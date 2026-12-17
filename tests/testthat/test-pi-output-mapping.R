@@ -19,6 +19,25 @@ test_that("PIOutputMapping instance prints without errors", {
   expect_snapshot(print(outputMapping))
 })
 
+test_that("PIOutputMapping prints the weights of every data set", {
+  dataSets <- testObservedDataMultiple()
+  dataSets$dataSet3 <- DataSet$new(name = "dataSet3")
+  dataSets$dataSet3$setValues(
+    xValues = dataSets$dataSet2$xValues,
+    yValues = 0.5 * dataSets$dataSet2$yValues
+  )
+  outputMapping <- PIOutputMapping$new(quantity = testQuantity())
+  outputMapping$addObservedDataSets(dataSets)
+  # dataSet1 keeps the default weight, dataSet2 gets weights from 0.5 to 2,
+  # and dataSet3 one weight for all its points
+  nValues <- length(dataSets$dataSet2$yValues)
+  outputMapping$setDataWeights(list(
+    dataSet2 = seq(0.5, 2, length.out = nValues),
+    dataSet3 = 3
+  ))
+  expect_snapshot(print(outputMapping))
+})
+
 test_that("PIOutputMapping read-only fields cannot be set", {
   outputMapping <- PIOutputMapping$new(quantity = testQuantity)
   expect_error(outputMapping$observedDataSets <- list(), "is readonly")
